@@ -64,6 +64,32 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, erro: "ID obrigatorio" }, { status: 400 });
     }
 
+    // Processo na Lixeira não segura o número (Fábio, 01/12/2026). CADASTRO (sem `dados`) arquiva o
+    // antigo e cria um novo; SALVAR ficha de processo excluído é recusado — antes gravava por cima
+    // do que estava na Lixeira, sem avisar.
+    if (String(id).includes("~")) {
+      return NextResponse.json({ ok: false, erro: "Número inválido." }, { status: 400 });
+    }
+    const { data: naLixeira, error: erroLixeira } = await supabaseAdmin
+      .from("processos")
+      .select("id")
+      .eq("codigo", id)
+      .not("excluido_em", "is", null)
+      .limit(1);
+    if (erroLixeira) {
+      return NextResponse.json({ ok: false, erro: erroLixeira.message }, { status: 500 });
+    }
+    if (naLixeira?.length) {
+      if (dados !== undefined) {
+        return NextResponse.json({ ok: false, erro: "Este processo está na Lixeira. Nada foi salvo." }, { status: 409 });
+      }
+      const { error: erroArquivar } = await supabaseAdmin.rpc("processo_arquivar_na_lixeira", { p_codigo: id });
+      if (erroArquivar) {
+        console.error("[processo/salvar] falha ao arquivar o da Lixeira:", erroArquivar.message);
+        return NextResponse.json({ ok: false, erro: "Não foi possível liberar o número que está na Lixeira. Nada foi cadastrado." }, { status: 500 });
+      }
+    }
+
     // Busca processo EXATAMENTE do par (codigo, tipo). Sem o tipo, REG e
     // ACEITE do mesmo SEI colidem.
     const { data: existente, error: erroBusca } = await supabaseAdmin
@@ -154,11 +180,11 @@ export async function POST(req: NextRequest) {
       // e sumiria da lista do proprio criador (que e Analista, nao irrestrito).
       const dataProtocoloInicial = extrairDataProtocolo(dados ?? {});
       // O número do processo é ÚNICO no banco (processos_codigo_unique), qualquer que seja o tipo.
-      // Se já existe com outro tipo — inclusive na Lixeira — o INSERT falharia com um erro de
-      // banco ilegível; aqui o analista recebe o motivo e o que fazer.
+      // Se já existe na Pilha com outro tipo, o INSERT falharia com um erro de banco ilegível; aqui
+      // o analista recebe o motivo e o que fazer. (O da Lixeira já foi arquivado acima.)
       const { data: outroTipo } = await supabaseAdmin
         .from("processos")
-        .select("tipo_processo, excluido_em")
+        .select("tipo_processo")
         .eq("codigo", id)
         .neq("tipo_processo", tipoProcesso)
         .limit(1)
@@ -166,10 +192,8 @@ export async function POST(req: NextRequest) {
       if (outroTipo) {
         return NextResponse.json({
           ok: false,
-          erro: `Já existe um processo com este número cadastrado como "${outroTipo.tipo_processo}"` +
-            (outroTipo.excluido_em ? " (ele está na Lixeira)" : "") +
-            `. O mesmo número não pode existir em dois tipos: ` +
-            (outroTipo.excluido_em ? "apague-o de vez em Admin → Lixeira ou restaure-o e peça para converter o tipo." : "abra-o pelo tipo em que foi cadastrado."),
+          erro: `Já existe um processo com este número cadastrado como "${outroTipo.tipo_processo}". ` +
+            "O mesmo número não pode existir em dois tipos: abra-o pelo tipo em que foi cadastrado.",
         }, { status: 409 });
       }
       const { data, error } = await supabaseAdmin
