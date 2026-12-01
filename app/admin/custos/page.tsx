@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import FormPagamento from "@/components/custos/FormPagamento";
+import Medidores from "@/components/custos/Medidores";
 import { SERVICOS, nomeServico, nomeMes, diaDaConferencia } from "@/lib/custos/regras";
 
 type Pagamento = { id: string; servico: string; descricao: string; data: string; valor: number; moeda: "BRL" | "USD"; valorBrl: number | null; apagavel: boolean };
@@ -109,6 +110,8 @@ export default function CustosPage() {
             {diagnostico(d).map((i, k) => <div key={k} className={`rounded-lg border px-3 py-1.5 text-sm ${cor[i.nivel]}`}>{i.texto}</div>)}
           </div>
         </section>
+
+        <Medidores />
 
         <section className={cartao}>
           <h2 className="font-bold mb-3">Informar pagamento</h2>
