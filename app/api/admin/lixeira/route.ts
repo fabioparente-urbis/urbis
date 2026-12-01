@@ -19,6 +19,9 @@ import { autenticar } from "@/lib/auth";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+/** O processo arquivado para liberar o número é guardado como "<numero>~L~<id>". */
+const numeroOriginal = (codigo: string) => String(codigo ?? "").split("~L~")[0];
+
 async function guarda(req: NextRequest, exigeAdmin = false) {
   const ctx = await autenticar(req);
   if (ctx instanceof NextResponse) return { erro: ctx };
@@ -56,7 +59,7 @@ export async function GET(req: NextRequest) {
       ok: true,
       data: (data ?? []).map((a: any) => ({
         id: a.id,
-        codigo: a.processo_codigo,
+        codigo: numeroOriginal(a.processo_codigo),
         assunto: a.tipo_processo,
         numero_analise: a.numero_analise,
         status: a.status,
@@ -115,7 +118,7 @@ export async function GET(req: NextRequest) {
     ok: true,
     data: lista.map((p: any) => ({
       id: p.id,
-      codigo: p.codigo,
+      codigo: numeroOriginal(p.codigo),
       assunto: nomeAssunto[p.assunto_id] ?? assuntoPorSlug[p.tipo_processo] ?? p.tipo_processo,
       interessado: p.dados?.proprietario?.valor ?? null,
       criado_em: p.criado_em,
@@ -136,11 +139,28 @@ export async function POST(req: NextRequest) {
   if (!id) return NextResponse.json({ ok: false, erro: "id obrigatório." }, { status: 400 });
   const tabela = tipo === "analises" ? "analises_mac" : "processos";
 
-  const { error } = await supabaseAdmin
-    .from(tabela)
-    .update({ excluido_em: null, excluido_por: null, excluido_motivo: null })
-    .eq("id", id);
-  if (error) return NextResponse.json({ ok: false, erro: error.message }, { status: 500 });
+  if (tabela === "processos") {
+    // Não volta para a Pilha se já houver um com o mesmo número lá (regra no banco, atômica).
+    const { data: resultado, error } = await supabaseAdmin.rpc("processo_restaurar_da_lixeira", { p_id: id });
+    if (error) return NextResponse.json({ ok: false, erro: error.message }, { status: 500 });
+    if (resultado === "ja_na_pilha") {
+      return NextResponse.json({ ok: false, erro: "Não dá para restaurar: já existe um processo com este número na Pilha." }, { status: 409 });
+    }
+    if (resultado !== "ok") {
+      return NextResponse.json({ ok: false, erro: "Processo não encontrado na Lixeira." }, { status: 404 });
+    }
+  } else {
+    // Análise de um processo arquivado só volta junto com o processo.
+    const { data: analise } = await supabaseAdmin.from(tabela).select("processo_codigo").eq("id", id).maybeSingle();
+    if (String(analise?.processo_codigo ?? "").includes("~L~")) {
+      return NextResponse.json({ ok: false, erro: "Esta análise é de um processo antigo que está na Lixeira. Restaure o processo primeiro." }, { status: 409 });
+    }
+    const { error } = await supabaseAdmin
+      .from(tabela)
+      .update({ excluido_em: null, excluido_por: null, excluido_motivo: null })
+      .eq("id", id);
+    if (error) return NextResponse.json({ ok: false, erro: error.message }, { status: 500 });
+  }
 
   await supabaseAdmin.from("auditoria_log").insert({
     tabela, registro_id: id, operacao: "RESTAURADO_DA_LIXEIRA",
