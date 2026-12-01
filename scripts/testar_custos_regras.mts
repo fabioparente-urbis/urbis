@@ -24,3 +24,14 @@ assert.equal(nivelUso(360 * MB, 500 * MB), "atencao");
 assert.equal(nivelUso(430 * MB, 500 * MB), "alerta");
 assert.equal(tamanho(GB), "1,00 GB");
 console.log("✅ medidas ok");
+
+const { gastoPorFonte } = await import("../lib/custos/porFonte");
+const g = gastoPorFonte([
+  { servico: "gemini", data: "2026-08-27", valor: 200, moeda: "BRL", valorBrl: null },
+  { servico: "gemini", data: "2026-06-25", valor: 60, moeda: "BRL", valorBrl: null },
+  { servico: "railway", data: "2026-12-01", valor: 5, moeda: "USD", valorBrl: null },
+  { servico: "railway", data: "2026-12-02", valor: 5, moeda: "USD", valorBrl: 30 },
+], ["railway", "gemini", "groq"]);
+assert.deepEqual(g.linhas, [{ servico: "gemini", reais: 260, dolares: 0 }, { servico: "railway", reais: 30, dolares: 5 }, { servico: "groq", reais: 0, dolares: 0 }]);
+assert.equal(g.maiorReais, 260);
+console.log("✅ por fonte ok");
