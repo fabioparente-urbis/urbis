@@ -15,3 +15,12 @@ assert.equal(lerValor("-3"), null);
 assert.equal(lerValor("abc"), null);
 assert.equal(hojeBR(new Date("2026-12-30T02:00:00Z")), "2026-12-29"); // 23h em Goiânia
 console.log("✅ regras de custos ok");
+
+const { somarPaginaS3, nivelUso, tamanho, MB, GB } = await import("../lib/custos/medidas");
+assert.deepEqual(somarPaginaS3("<R><Contents><Size>10</Size></Contents><Contents><Size>5</Size></Contents><NextContinuationToken>a&amp;b</NextContinuationToken></R>"), { bytes: 15, arquivos: 2, proximo: "a&b" });
+assert.deepEqual(somarPaginaS3("<R></R>"), { bytes: 0, arquivos: 0, proximo: null });
+assert.equal(nivelUso(188 * MB, 500 * MB), "ok");
+assert.equal(nivelUso(360 * MB, 500 * MB), "atencao");
+assert.equal(nivelUso(430 * MB, 500 * MB), "alerta");
+assert.equal(tamanho(GB), "1,00 GB");
+console.log("✅ medidas ok");
