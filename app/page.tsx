@@ -26,7 +26,7 @@ import {
   Route,
   Bot,
   Scissors,
-  Activity,
+  Activity, Wallet
 } from "lucide-react";
 import { isPerfilIrrestrito } from "@/lib/perfis";
 import { perfilDe, validarNumero, normalizarNumero } from "@/lib/numeracao";
@@ -207,6 +207,7 @@ export default function Home() {
     { chave: "configuracoes", nome: "CONFIGURAÇÕES", descricao: "Aparência do sistema", Icone: Settings2, rota: "/configuracoes/aparencia", visivel: true },
     { chave: "map", nome: "MAP", descricao: "Auditoria e Produtividade", Icone: ClipboardList, rota: "/admin/configuracoes?aba=auditoria", visivel: souAdmin },
     { chave: "admin", nome: "ADMIN", descricao: "Configurações do sistema", Icone: Settings2, rota: "/admin/configuracoes", visivel: souAdmin || irrestrito },
+    { chave: "custos", nome: "CUSTOS", descricao: "Quanto o URBIS custa: pagamentos e diagnóstico", Icone: Wallet, rota: "/admin/custos", visivel: souAdmin },
     // Matriz de rastreabilidade: a especificação de como o URBIS decide cada campo.
     { chave: "rastreabilidade", nome: "RASTREABILIDADE", descricao: "Slot 5 — como cada campo é preenchido", Icone: Route, rota: "/admin/rastreabilidade", visivel: souAdmin || irrestrito },
     // Módulo administrativo do assistente/Co-Analista — mesmo gate de BIP (só irrestrito:

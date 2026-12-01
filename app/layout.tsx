@@ -5,6 +5,7 @@ import UrbiWrapper from "@/components/urbi/UrbiWrapper";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import SessionTracker from "@/components/SessionTracker";
 import AutoLogout from "@/components/AutoLogout";
+import PerguntaMensal from "@/components/custos/PerguntaMensal";
 
 export const metadata: Metadata = {
   title: "URBIS",
@@ -21,6 +22,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           {children}
           <UrbiWrapper />
           <SessionTracker />
+          <PerguntaMensal />
         </ThemeProvider>
       </body>
     </html>
