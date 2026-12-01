@@ -362,7 +362,6 @@ function ProcessosConteudo() {
   const [editando, setEditando] = useState<Processo | null>(null);
   const [novoAnalista, setNovoAnalista] = useState("");
   const [salvando, setSalvando] = useState(false);
-  const [menuAberto, setMenuAberto] = useState<string | null>(null);
   const [tagsAbertas, setTagsAbertas] = useState<Set<string>>(new Set());
   const [perfil, setPerfil] = useState<string | null>(null);
   const [perfisUsuario, setPerfisUsuario] = useState<string[]>([]);
@@ -509,13 +508,6 @@ function ProcessosConteudo() {
     window.addEventListener("keydown", onTecla);
     return () => window.removeEventListener("keydown", onTecla);
   }, []);
-
-  useEffect(() => {
-    if (!menuAberto) return;
-    const fechar = () => setMenuAberto(null);
-    window.addEventListener("click", fechar);
-    return () => window.removeEventListener("click", fechar);
-  }, [menuAberto]);
 
   const filtrosAtivos: FiltrosPilha = { ...filtrosUrl, ...filtrosTriagem };
   // Base de todas as abas: os filtros da caixa aplicados, finalizados incluídos — cada aba decide.
@@ -859,7 +851,7 @@ function ProcessosConteudo() {
                 {/* Faixa (legenda acima da lista) */}
                 <span title={`${fxInfo.rotulo} — ${fxInfo.dica}`} className={`absolute left-0 top-0 bottom-0 w-2 ${COR_FAIXA[fx]}`} />
 
-                {/* Linha 1 — número · tipo · selo · URBI · SEI · data · ⋯ */}
+                {/* Linha 1 — número · tipo · selo · URBI · SEI · data · ações */}
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-mono text-[var(--accent)] font-semibold text-sm">{numero}</span>
                   {processoFisico && <span className="text-[var(--text-muted)] text-xs">Físico {processoFisico}</span>}
@@ -898,28 +890,19 @@ function ProcessosConteudo() {
                   )}
 
                   <span className="ml-auto text-[var(--text-muted)] text-xs whitespace-nowrap hidden sm:inline">{formatar(p.atualizado_em)}</span>
-                  <div className="relative">
-                    <button type="button" aria-label="Mais ações" aria-haspopup="menu" aria-expanded={menuAberto === p.id}
-                      onClick={(e) => { e.stopPropagation(); setMenuAberto((m) => m === p.id ? null : p.id); }}
-                      className="w-8 h-8 rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-secondary)] hover:text-[var(--text-primary)] text-lg leading-none">
-                      ⋯
-                    </button>
-                    {menuAberto === p.id && (
-                      <div role="menu" onClick={(e) => e.stopPropagation()}
-                        className="absolute right-0 top-9 z-20 w-52 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] shadow-lg p-1">
-                        <button role="menuitem" onClick={() => { setMenuAberto(null); abrirProcesso(p); }}
-                          className="w-full text-left text-sm px-3 py-2 rounded-lg hover:bg-[var(--bg-secondary)]">Abrir LIP</button>
-                        {podeFiltrarAnalista && (
-                          <button role="menuitem" onClick={() => { setMenuAberto(null); abrirEditar(p); }}
-                            className="w-full text-left text-sm px-3 py-2 rounded-lg hover:bg-[var(--bg-secondary)]">Trocar analista</button>
-                        )}
-                        <button role="menuitem" disabled={deletando === p.id}
-                          onClick={() => { setMenuAberto(null); deletar(p); }}
-                          className="w-full text-left text-sm px-3 py-2 rounded-lg text-[var(--error)] hover:bg-[var(--error-bg)] disabled:opacity-50">
-                          {deletando === p.id ? "Enviando..." : "Enviar para a lixeira"}
-                        </button>
-                      </div>
+                  {/* Ações direto no card, em ícones (Fábio, 01/12/2026) — antes ficavam no menu ⋯. */}
+                  <div className="flex items-center gap-0.5 ml-auto sm:ml-0" onClick={(e) => e.stopPropagation()}>
+                    <button type="button" title="Abrir LIP" aria-label="Abrir LIP" onClick={() => abrirProcesso(p)}
+                      className="w-8 h-8 rounded-lg text-base leading-none hover:bg-[var(--bg-secondary)]">📋</button>
+                    {podeFiltrarAnalista && (
+                      <button type="button" title="Trocar analista" aria-label="Trocar analista" onClick={() => abrirEditar(p)}
+                        className="w-8 h-8 rounded-lg text-base leading-none hover:bg-[var(--bg-secondary)]">👤</button>
                     )}
+                    <button type="button" title="Enviar para a lixeira" aria-label="Enviar para a lixeira"
+                      disabled={deletando === p.id} onClick={() => deletar(p)}
+                      className="w-8 h-8 ml-1.5 rounded-lg text-base leading-none hover:bg-[var(--error-bg)] disabled:opacity-50">
+                      {deletando === p.id ? "⏳" : "🗑️"}
+                    </button>
                   </div>
                 </div>
 
