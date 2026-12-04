@@ -72,7 +72,9 @@ const SIGNIFICADO_DOCUMENTO: Record<TipoDocumentoTag, string> = {
 
 function explicarDocumento(e: Extract<EntradaExplicacao, { familia: "documento" }>): string {
   const nome = NOME_DOCUMENTO[e.tipo];
-  const comNumero = e.numero ? `${nome} nº ${e.numero}` : nome;
+  // Indeferimento e arquivamento saem como PARECER — o número é da série de parecer.
+  const parecer = e.tipo === "indeferimento" || e.tipo === "arquivamento";
+  const comNumero = e.numero ? `${nome}${parecer ? " — Parecer" : ""} nº ${e.numero}` : nome;
   const daAnalise = e.numeroAnalise ? ` da análise ${e.numeroAnalise}` : "";
   const quando = e.data ? `, em ${e.data}` : "";
 

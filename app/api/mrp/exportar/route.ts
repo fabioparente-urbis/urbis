@@ -67,8 +67,8 @@ export async function GET(req: NextRequest) {
       Gerência: r.gerencia ?? "",
       Porte: r.porte,
       "Área (m²)": Number(r.area_construida ?? 0),
-      "Tipo Despacho": r.tipo_despacho,
-      "Nº Despacho": r.numero_despacho ?? "",
+      "Tipo Documento": r.tipo_despacho,
+      "Nº Documento": r.numero_despacho ?? "",
       "Nº Análise": r.numero_analise ?? "",
       "Revisão?": r.revisao ? "Sim" : "Não",
       Pontos: Number(r.pontos ?? 0),
@@ -93,7 +93,7 @@ export async function GET(req: NextRequest) {
     tableHeader: true,
     children: [
       "Data", "Processo", "Interessado", "Assunto", "Gerência", "Porte",
-      "Área (m²)", "Tipo Despacho", "Nº Desp.", "Pts", "Obs.",
+      "Área (m²)", "Tipo Documento", "Nº Doc.", "Pts", "Obs.",
     ].map((h) => new TableCell({
       shading: { fill: "1e293b" },
       children: [new Paragraph({ children: [new TextRun({ text: h, bold: true, color: "FFFFFF", size: 18 })] })],

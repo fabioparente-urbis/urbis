@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import LembreteProcesso, { type Lembrete } from "@/components/pilha/LembreteProcesso";
 import { isPerfilIrrestrito, PERFIS_GERENCIA } from "@/lib/perfis";
 import { explicarTag } from "@/lib/urbi/explicarTag";
+import { rotuloTag } from "@/lib/pilha/rotuloTag";
 import { BotaoCondicaoUrbi, type CondicaoUrbi } from "@/components/pilha/CondicaoUrbi";
 
 type ProcessoTag = {
@@ -162,29 +163,6 @@ const TAG_COR: Record<ProcessoTag["tipo"], string> = {
   arquivamento: "bg-[var(--bg-secondary)] text-[var(--text-primary)] border-[var(--border-strong)]",
   laudo: "bg-[var(--success-bg)] text-[var(--success)] border-[var(--border)]",
 };
-
-function rotuloTag(t: ProcessoTag): string {
-  switch (t.tipo) {
-    case "despacho":
-      return t.numero_analise && t.numero_despacho
-        ? `Análise ${t.numero_analise} — Despacho Nº ${t.numero_despacho}`
-        : t.numero_analise
-          ? `Análise ${t.numero_analise} — Despacho`
-          : "Despacho";
-    case "indeferimento":
-      return t.numero_despacho
-        ? `Indeferimento — Despacho Nº ${t.numero_despacho}`
-        : "Indeferimento";
-    case "despacho_interno":
-      return t.numero_despacho
-        ? `Despacho Interno Nº ${t.numero_despacho}`
-        : "Despacho Interno";
-    case "arquivamento":
-      return "Arquivamento";
-    case "laudo":
-      return "Laudo emitido";
-  }
-}
 
 /**
  * Pessoa que pode receber um processo — vem de /api/usuarios/diretorio, que só devolve
@@ -512,15 +490,18 @@ function ProcessosConteudo() {
   const filtrosAtivos: FiltrosPilha = { ...filtrosUrl, ...filtrosTriagem };
   // Base de todas as abas: os filtros da caixa aplicados, finalizados incluídos — cada aba decide.
   const base = (aplicarFiltrosLocais(processos as any[], { ...filtrosAtivos, mostrarFinalizados: true }) as typeof processos);
+  // Quem digita na busca quer achar o processo: finalizado também aparece (o card já diz que é).
+  // Sem isso, processo com laudo antigo "sumia" da busca (26.5.000011542-3, 04/12/2026).
+  const mostraFinalizados = !!filtrosAtivos.mostrarFinalizados || !!busca.trim();
   const contagem = useMemo(() => {
     const c = {} as Record<Aba, number>;
     for (const a of ABAS) {
-      c[a.id] = base.filter((p) => naAba(p, a.id) && (a.id === "finalizados" || filtrosAtivos.mostrarFinalizados || !p.finalizado)).length;
+      c[a.id] = base.filter((p) => naAba(p, a.id) && (a.id === "finalizados" || mostraFinalizados || !p.finalizado)).length;
     }
     return c;
-  }, [base, filtrosAtivos.mostrarFinalizados]);
+  }, [base, mostraFinalizados]);
   const processosVisiveis = base.filter((p) =>
-    naAba(p, aba) && (aba === "finalizados" || filtrosAtivos.mostrarFinalizados || !p.finalizado));
+    naAba(p, aba) && (aba === "finalizados" || mostraFinalizados || !p.finalizado));
 
   function limparTriagem() {
     setFiltrosTriagem({});
