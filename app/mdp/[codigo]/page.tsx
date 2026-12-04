@@ -18,8 +18,8 @@ type Registro = {
 const TIPO_LABEL: Record<string, string> = {
   interno: "Despacho Interno",
   despacho: "Despacho",
-  indeferimento: "Indeferimento",
-  arquivamento: "Arquivamento",
+  indeferimento: "Parecer de indeferimento",
+  arquivamento: "Parecer de arquivamento",
 };
 const TIPO_COR: Record<string, string> = {
   interno: "bg-blue-50 text-blue-700 border-blue-200",

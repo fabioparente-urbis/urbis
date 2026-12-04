@@ -170,7 +170,9 @@ export async function POST(req: NextRequest) {
     ano: dt.getFullYear(),
     auto_gerado: false,
   };
-  // auto_gerado: upsert por (usuario_id, numero_despacho) — evita duplicata na reemissão
+  // auto_gerado: upsert por (usuario_id, serie, numero_despacho) — evita duplicata na reemissão.
+  // `serie` (despacho | parecer) é preenchida por gatilho no banco a partir de tipo_despacho:
+  // as duas faixas repetem números, e sem ela um parecer sobrescrevia o despacho de mesmo número.
   const isUpsert = body.auto_gerado && body.numero_despacho;
 
   // Laudo não tem numero_despacho (não consome faixa), então não há chave de upsert: cada
@@ -196,7 +198,7 @@ export async function POST(req: NextRequest) {
 
   const { data, error } = isUpsert
     ? await supabaseAdmin.from("mrp_registros")
-        .upsert(payload, { onConflict: "usuario_id,numero_despacho", ignoreDuplicates: false })
+        .upsert(payload, { onConflict: "usuario_id,serie,numero_despacho", ignoreDuplicates: false })
         .select().maybeSingle()
     : await supabaseAdmin.from("mrp_registros")
         .insert(payload).select().maybeSingle();

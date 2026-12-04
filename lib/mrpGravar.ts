@@ -3,7 +3,7 @@
 // emissão de um despacho. Rede de segurança do lado do servidor —
 // o cliente (page → /api/mrp/registros) também grava. Ambos usam
 // a MESMA trava de unicidade real da tabela, (usuario_id,
-// numero_despacho), então convergem para a MESMA linha (sem
+// serie, numero_despacho), então convergem para a MESMA linha (sem
 // duplicar). Falhas são silenciosas: o despacho NÃO deve quebrar
 // se o MRP estiver indisponível.
 // ============================================================
@@ -140,7 +140,7 @@ export async function gravarRegistroMRP(input: GravarRegistroInput): Promise<{ o
     };
 
     // Só grava quando há numero_despacho: a ÚNICA trava de unicidade da
-    // tabela é (usuario_id, numero_despacho) — a mesma que o cliente usa,
+    // tabela é (usuario_id, serie, numero_despacho) — a mesma que o cliente usa,
     // então o upsert converge para a MESMA linha (sem duplicar). Sem
     // numero_despacho não há chave de dedupe; não gravamos aqui para não
     // arriscar linha duplicada (esse caso fica a cargo do cliente).
@@ -151,7 +151,7 @@ export async function gravarRegistroMRP(input: GravarRegistroInput): Promise<{ o
     const { error } = await supabaseAdmin
       .from("mrp_registros")
       .upsert(payload, {
-        onConflict: "usuario_id,numero_despacho",
+        onConflict: "usuario_id,serie,numero_despacho",
         ignoreDuplicates: false,
       });
 

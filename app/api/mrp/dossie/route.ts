@@ -107,7 +107,8 @@ export async function GET(req: NextRequest) {
     timeline.push({
       tipo: "despacho",
       data: (d as any).data_despacho,
-      titulo: `Despacho ${(d as any).numero_despacho ?? "—"}`,
+      // Indeferimento e arquivamento são parecer; o campo `numero_despacho` guarda o número dele.
+      titulo: `${["indeferimento", "arquivamento"].includes((d as any).tipo_despacho) ? "Parecer" : "Despacho"} ${(d as any).numero_despacho ?? "—"}`,
       detalhe: `${(d as any).tipo_despacho} (${(d as any).pontos} pts)`,
       analista_id: (d as any).usuario_id ?? null,
       analista_nome: nomes.get((d as any).usuario_id) ?? "—",

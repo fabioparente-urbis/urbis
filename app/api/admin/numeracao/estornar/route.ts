@@ -32,6 +32,22 @@ async function guarda(req: NextRequest) {
   return { ctx };
 }
 
+/**
+ * As faixas de despacho e de parecer repetem números: o estorno só mexe nos registros da série
+ * pedida. O número pode estar gravado com zeros à esquerda ("058").
+ */
+function daSerie(tipo: "despacho" | "parecer", numero: number) {
+  return {
+    formas: [...new Set([String(numero), String(numero).padStart(3, "0")])],
+    tiposDoc: tipo === "parecer" ? ["indeferimento", "arquivamento"] : ["despacho", "interno"],
+  };
+}
+
+function tagDaSerie(t: any, tipo: "despacho" | "parecer", formas: string[]) {
+  const serie = t?.tipo === "indeferimento" || t?.tipo === "arquivamento" ? "parecer" : "despacho";
+  return serie === tipo && formas.includes(String(t?.numero_despacho ?? ""));
+}
+
 type Levantamento = {
   uso: { id: string; faixa_id: string; emitido_em: string; numero_analise: number | null } | null;
   faixa: { id: string; numero_inicial: number; numero_final: number; proximo: number; usuario_id: string } | null;
@@ -44,7 +60,7 @@ type Levantamento = {
 };
 
 async function levantar(processo: string, tipo: "despacho" | "parecer", numero: number): Promise<Levantamento> {
-  const numeroTxt = String(numero);
+  const { formas, tiposDoc } = daSerie(tipo, numero);
 
   const { data: uso } = await supabaseAdmin
     .from("urbis_numeracao_uso")
@@ -82,20 +98,22 @@ async function levantar(processo: string, tipo: "despacho" | "parecer", numero: 
     .from("mdp_registros")
     .select("id, tipo, destinatario, criado_em")
     .eq("processo_codigo", processo)
-    .eq("numero", numeroTxt);
+    .in("tipo", tiposDoc)
+    .in("numero", formas);
 
   const { data: mrp } = await supabaseAdmin
     .from("mrp_registros")
     .select("id, tipo_despacho, criado_em")
     .eq("processo_codigo", processo)
-    .eq("numero_despacho", numeroTxt);
+    .eq("serie", tipo)
+    .in("numero_despacho", formas);
 
   const { data: proc } = await supabaseAdmin
     .from("processos")
     .select("tags")
     .eq("codigo", processo)
     .maybeSingle();
-  const tagsQtd = ((proc as any)?.tags ?? []).filter((t: any) => String(t?.numero_despacho ?? "") === numeroTxt).length;
+  const tagsQtd = ((proc as any)?.tags ?? []).filter((t: any) => tagDaSerie(t, tipo, formas)).length;
 
   const { data: analisesRaw } = await supabaseAdmin
     .from("analises_mac")
@@ -103,9 +121,10 @@ async function levantar(processo: string, tipo: "despacho" | "parecer", numero: 
     .eq("processo_codigo", processo);
   const analises: Levantamento["analises"] = [];
   for (const a of analisesRaw ?? []) {
-    if (String((a as any).numero_despacho ?? "") === numeroTxt) analises.push({ id: a.id, numero_analise: a.numero_analise, coluna: "numero_despacho" });
-    if (String((a as any).numero_parecer ?? "") === numeroTxt) analises.push({ id: a.id, numero_analise: a.numero_analise, coluna: "numero_parecer" });
-    if (String((a as any).numero_despacho_interno ?? "") === numeroTxt) analises.push({ id: a.id, numero_analise: a.numero_analise, coluna: "numero_despacho_interno" });
+    const colunas = tipo === "parecer" ? ["numero_parecer"] : ["numero_despacho", "numero_despacho_interno"];
+    for (const coluna of colunas) {
+      if (formas.includes(String((a as any)[coluna] ?? ""))) analises.push({ id: a.id, numero_analise: a.numero_analise, coluna });
+    }
   }
 
   return { uso: uso ?? null, faixa, seguro, motivoInseguro, mdp: mdp ?? [], mrp: mrp ?? [], tags: tagsQtd, analises };
@@ -139,7 +158,7 @@ export async function POST(req: NextRequest) {
   const v = validarEntrada(body?.processo, body?.tipo, body?.numero);
   if ("erro" in v) return NextResponse.json({ ok: false, erro: v.erro }, { status: 400 });
   const { processo, tipo, numero } = v;
-  const numeroTxt = String(numero);
+  const { formas, tiposDoc } = daSerie(tipo, numero);
 
   const levantamento = await levantar(processo, tipo, numero);
   if (!levantamento.uso || !levantamento.faixa) {
@@ -169,16 +188,16 @@ export async function POST(req: NextRequest) {
   relatorio.uso = erroUso ? { ok: false, erro: erroUso.message } : { ok: true, id: levantamento.uso.id };
 
   const { data: mdpApagado, error: erroMdp } = await supabaseAdmin
-    .from("mdp_registros").delete().eq("processo_codigo", processo).eq("numero", numeroTxt).select("id");
+    .from("mdp_registros").delete().eq("processo_codigo", processo).in("tipo", tiposDoc).in("numero", formas).select("id");
   relatorio.mdp = erroMdp ? { ok: false, erro: erroMdp.message } : { ok: true, apagados: mdpApagado?.length ?? 0 };
 
   const { data: mrpApagado, error: erroMrp } = await supabaseAdmin
-    .from("mrp_registros").delete().eq("processo_codigo", processo).eq("numero_despacho", numeroTxt).select("id");
+    .from("mrp_registros").delete().eq("processo_codigo", processo).eq("serie", tipo).in("numero_despacho", formas).select("id");
   relatorio.mrp = erroMrp ? { ok: false, erro: erroMrp.message } : { ok: true, apagados: mrpApagado?.length ?? 0 };
 
   const { data: proc } = await supabaseAdmin.from("processos").select("tags").eq("codigo", processo).maybeSingle();
   const tagsAntes = (proc as any)?.tags ?? [];
-  const tagsDepois = tagsAntes.filter((t: any) => String(t?.numero_despacho ?? "") !== numeroTxt);
+  const tagsDepois = tagsAntes.filter((t: any) => !tagDaSerie(t, tipo, formas));
   if (tagsDepois.length !== tagsAntes.length) {
     const { error: erroTags } = await supabaseAdmin.from("processos").update({ tags: tagsDepois }).eq("codigo", processo);
     relatorio.tags = erroTags ? { ok: false, erro: erroTags.message } : { ok: true, removidas: tagsAntes.length - tagsDepois.length };
