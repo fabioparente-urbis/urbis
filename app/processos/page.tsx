@@ -700,6 +700,21 @@ function ProcessosConteudo() {
     }
   }
 
+  /** Botão "MAC" do card (16/12/2026): vai direto para o MAC do slot. Mesma trava de LIP vazio do
+   *  ?destino=mac. O clique no card continua abrindo o LIP. */
+  async function abrirMac(p: Processo) {
+    const id = p.codigo || p.numero_sei;
+    const tipo = p.tipo_processo || "regularizacao";
+    try {
+      const r = await fetch(`/api/processo/lip-preenchido?codigo=${encodeURIComponent(id)}&tipo=${encodeURIComponent(tipo)}`);
+      const { preenchido } = await r.json();
+      if (preenchido) router.push(`${TELA_MAC[tipo] ?? TELA_MAC.regularizacao}/${encodeURIComponent(id)}?tipo=${encodeURIComponent(tipo)}`);
+      else setAvisoLipVazio(true);
+    } catch {
+      setAvisoLipVazio(true);
+    }
+  }
+
   function nomeAnalista(p: Processo) {
     if (!p.analista_id) return "Sem analista";
     const nome = p.analista_nome ?? analistasVistos.get(p.analista_id)?.nome ?? usuarios.find((u) => u.id === p.analista_id)?.nome;
@@ -875,6 +890,8 @@ function ProcessosConteudo() {
                   <div className="flex items-center gap-0.5 ml-auto sm:ml-0" onClick={(e) => e.stopPropagation()}>
                     <button type="button" title="Abrir LIP" aria-label="Abrir LIP" onClick={() => abrirProcesso(p)}
                       className="w-8 h-8 rounded-lg text-base leading-none hover:bg-[var(--bg-secondary)]">📋</button>
+                    <button type="button" title="Ir direto para o MAC" aria-label="Ir direto para o MAC" onClick={() => abrirMac(p)}
+                      className="h-8 px-2 mx-0.5 rounded-lg text-[11px] font-bold border border-[var(--border)] text-[var(--accent)] hover:bg-[var(--bg-secondary)]">MAC</button>
                     {podeFiltrarAnalista && (
                       <button type="button" title="Trocar analista" aria-label="Trocar analista" onClick={() => abrirEditar(p)}
                         className="w-8 h-8 rounded-lg text-base leading-none hover:bg-[var(--bg-secondary)]">👤</button>
@@ -1016,6 +1033,15 @@ const ORDENS: { valor: NonNullable<FiltrosPilha["ordenar"]>; rotulo: string }[] 
   { valor: "analises_desc", rotulo: "Mais análises" },
   { valor: "analises_asc", rotulo: "Menos análises" },
 ];
+
+/** Tela do MAC própria de cada slot. */
+const TELA_MAC: Record<string, string> = {
+  regularizacao: "/analise-regularizacao",
+  aceite_sei: "/analise-aceite-sei",
+  slot_03: "/analise-regularizacao-ped",
+  slot_04: "/analise-aceite-ped",
+  slot_05: "/analise-aprovacao-projeto",
+};
 
 export default function ProcessosPage() {
   return (
