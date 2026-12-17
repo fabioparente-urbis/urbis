@@ -15,6 +15,7 @@
  * o que voltou.
  */
 import { NextRequest, NextResponse } from "next/server";
+import { autenticar } from "@/lib/auth";
 import { utmToLatLng, formatarLatLng } from "@/lib/utm";
 
 export const runtime = "nodejs";
@@ -26,6 +27,10 @@ const URL_CADASTRO =
 const TIMEOUT_MS = 15000;
 
 export async function GET(req: NextRequest) {
+  // Fase S (17/12/2026): sem sessão válida a rota não responde — a auditoria achou esta rota
+  // (foto/evento/mapa) aberta a anônimo.
+  const ctxAut = await autenticar(req);
+  if (ctxAut instanceof NextResponse) return ctxAut;
   const bruto = req.nextUrl.searchParams.get("iptu") ?? "";
 
   /* O IPTU entra numa cláusula `where` do ArcGIS. Reduzir a dígitos aqui não é

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { autenticar } from "@/lib/auth";
 import { GEMINI_MODEL } from "@/lib/constants";
 import { registrarChamadaIA } from "@/lib/iaUso";
 
@@ -10,6 +11,10 @@ export const maxDuration = 30;
  * de gerar o documento — isto é só um rascunho.
  */
 export async function POST(req: NextRequest) {
+  // Fase S (17/12/2026): sem sessão válida a rota não responde — a auditoria achou esta rota
+  // (foto/evento/mapa) aberta a anônimo.
+  const ctxAut = await autenticar(req);
+  if (ctxAut instanceof NextResponse) return ctxAut;
   const t0 = Date.now();
   let processoCodigo: string | null = null;
   try {
