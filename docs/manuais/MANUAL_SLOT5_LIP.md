@@ -1,6 +1,6 @@
 # Manual do LIP — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.66
+**Versão:** 1.67
 **Data:** 2026-12-17
 **Módulo:** LIP — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -1244,6 +1244,14 @@ ações do módulo.
 confirmar abrir um PDF e baixar um arquivo não-PDF) ainda depende do Fábio testar pela tela — não
 tenho como logar como ele.
 
+### 23.1 Leitor de PDF servido pelo próprio URBIS (17/12/2026, Fase S)
+
+O leitor de PDF do Organizador (e dos outros visualizadores) baixava o seu "worker" — o programa
+que desenha as páginas — de `unpkg.com`, um site de terceiros. Agora o arquivo sai do próprio URBIS
+(`/pdfjs/pdf.worker-<versão>.min.mjs`), copiado por `scripts/copiar_pdf_worker.mjs` antes de cada
+`dev`/`build`, sempre da mesma versão do pdfjs que o `react-pdf` usa (hoje 5.4.296). Para o analista
+nada muda: o PDF abre igual.
+
 ---
 
 ## 24. Reemissão do Despacho Interno dentro de 15 min (08/09/2026)
@@ -1399,6 +1407,7 @@ Código: `lib/offline/`, `components/offline/SeloOffline.tsx`; prova: `scripts/t
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.67 | 2026-12-17 | Seção 23.1: leitor de PDF do Organizador passa a usar o worker servido pelo próprio URBIS, não mais unpkg.com (Fase S) |
 | 1.66 | 2026-12-17 | Seção 9.3: legenda de foto, registro de evento e coordenadas por IPTU exigem login (Fase S, grupo 4) |
 | 1.65 | 2026-12-17 | Seção 9.2: importar LIP do Slot 5 exige login (Fase S, grupo 3); nada muda para o analista logado |
 | 1.64 | 2026-12-17 | Seção 9.1: S1, S2, S3 e S3/status do LIP exigem login (Fase S); nada muda para o analista logado |

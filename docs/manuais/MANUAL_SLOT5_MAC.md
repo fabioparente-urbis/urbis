@@ -1,6 +1,6 @@
 # Manual do MAC — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.67
+**Versão:** 1.68
 **Data:** 2026-12-17
 **Módulo:** MAC — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -1559,12 +1559,16 @@ Grupo 3 (mesma data): o importar LIP do Slot 5 também passou a exigir login (se
 Grupo 4 (mesma data): legenda de foto (que o MAC lê pela rota do Slot 5), registro de evento e
 coordenadas passaram a exigir login (seção 9.3 do `MANUAL_SLOT5_LIP.md`). O MAC logado lê a legenda
 como antes.
+
+Leitor de PDF (mesma data): o worker do pdfjs passou a ser servido pelo próprio URBIS, não mais por
+unpkg.com (seção 23.1 do `MANUAL_SLOT5_LIP.md`). O MAC não usa esse leitor; sem mudança.
 ---
 
 ## Histórico de versões
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.68 | 2026-12-17 | Seção 34: conferido que o leitor de PDF passou a usar worker local (Fase S); MAC sem mudança |
 | 1.67 | 2026-12-17 | Seção 34: conferido que legenda de foto, registro de evento e coordenadas passaram a exigir login (Fase S, grupo 4) |
 | 1.66 | 2026-12-17 | Seção 34: conferido que o importar LIP do Slot 5 passou a exigir login (Fase S, grupo 3); MAC sem mudança |
 | 1.65 | 2026-12-17 | Seção 34: sem mudança no MAC; conferido que a leitura do LIP do Slot 5 passou a exigir login (Fase S) |
