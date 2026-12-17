@@ -12,6 +12,7 @@ import { autenticar } from "@/lib/auth";
 import { calcularPontos } from "@/lib/mrp-pontuacao";
 import { inferirPorte, extrairMetricasProcesso, type DadosProcesso } from "@/lib/mrp";
 import { resolverSlot } from "@/lib/assuntos";
+import { mesAnoDaReemissaoMRP } from "@/lib/mrpGravar";
 
 async function podeVer(
   auth: { userId: string; irrestrito: boolean; gerencia: string | null },
@@ -170,7 +171,8 @@ export async function POST(req: NextRequest) {
     ano: dt.getFullYear(),
     auto_gerado: false,
   };
-  // auto_gerado: upsert por (usuario_id, serie, numero_despacho) — evita duplicata na reemissão.
+  // auto_gerado: upsert por (usuario_id, serie, ano, numero_despacho) — evita duplicata na reemissão.
+  // O ANO está na chave porque a numeração recomeça todo ano (sem ele, o nº 53 de 2027 apagava o de 2026).
   // `serie` (despacho | parecer) é preenchida por gatilho no banco a partir de tipo_despacho:
   // as duas faixas repetem números, e sem ela um parecer sobrescrevia o despacho de mesmo número.
   const isUpsert = body.auto_gerado && body.numero_despacho;
@@ -196,9 +198,19 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // Reemissão que atravessa o ano (despacho de dezembro reemitido em janeiro) fica no ano do
+  // número, senão viraria linha nova e somaria pontos de novo (ver mesAnoDaReemissaoMRP).
+  if (isUpsert) {
+    const anterior = await mesAnoDaReemissaoMRP(usuarioId, payload.processo_codigo, payload.tipo_despacho, String(payload.numero_despacho));
+    if (anterior && anterior.ano !== payload.ano) {
+      payload.mes = anterior.mes;
+      payload.ano = anterior.ano;
+    }
+  }
+
   const { data, error } = isUpsert
     ? await supabaseAdmin.from("mrp_registros")
-        .upsert(payload, { onConflict: "usuario_id,serie,numero_despacho", ignoreDuplicates: false })
+        .upsert(payload, { onConflict: "usuario_id,serie,ano,numero_despacho", ignoreDuplicates: false })
         .select().maybeSingle()
     : await supabaseAdmin.from("mrp_registros")
         .insert(payload).select().maybeSingle();
