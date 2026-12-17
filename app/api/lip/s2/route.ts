@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { autenticar } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { aplicarMarcadores } from "@/lib/promptCampos";
 import { registrarChamadaIA } from "@/lib/iaUso";
@@ -7,6 +8,10 @@ import { escolherModeloPorTamanho } from "@/lib/modeloGemini";
 export const maxDuration = 280;
 
 export async function POST(req: NextRequest) {
+  // Fase S (17/12/2026): sem sessão válida a rota não responde — a auditoria achou a leitura do
+  // LIP aberta a anônimo (Gemini cobrado sem login).
+  const ctxAut = await autenticar(req);
+  if (ctxAut instanceof NextResponse) return ctxAut;
   const t0 = Date.now();
   let processoCodigo: string | null = null;
   let slot: string | null = null;

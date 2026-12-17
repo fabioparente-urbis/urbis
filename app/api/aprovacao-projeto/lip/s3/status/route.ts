@@ -4,6 +4,7 @@
 // independentes"). Código idêntico ao original na data da cópia.
 // ============================================================
 import { NextRequest, NextResponse } from "next/server";
+import { autenticar } from "@/lib/auth";
 import { createClient } from "@supabase/supabase-js";
 
 const supabaseAdmin = createClient(
@@ -12,6 +13,10 @@ const supabaseAdmin = createClient(
 );
 
 export async function GET(req: NextRequest) {
+  // Fase S (17/12/2026): sem sessão válida a rota não responde — a auditoria achou a leitura do
+  // LIP aberta a anônimo (Gemini cobrado sem login).
+  const ctxAut = await autenticar(req);
+  if (ctxAut instanceof NextResponse) return ctxAut;
   const jobId = req.nextUrl.searchParams.get("jobId");
   if (!jobId)
     return NextResponse.json({ ok: false, erro: "jobId obrigatório" }, { status: 400 });

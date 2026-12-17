@@ -4,6 +4,7 @@
 // independentes"). Diferenças: prompt P1 SÓ do Slot 3 (sem queda para o de outro assunto) e marcadores pela cópia em lib/regularizacaoPed/lip/.
 // ============================================================
 import { NextRequest, NextResponse } from "next/server";
+import { autenticar } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { aplicarMarcadores } from "@/lib/regularizacaoPed/lip/promptCampos";
 import { SLUG_REGULARIZACAO_PED } from "@/lib/regularizacaoPed/identidade";
@@ -13,6 +14,10 @@ import { escolherModeloPorTamanho } from "@/lib/modeloGemini";
 export const maxDuration = 280;
 
 export async function POST(req: NextRequest) {
+  // Fase S (17/12/2026): sem sessão válida a rota não responde — a auditoria achou a leitura do
+  // LIP aberta a anônimo (Gemini cobrado sem login).
+  const ctxAut = await autenticar(req);
+  if (ctxAut instanceof NextResponse) return ctxAut;
   const t0 = Date.now();
   let processoCodigo: string | null = null;
   let slot: string | null = null;

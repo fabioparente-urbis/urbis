@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { autenticar } from "@/lib/auth";
 import { exec } from "child_process";
 import { promisify } from "util";
 import { writeFile, readFile, unlink } from "fs/promises";
@@ -32,6 +33,10 @@ function classificarPagina(texto: string): TipoDoc {
 }
 
 export async function POST(req: NextRequest) {
+  // Fase S (17/12/2026): sem sessão válida a rota não responde — a auditoria achou a leitura do
+  // LIP aberta a anônimo (Gemini cobrado sem login).
+  const ctxAut = await autenticar(req);
+  if (ctxAut instanceof NextResponse) return ctxAut;
   const id = Date.now().toString();
   const inputPath = join(tmpdir(), `s0_in_${id}.pdf`);
   const outputPath = join(tmpdir(), `s0_out_${id}.pdf`);
