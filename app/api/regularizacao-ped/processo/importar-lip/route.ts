@@ -4,6 +4,7 @@
 // independentes"). Diferença: só importa para processo do Slot 3.
 // ============================================================
 import { NextRequest, NextResponse } from "next/server";
+import { autenticar } from "@/lib/auth";
 import { createClient } from "@supabase/supabase-js";
 import * as XLSX from "xlsx";
 
@@ -26,6 +27,10 @@ function norm(s: any): string {
 }
 
 export async function POST(req: NextRequest) {
+  // Fase S (17/12/2026): sem sessão válida a rota não responde — a auditoria achou esta rota
+  // (MAC/logradouros) aberta a anônimo.
+  const ctxAut = await autenticar(req);
+  if (ctxAut instanceof NextResponse) return ctxAut;
   try {
     const form = await req.formData();
     const file = form.get("file");

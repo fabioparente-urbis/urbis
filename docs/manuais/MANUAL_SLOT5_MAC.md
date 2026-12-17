@@ -1,6 +1,6 @@
 # Manual do MAC — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.65
+**Versão:** 1.66
 **Data:** 2026-12-17
 **Módulo:** MAC — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -1552,12 +1552,16 @@ Sem mudança no MAC. Conferido: as rotas de leitura do LIP do Slot 5 (S1, S2, S3
 a exigir login (seção 9.1 do `MANUAL_SLOT5_LIP.md`). As rotas do MAC do Slot 5 (`/api/mac/slot-05/*`)
 não foram tocadas nesta etapa.
 
+
+Grupo 3 (mesma data): o importar LIP do Slot 5 também passou a exigir login (seção 9.2 do
+`MANUAL_SLOT5_LIP.md`). Ainda sem mudança nas rotas do MAC do Slot 5.
 ---
 
 ## Histórico de versões
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.66 | 2026-12-17 | Seção 34: conferido que o importar LIP do Slot 5 passou a exigir login (Fase S, grupo 3); MAC sem mudança |
 | 1.65 | 2026-12-17 | Seção 34: sem mudança no MAC; conferido que a leitura do LIP do Slot 5 passou a exigir login (Fase S) |
 | 1.64 | 2026-11-24 | Seção 33: a janela do ⏭️ tem prazo de 1 minuto (sem salvar, desfaz o pulo); rótulos "nº do despacho ou parecer" e "data de emissão". LIP conferido: sem mudança |
 | 1.63 | 2026-11-24 | Seção 33: pular análise exige nº do despacho/parecer e data (janela), mostrados nos despachos e no indeferimento; ⏭️ só aparece com o cursor sobre a análise. LIP conferido: sem mudança |

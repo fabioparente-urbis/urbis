@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { autenticar } from "@/lib/auth";
 import { createClient } from "@supabase/supabase-js";
 import * as XLSX from "xlsx";
 
@@ -50,6 +51,10 @@ async function buildSheet(analise: any) {
 }
 
 export async function GET(req: NextRequest) {
+  // Fase S (17/12/2026): sem sessão válida a rota não responde — a auditoria achou esta rota
+  // (MAC/logradouros) aberta a anônimo.
+  const ctxAut = await autenticar(req);
+  if (ctxAut instanceof NextResponse) return ctxAut;
   try { return await handleGET(req); } catch (e: any) {
     console.error("[exportar-mac] erro:", e?.message, e?.stack);
     return NextResponse.json({ ok: false, erro: e?.message || "Erro interno" }, { status: 500 });

@@ -8,6 +8,7 @@
 //   · só leitura: criar/apagar modelo continua na tela de admin (Gerenciar Checklist).
 // ============================================================
 import { NextRequest, NextResponse } from "next/server";
+import { autenticar } from "@/lib/auth";
 import { createClient } from "@supabase/supabase-js";
 import { assuntoIdDoSlot4 } from "@/lib/aceitePed/assuntoDoSlot";
 
@@ -17,6 +18,10 @@ const supabase = createClient(
 );
 
 export async function GET(req: NextRequest) {
+  // Fase S (17/12/2026): sem sessão válida a rota não responde — a auditoria achou esta rota
+  // (MAC/logradouros) aberta a anônimo.
+  const ctxAut = await autenticar(req);
+  if (ctxAut instanceof NextResponse) return ctxAut;
   const { searchParams } = new URL(req.url);
   const analista_id = searchParams.get("analista_id");
 

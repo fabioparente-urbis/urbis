@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { autenticar } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 /**
@@ -15,6 +16,10 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
  */
 
 export async function GET(req: NextRequest) {
+  // Fase S (17/12/2026): sem sessão válida a rota não responde — a auditoria achou esta rota
+  // (MAC/logradouros) aberta a anônimo.
+  const ctxAut = await autenticar(req);
+  if (ctxAut instanceof NextResponse) return ctxAut;
   const codigo = req.nextUrl.searchParams.get("codigo") ?? "";
   if (!codigo) return NextResponse.json({ ok: true, encontrado: false });
   try {
@@ -32,6 +37,10 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  // Fase S (17/12/2026): sem sessão válida a rota não responde — a auditoria achou esta rota
+  // (MAC/logradouros) aberta a anônimo.
+  const ctxAut = await autenticar(req);
+  if (ctxAut instanceof NextResponse) return ctxAut;
   const corpo = await req.json().catch(() => ({}));
   const codigo = String(corpo.codigo ?? "");
   if (!codigo) return NextResponse.json({ ok: false, erro: "codigo obrigatório" }, { status: 400 });
