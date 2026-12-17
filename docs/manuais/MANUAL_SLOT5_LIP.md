@@ -1,6 +1,6 @@
 # Manual do LIP — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.64
+**Versão:** 1.65
 **Data:** 2026-12-17
 **Módulo:** LIP — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -683,6 +683,12 @@ chamam o Gemini, qualquer pessoa na internet podia gastar a conta. Agora cada um
 `autenticar()` antes de tudo: sem sessão válida responde 401 (`SESSAO_EXPIRADA`), e o usuário
 inativado também fica de fora. **Para o analista logado nada muda** — a tela já manda o cookie.
 O mesmo foi feito nos Slots 1-4 e nas rotas comuns antigas de `/api/lip/*`.
+
+### 9.2 Importar LIP exige login (17/12/2026, Fase S)
+
+A rota de importar a ficha do LIP (`/api/aprovacao-projeto/processo/importar-lip`) também estava
+aberta a quem não tinha login; agora chama `autenticar()` antes de tudo e responde 401
+(`SESSAO_EXPIRADA`) sem sessão. Continua gêmea da rota do Slot 2. Para o analista logado nada muda.
 
 ---
 
@@ -1387,6 +1393,7 @@ Código: `lib/offline/`, `components/offline/SeloOffline.tsx`; prova: `scripts/t
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.65 | 2026-12-17 | Seção 9.2: importar LIP do Slot 5 exige login (Fase S, grupo 3); nada muda para o analista logado |
 | 1.64 | 2026-12-17 | Seção 9.1: S1, S2, S3 e S3/status do LIP exigem login (Fase S); nada muda para o analista logado |
 | 1.63 | 2026-11-24 | Sem mudança na ficha. Conferido: janela do ⏭️ do MAC ganhou prazo de 1 minuto (seção 33 do `MANUAL_SLOT5_MAC.md`) |
 | 1.62 | 2026-11-24 | Sem mudança na ficha. Conferido: o ⏭️ Pular análise do MAC agora exige nº do despacho/parecer e data (seção 33 do `MANUAL_SLOT5_MAC.md`) |
