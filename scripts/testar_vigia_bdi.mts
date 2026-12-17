@@ -137,5 +137,39 @@ for (const t of [risco, atencao, simples]) {
 // Critérios têm que ser legíveis e ajustáveis de fora.
 conferir("critérios expostos", typeof CRITERIOS.trocasParaRisco === "number", true);
 
+// ── Marco temporal pela vistoria (17/12/2026): "obra concluída? Não" do fiscal avisa ─────────
+{
+  const regrasMarco = { COND_MARCO_TEMPORAL: { ativo: true, parametros: {} } } as any;
+  const marco = (tipo: string, valor: string, extra: Record<string, unknown> = {}) =>
+    montarAvisos({
+      processo: { codigo: "M", tipo_processo: tipo, dados: { vistoriaEstruturaConcluida: { valor, fonte: "Vistoria Fiscal", origem: "urbis" } } } as any,
+      regras: regrasMarco,
+      ...extra,
+    } as any).find(a => a.id === "cond_marco_temporal");
+  for (const tipo of ["regularizacao", "aceite_sei", "slot_03", "slot_04"]) {
+    const a = marco(tipo, "Não");
+    conferir(`marco/vistoria: ${tipo} com "Não" avisa`, !!a && a.bloqueante === true, true);
+    conferir(`marco/vistoria: ${tipo} título diz que o fiscal disse não concluída`,
+      /fiscal disse que a obra NÃO está concluída.*marco temporal/.test(a?.titulo ?? ""), true);
+  }
+  conferir("marco/vistoria: \"Sim\" não avisa", marco("regularizacao", "Sim"), undefined);
+  conferir("marco/vistoria: vazio não avisa", marco("regularizacao", ""), undefined);
+  conferir("marco/vistoria: Slot 5 nunca avisa", marco("slot_05", "Não"), undefined);
+  conferir("marco/vistoria: analista marcou atendido no MAC → some",
+    marco("regularizacao", "Não", { marcoTemporalAtendidoAnalista: true }), undefined);
+  conferir("marco/vistoria: regra desligada → some",
+    montarAvisos({ processo: { codigo: "M", tipo_processo: "regularizacao", dados: { vistoriaEstruturaConcluida: { valor: "Não" } } } as any,
+      regras: { COND_MARCO_TEMPORAL: { ativo: false, parametros: {} } } as any } as any).find(a => a.id === "cond_marco_temporal"), undefined);
+  // Evento antigo da leitura continua valendo quando o campo não diz "Não".
+  const porEvento = marco("regularizacao", "Sim", { marcoTemporalReprovado: true });
+  conferir("marco/evento: sem \"Não\" no campo, o evento ainda avisa", porEvento?.titulo, "Marco temporal não atendido");
+  // Os dois juntos: um aviso só, o da vistoria.
+  const ambos = montarAvisos({
+    processo: { codigo: "M", tipo_processo: "regularizacao", dados: { vistoriaEstruturaConcluida: { valor: "Não" } } } as any,
+    regras: regrasMarco, marcoTemporalReprovado: true,
+  } as any).filter(a => a.id === "cond_marco_temporal");
+  conferir("marco: campo + evento → um aviso só", ambos.length, 1);
+}
+
 console.log(`\n${ok} passaram, ${falhou} falharam.`);
 process.exit(falhou > 0 ? 1 : 0);

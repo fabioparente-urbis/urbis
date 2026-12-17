@@ -535,7 +535,31 @@ export function montarAvisos(e: EntradaVigia): Aviso[] {
   }
 
   // "Marco Temporal atendido? Sim" marcado pelo analista no MAC desliga o aviso (Fábio, 18/11/2026).
-  if (regra("COND_MARCO_TEMPORAL").ativo && aplicaCondicoesBloqueio && e.marcoTemporalReprovado
+  //
+  // 17/12/2026 (Fábio: "o aviso tem que aparecer alertando que o fiscal disse que a obra não tá
+  // concluída e por isso não atende o marco temporal"): o campo da ficha "estrutura concluída",
+  // lido da vistoria ("ÁREA OBJETO DO ALVARÁ ESTÁ CONCLUÍDA? : Não"), vem PRIMEIRO e com esse texto
+  // no título — o card grande mostra só o título. Não depende do evento de auditoria da leitura do
+  // marco. Medido em 17/12: 2 de 102 processos dos Slots 1-4 com "Não", ambos já com o marco
+  // reprovado — nenhum alarme novo. Só "Não" explícito conta; vazio ou outro valor não dispara.
+  // Sem o "Não" no campo, segue valendo o aviso pelo evento da leitura, como antes.
+  const concluidaFicha = valorCampo(e.processo.dados, "vistoriaEstruturaConcluida").toLowerCase().trim();
+  const fiscalDisseNaoConcluida = concluidaFicha === "não" || concluidaFicha === "nao";
+  if (regra("COND_MARCO_TEMPORAL").ativo && aplicaCondicoesBloqueio && !e.marcoTemporalAtendidoAnalista
+      && fiscalDisseNaoConcluida) {
+    const fonteCampo = (e.processo.dados as any)?.vistoriaEstruturaConcluida?.fonte;
+    avisos.push({
+      id: "cond_marco_temporal",
+      titulo: "O fiscal disse que a obra NÃO está concluída — por isso não atende ao marco temporal",
+      detalhe:
+        `Na vistoria fiscal${fonteCampo ? ` (${fonteCampo})` : ""}, o fiscal registrou que a obra NÃO está concluída. ` +
+        `Obra não concluída não atende ao marco temporal da Lei Complementar nº 314/2018. ` +
+        `Conferir o laudo antes de seguir analisando — se o marco estiver atendido, marque "Marco Temporal atendido? Sim" no MAC.`,
+      fonte: "campo do processo",
+      severidade: "alerta",
+      bloqueante: true,
+    });
+  } else if (regra("COND_MARCO_TEMPORAL").ativo && aplicaCondicoesBloqueio && e.marcoTemporalReprovado
       && !e.marcoTemporalAtendidoAnalista) {
     const ev = e.marcoTemporalEvidencia;
     const trecho = ev?.trecho?.trim();
