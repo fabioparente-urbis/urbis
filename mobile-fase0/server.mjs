@@ -95,6 +95,11 @@ const ESTATICOS = {
 const servidor = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   const { rpID, origin } = origemDe(req);
+  // Registro de todo pedido (17/12): sem ele não dava para ver recusas e consultas de sessão.
+  res.on("finish", () => {
+    if (url.pathname.startsWith("/admin/") || /\.(png|js|webmanifest)$/.test(url.pathname)) return;
+    log("PEDIDO", { metodo: req.method, rota: url.pathname, status: res.statusCode, celular: /iPhone|Android/.test(String(req.headers["user-agent"])) });
+  });
   try {
     if (req.method === "GET" && ESTATICOS[url.pathname]) {
       const [arq, tipo] = ESTATICOS[url.pathname];
