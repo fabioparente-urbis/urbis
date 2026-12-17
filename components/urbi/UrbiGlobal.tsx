@@ -36,6 +36,17 @@ function lerUrbiAbertoSalvo(pathname: string): boolean {
   try { return sessionStorage.getItem(`urbi:aberto:${pathname}`) === "true"; } catch { return false; }
 }
 
+/**
+ * Telas de PROCESSO (LIP e MAC dos Slots 1-4) onde o aviso grande de condição bloqueante nunca é
+ * lembrado como dispensado entre uma abertura e outra. Até 17/12/2026 só o MAC (/analise-*) fazia
+ * isso: na ficha do LIP a dispensa ficava gravada na aba enquanto ela existisse. Achado real no
+ * 26.5.000026935-8: aviso de marco temporal dispensado em 19/11, aba nunca fechada, e em 17/12 o
+ * URBI detectou de novo e não mostrou nada. "Deve avisar como faz com as outras pendências" — Fábio.
+ */
+function ehTelaDeProcessoComAviso(pathname: string): boolean {
+  return /^\/(analise-|lip-|processo\/)/.test(pathname);
+}
+
 export default function UrbiGlobal() {
   const [usuario, setUsuario] = useState<any>(null);
   const pathname = usePathname();
@@ -95,6 +106,12 @@ export default function UrbiGlobal() {
       try { sessionStorage.removeItem(`urbi:bloqueioDispensado:${pathname}`); sessionStorage.removeItem(`urbi:aberto:${pathname}`); } catch {}
       return false;
     }
+    // Ficha do LIP (17/12/2026): mesma regra do aviso — abrir de novo mostra de novo. O chat do
+    // URBI aberto continua lembrado aqui (ele acompanha a navegação, pedido de 08/09).
+    if (ehTelaDeProcessoComAviso(pathname)) {
+      try { sessionStorage.removeItem(`urbi:bloqueioDispensado:${pathname}`); } catch {}
+      return false;
+    }
     return lerOverlayDispensadoSalvo(pathname);
   });
   const overlayLogadoRef = useRef<string | null>(null); // processoCodigo já logado como DETECTADA nesta tela
@@ -133,7 +150,7 @@ export default function UrbiGlobal() {
       // Telas do MAC (/analise-*): sair e voltar começa do zero — o aviso grande dispensado ao
       // sair NÃO fica lembrado (pedido do Fábio, 18/11/2026). Só o MAC; o resto do sistema mantém.
       const anterior = pathnameAnteriorRef.current;
-      if (anterior.startsWith("/analise-")) {
+      if (ehTelaDeProcessoComAviso(anterior)) {
         try { sessionStorage.removeItem(`urbi:bloqueioDispensado:${anterior}`); } catch {}
       }
       if (pathname.startsWith("/analise-")) {
@@ -145,6 +162,10 @@ export default function UrbiGlobal() {
         } catch {}
         setOverlayDispensado(false);
         setUrbiAberto(false);
+      } else if (ehTelaDeProcessoComAviso(pathname)) {
+        // Ficha do LIP (17/12/2026): aviso de volta ao entrar; o chat aberto continua aberto.
+        try { sessionStorage.removeItem(`urbi:bloqueioDispensado:${pathname}`); } catch {}
+        setOverlayDispensado(false);
       } else {
         setOverlayDispensado(lerOverlayDispensadoSalvo(pathname));
       }
@@ -703,7 +724,9 @@ export default function UrbiGlobal() {
           regra "URBI nunca fala sem ser chamado", só para condição que impede a análise (pedido
           do Fábio, 08/09/2026). Clicar no card abre o chat contextualizado; clicar FORA (no
           fundo) dispensa só o card grande — o avatar pequeno de canto continua vermelho. */}
-      {!urbiAberto && !modalAberto && estadoFinal?.bloqueante && !overlayDispensado && (
+      {/* 17/12/2026: aparece também com o chat do URBI aberto — antes, chat aberto escondia o aviso
+          em silêncio (o card fica por cima do chat; clicar nele leva o aviso para a conversa). */}
+      {!modalAberto && estadoFinal?.bloqueante && !overlayDispensado && (
         <div
           onClick={dispensarOverlayBloqueio}
           style={{
@@ -713,12 +736,12 @@ export default function UrbiGlobal() {
           }}
         >
           <div
-            onClick={e => { e.stopPropagation(); abrirUrbiPeloAvatar(); }}
+            onClick={e => { e.stopPropagation(); setOverlayDispensado(true); abrirUrbiPeloAvatar(); }}
             role="button"
             tabIndex={0}
             className="urbi-focavel"
             onKeyDown={e => {
-              if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); abrirUrbiPeloAvatar(); }
+              if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); setOverlayDispensado(true); abrirUrbiPeloAvatar(); }
             }}
             aria-label={`URBI precisa te avisar antes de você continuar: ${estadoFinal.itens[0]?.titulo ?? "condição encontrada"}. Clique para abrir a conversa.`}
             style={{
