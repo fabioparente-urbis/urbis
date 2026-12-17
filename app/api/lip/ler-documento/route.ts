@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { autenticar } from "@/lib/auth";
 import { GEMINI_MODEL } from "@/lib/constants";
 import { createClient } from "@supabase/supabase-js";
 import { GoogleGenerativeAI } from "@google/generative-ai";
@@ -21,6 +22,10 @@ const R2 = new S3Client({
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
 
 export async function POST(req: NextRequest) {
+  // Fase S (17/12/2026): sem sessão válida a rota não responde — a auditoria achou a leitura do
+  // LIP aberta a anônimo (Gemini cobrado sem login).
+  const ctxAut = await autenticar(req);
+  if (ctxAut instanceof NextResponse) return ctxAut;
   try {
     const body = await req.json();
     const processo_id = body.processo_id;

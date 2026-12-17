@@ -4,6 +4,7 @@
 // independentes"). Diferenças: só lê processo do Slot 5; sem os blocos de regra dos Slots 1/2 (marco, área, caixa, carimbo, CHEADV — na rota comum todos já vinham vazios para o Slot 5) e sem a leitura única LIP+MAC (na rota comum ela só rodava para slot com marco temporal, nunca para o Slot 5); prompt SÓ do Slot 5, sem queda para o de outro assunto; marcadores pela cópia em lib/aprovacaoProjeto/lip/. Comum à plataforma: trava de custo, registro de custo de IA, Gemini.
 // ============================================================
 import { NextRequest, NextResponse } from "next/server";
+import { autenticar } from "@/lib/auth";
 import { type GeminiModel } from "@/lib/constants";
 import { escolherModeloPorTamanho } from "@/lib/modeloGemini";
 import { createClient } from "@supabase/supabase-js";
@@ -20,6 +21,10 @@ const supabaseAdmin = createClient(
 export const maxDuration = 30;
 
 export async function POST(req: NextRequest) {
+  // Fase S (17/12/2026): sem sessão válida a rota não responde — a auditoria achou a leitura do
+  // LIP aberta a anônimo (Gemini cobrado sem login).
+  const ctxAut = await autenticar(req);
+  if (ctxAut instanceof NextResponse) return ctxAut;
   try {
     const { fileUri, documentos, codigo, fileName, pdfBase64, assunto_id, mimeType, tamanhoBytes } = await req.json();
     // Tamanho medido pelo S1: acima do teto do modelo padrão a extração sobe para o modelo que

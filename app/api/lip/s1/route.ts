@@ -1,9 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
+import { autenticar } from "@/lib/auth";
 import { registrarChamadaIA } from "@/lib/iaUso";
 import { escolherModeloPorTamanho, ehModeloDeArquivoGrande, LIMITE_BYTES_PLATAFORMA, LIMITE_BYTES_MODELO_PADRAO } from "@/lib/modeloGemini";
 export const maxDuration = 120;
 
 export async function POST(req: NextRequest) {
+  // Fase S (17/12/2026): sem sessão válida a rota não responde — a auditoria achou a leitura do
+  // LIP aberta a anônimo (Gemini cobrado sem login).
+  const ctxAut = await autenticar(req);
+  if (ctxAut instanceof NextResponse) return ctxAut;
   const t0 = Date.now();
   const processoCodigo = req.headers.get("x-processo-codigo") || null;
   const slot = req.headers.get("x-slot") || null;

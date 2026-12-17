@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { autenticar } from "@/lib/auth";
 import { type GeminiModel } from "@/lib/constants";
 import { escolherModeloPorTamanho } from "@/lib/modeloGemini";
 import { createClient } from "@supabase/supabase-js";
@@ -26,6 +27,10 @@ const supabaseAdmin = createClient(
 export const maxDuration = 30;
 
 export async function POST(req: NextRequest) {
+  // Fase S (17/12/2026): sem sessão válida a rota não responde — a auditoria achou a leitura do
+  // LIP aberta a anônimo (Gemini cobrado sem login).
+  const ctxAut = await autenticar(req);
+  if (ctxAut instanceof NextResponse) return ctxAut;
   try {
     const { fileUri, documentos, codigo, fileName, pdfBase64, assunto_id, mimeType, tamanhoBytes } = await req.json();
     // Tamanho medido pelo S1: acima do teto do modelo padrão a extração sobe para o modelo que

@@ -4,6 +4,7 @@
 // independentes"). Diferenças: só lê processo do Slot 2; só os blocos de regra do Slot 2 (marco, carimbo, CHEADV — o Aceite não tem caixa nem área); prompt SÓ do Slot 2, sem queda para o de outro assunto; marcadores e leitura única pelas cópias em lib/aceiteSei/lip/. Comum à plataforma: trava de custo, registro de custo de IA, Gemini.
 // ============================================================
 import { NextRequest, NextResponse } from "next/server";
+import { autenticar } from "@/lib/auth";
 import { type GeminiModel } from "@/lib/constants";
 import { escolherModeloPorTamanho } from "@/lib/modeloGemini";
 import { createClient } from "@supabase/supabase-js";
@@ -32,6 +33,10 @@ const supabaseAdmin = createClient(
 export const maxDuration = 30;
 
 export async function POST(req: NextRequest) {
+  // Fase S (17/12/2026): sem sessão válida a rota não responde — a auditoria achou a leitura do
+  // LIP aberta a anônimo (Gemini cobrado sem login).
+  const ctxAut = await autenticar(req);
+  if (ctxAut instanceof NextResponse) return ctxAut;
   try {
     const { fileUri, documentos, codigo, fileName, pdfBase64, assunto_id, mimeType, tamanhoBytes } = await req.json();
     // Tamanho medido pelo S1: acima do teto do modelo padrão a extração sobe para o modelo que
