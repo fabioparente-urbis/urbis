@@ -5,9 +5,14 @@
 // Trocas feitas: 'await import("@/lib/geradores")' → 'await import("@/lib/geradores/aceitePed/assuntoParaDocumento")'; 'await import("@/lib/geradores/aceiteSei/gerarDespachoAceiteSei")' → 'await import("@/lib/geradores/aceitePed/gerarDespachoAceitePed")'; 'await import("@/lib/geradores/aceiteSei/gerarParecerAceiteSei")' → 'await import("@/lib/geradores/aceitePed/gerarParecerAceitePed")'; 'gerarDespachoAceiteSei' → 'gerarDespachoAceitePed'; 'gerarIndeferimentoAceiteSei' → 'gerarIndeferimentoAceitePed'; 'gerarArquivamentoAceiteSei' → 'gerarArquivamentoAceitePed'; '?? "aceite_sei"' → '?? "slot_04"'; '/slot2]' → '/slot4]'; '"[DESPACHO]"' → '"[DESPACHO/slot4]"'
 // ============================================================
 import { NextRequest, NextResponse } from "next/server";
+import { autenticar } from "@/lib/auth";
 import { limiteAnalisesDoSlot, marcarUltimaPenultima } from "@/lib/macLimiteAnalises";
 
 export async function POST(req: NextRequest) {
+  // Fase S (17/12/2026): sem sessão válida a rota não responde — a auditoria achou esta rota
+  // (despacho/laudo) aberta a anônimo.
+  const ctxAut = await autenticar(req);
+  if (ctxAut instanceof NextResponse) return ctxAut;
   try {
     const body = await req.json();
     const { processo, tipo, numeroDespacho, naoConformes, observacoes, observacoesPorAba, analises, analiseId, numero_revisao, assunto_id, data, padrao_id, fotos } = body;
