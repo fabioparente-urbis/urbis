@@ -21,8 +21,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
+import { enderecoPdfWorker } from "@/lib/pdfWorker";
 
-pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+pdfjs.GlobalWorkerOptions.workerSrc = enderecoPdfWorker(pdfjs.version);
 
 export default function MiniaturaPdf({
   arquivo, pagina, onAmpliar,

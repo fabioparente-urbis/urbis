@@ -25,9 +25,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
+import { enderecoPdfWorker } from "@/lib/pdfWorker";
 import "react-pdf/dist/Page/TextLayer.css";
 
-pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+pdfjs.GlobalWorkerOptions.workerSrc = enderecoPdfWorker(pdfjs.version);
 
 const ZOOM_LUPA = 2.5;
 const TAMANHO_LUPA = 220; // px, diâmetro do círculo

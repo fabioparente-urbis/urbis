@@ -26,9 +26,10 @@
 
 import { useEffect, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
+import { enderecoPdfWorker } from "@/lib/pdfWorker";
 import "react-pdf/dist/Page/TextLayer.css";
 
-pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+pdfjs.GlobalWorkerOptions.workerSrc = enderecoPdfWorker(pdfjs.version);
 
 type VersaoMhd = {
   versao: number;

@@ -2,13 +2,14 @@
 
 import { useState, useCallback } from 'react'
 import { Document, Page, pdfjs } from 'react-pdf'
+import { enderecoPdfWorker } from "@/lib/pdfWorker";
 import dynamic from 'next/dynamic'
 import { useBipAnotacoes } from '@/hooks/useBipAnotacoes'
 import type { Ferramenta } from './BipCanvas'
 import 'react-pdf/dist/Page/AnnotationLayer.css'
 import 'react-pdf/dist/Page/TextLayer.css'
 
-pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`
+pdfjs.GlobalWorkerOptions.workerSrc = enderecoPdfWorker(pdfjs.version)
 
 const BipCanvas = dynamic(() => import('./BipCanvas'), { ssr: false })
 
