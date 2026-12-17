@@ -1,6 +1,6 @@
 # URBIS MOBILE — plano (foco em segurança)
 
-**Versão:** 0.8 (Fase S no código em PRs; Fase 0 provada no iPhone; app ainda não construído)
+**Versão:** 0.9 (Fase S no código em PRs; Fase 0 provada no iPhone; app ainda não construído)
 **Data:** 17/12/2026
 **Pedidos do Fábio (25/10):**
 1. versão do URBIS para instalar na tela de início do celular (iPhone de preferência), botão
@@ -439,6 +439,10 @@ robô. Se um dia for feito:
 > prefeitura**; qualquer domínio é do Fábio/dos servidores. Resta só escolher QUAL domínio dele
 > (o endereço atual de hospedagem ou um próprio), e isso precisa estar fixado antes da primeira
 > passkey — trocar depois obriga todo mundo a recadastrar.
+> **Item 11 FECHADO (Fábio, 17/12/2026: "Usar Railway"):** domínio definitivo das passkeys =
+> `urbis-production.up.railway.app`. Sem custo. Risco aceito: mudar de hospedagem ou renomear o
+> serviço na Railway inutiliza as passkeys e obriga todos a recadastrar; domínio próprio fica como
+> opção futura (o endereço antigo pode seguir junto, mas as passkeys não migram).
 
 1. **Fase S antes de qualquer coisa do mobile?** (recomendado: sim, sem exceção)
 2. **Duração da sessão do celular**: 12h (recomendado), 8h ou 24h?
@@ -485,3 +489,4 @@ robô. Se um dia for feito:
 | 0.6 | 25/10/2026 | Nova seção 0, regra acima de todas, pedido do Fábio: **o Mobile não pode atrapalhar o URBIS em NADA; a prioridade é o Mac/PC**. Portão novo em toda fase ("o computador continua igual"); itens da Fase S que tocam o computador listados com o efeito de cada um; CSP entra primeiro só avisando; sessão de 30 dias e saída por inatividade do computador ficam como estão; decisão 10 recomendada como "aceitar". Mesma regra no CLAUDE.md. |
 | 0.7 | 20/11/2026 | Decisões 1-10 e 12 registradas (aceitas as recomendações); 11: domínio nunca será da prefeitura (programa é do Fábio/servidores), falta escolher qual domínio dele. Só texto, nada implementado |
 | 0.8 | 17/12/2026 | Seção 6.2: Fase S no código (PRs #88-#95, tabela de tentativas aplicada) e Fase 0 provada num iPhone real — instala, Face ID abre, derrubar de longe funciona, nada fica no aparelho; achados: passkey vai para o iCloud e o app instalado não avisa a volta à tela |
+| 0.9 | 17/12/2026 | Decisão 11 fechada: passkeys no domínio da Railway (`urbis-production.up.railway.app`), risco de recadastro em troca de hospedagem aceito |
