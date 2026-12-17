@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>URBIS Mobile — teste</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icone-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="URBIS teste">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1f2f6b">
+<style>
+  :root { --azul:#1f2f6b; --fundo:#f4f6fb; --texto:#1b2233; --suave:#5b6478; --ok:#1d7a46; --erro:#b42318; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,system-ui,sans-serif; background:var(--fundo); color:var(--texto);
+         padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
+  h1 { font-size:20px; margin:4px 0 2px; color:var(--azul); }
+  .sub { color:var(--suave); font-size:13px; margin-bottom:16px; }
+  .faixa { background:#fff4e5; color:#7a4a00; border-radius:10px; padding:10px 12px; font-size:13px; margin-bottom:14px; }
+  .cartao { background:#fff; border-radius:14px; padding:16px; margin-bottom:12px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+  .passo { font-size:12px; color:var(--suave); text-transform:uppercase; letter-spacing:.04em; margin-bottom:6px; }
+  button { width:100%; min-height:48px; border:0; border-radius:12px; font-size:16px; font-weight:600;
+           background:var(--azul); color:#fff; margin-top:6px; }
+  button.secundario { background:#e7eaf3; color:var(--azul); }
+  #estado { font-size:15px; line-height:1.4; }
+  .ok { color:var(--ok); font-weight:600; } .erro { color:var(--erro); font-weight:600; }
+  pre { white-space:pre-wrap; word-break:break-word; font-size:11px; background:#f0f2f7; border-radius:8px; padding:8px; max-height:260px; overflow:auto; }
+</style>
+</head>
+<body>
+  <h1>URBIS Mobile</h1>
+  <div class="sub">Teste da Fase 0 — Face ID / digital</div>
+  <div class="faixa">Página de teste. Não tem nenhum dado do URBIS.</div>
+
+  <div class="cartao"><div class="passo">Situação</div><div id="estado">Verificando…</div></div>
+
+  <div class="cartao">
+    <div class="passo">1 · Cadastrar (uma vez por aparelho)</div>
+    <button id="btCadastrar">Cadastrar Face ID / digital</button>
+  </div>
+  <div class="cartao">
+    <div class="passo">2 · Abrir</div>
+    <button id="btEntrar">Abrir com Face ID / digital</button>
+    <button id="btSair" class="secundario">Sair</button>
+  </div>
+  <div class="cartao">
+    <div class="passo">3 · Medir o que ficou guardado</div>
+    <button id="btMedir" class="secundario">Medir e enviar relatório</button>
+    <pre id="relatorio" hidden></pre>
+  </div>
+
+<script src="/webauthn.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+function mostrar(html) { $("estado").innerHTML = html; }
+
+async function conferirSessao() {
+  const r = await fetch("/api/sessao", { credentials: "same-origin" });
+  const j = await r.json();
+  const modo = standalone ? "app instalado" : "navegador (ainda não instalado)";
+  if (j.ok) mostrar(`<span class="ok">ABERTO</span> — ${j.conteudo}<br><small>Modo: ${modo} · sessão há ${j.minutosSessao} min</small>`);
+  else {
+    const motivos = { sem_sessao: "Fechado. Toque em Abrir.", sessao_vencida: "Sessão de 12h venceu. Abra de novo.",
+      parado_5min: "Ficou parado mais de 5 min. Confirme o rosto de novo.", aparelho_derrubado: "Este aparelho foi DERRUBADO pelo administrador." };
+    mostrar(`<span class="erro">FECHADO</span> — ${motivos[j.motivo] || j.motivo}<br><small>Modo: ${modo}</small>`);
+  }
+}
+
+$("btCadastrar").onclick = async () => {
+  try {
+    const opcoes = await (await fetch("/api/cadastro/opcoes", { method: "POST" })).json();
+    const resposta = await SimpleWebAuthnBrowser.startRegistration({ optionsJSON: opcoes });
+    const j = await (await fetch("/api/cadastro/verificar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ resposta }) })).json();
+    mostrar(j.ok ? `<span class="ok">Cadastrado.</span> Tipo: ${j.tipo === "multiDevice" ? "sincronizável (iCloud/Google)" : "só neste aparelho"}${j.copiadaNaNuvem ? " · já copiada na nuvem" : ""}` : `<span class="erro">Falhou:</span> ${j.erro}`);
+  } catch (e) { mostrar(`<span class="erro">Cancelado ou recusado:</span> ${e.name || ""} ${e.message || e}`); }
+};
+
+$("btEntrar").onclick = async () => {
+  try {
+    const r = await fetch("/api/entrar/opcoes", { method: "POST" });
+    const opcoes = await r.json();
+    if (!r.ok) return mostrar(`<span class="erro">${opcoes.erro}</span>`);
+    const resposta = await SimpleWebAuthnBrowser.startAuthentication({ optionsJSON: opcoes });
+    const j = await (await fetch("/api/entrar/verificar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ resposta }) })).json();
+    if (!j.ok) return mostrar(`<span class="erro">RECUSADO:</span> ${j.erro}`);
+    await conferirSessao();
+  } catch (e) { mostrar(`<span class="erro">RECUSADO (sem confirmação):</span> ${e.name || ""} ${e.message || e}`); }
+};
+
+$("btSair").onclick = async () => { await fetch("/api/sair", { method: "POST" }); conferirSessao(); };
+
+$("btMedir").onclick = async () => {
+  const rel = { quando: new Date().toISOString(), standalone, userAgent: navigator.userAgent };
+  try { rel.faceIdDisponivel = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch (e) { rel.faceIdDisponivel = "erro: " + e.message; }
+  rel.localStorage = Object.keys(localStorage);
+  rel.sessionStorage = Object.keys(sessionStorage);
+  rel.cookiesVisiveisAoScript = document.cookie || "(nenhum — os de sessão são HttpOnly)";
+  try { const nomes = await caches.keys(); rel.caches = {}; for (const n of nomes) rel.caches[n] = (await (await caches.open(n)).keys()).map((q) => q.url); } catch (e) { rel.caches = "indisponível"; }
+  try { rel.indexedDB = (await indexedDB.databases()).map((d) => d.name); } catch (e) { rel.indexedDB = "indisponível"; }
+  try { rel.serviceWorkers = (await navigator.serviceWorker.getRegistrations()).map((r) => r.scope); } catch (e) { rel.serviceWorkers = "indisponível"; }
+  try { const est = await navigator.storage.estimate(); rel.espacoUsadoBytes = est.usage; } catch (e) {}
+  $("relatorio").hidden = false;
+  $("relatorio").textContent = JSON.stringify(rel, null, 2);
+  await fetch("/api/relatorio", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rel) });
+};
+
+// Sem consulta periódica (lição do Radar): confere só ao abrir e ao voltar para a tela.
+document.addEventListener("visibilitychange", () => { if (!document.hidden) conferirSessao(); });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
+conferirSessao();
+</script>
+</body>
+</html>
