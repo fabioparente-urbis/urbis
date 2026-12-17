@@ -3,7 +3,7 @@
 // emissão de um despacho. Rede de segurança do lado do servidor —
 // o cliente (page → /api/mrp/registros) também grava. Ambos usam
 // a MESMA trava de unicidade real da tabela, (usuario_id,
-// serie, numero_despacho), então convergem para a MESMA linha (sem
+// serie, ano, numero_despacho), então convergem para a MESMA linha (sem
 // duplicar). Falhas são silenciosas: o despacho NÃO deve quebrar
 // se o MRP estiver indisponível.
 // ============================================================
@@ -12,6 +12,36 @@ import { extrairMetricasProcesso, type TipoDespacho } from "@/lib/mrp";
 import { calcularPontos, type RegraPontuacao, type VigenciaPontuacao } from "@/lib/mrp-pontuacao";
 import { resolverSlot } from "@/lib/assuntos";
 import { resolverUsuarioIdPorCookie } from "@/lib/auth";
+
+/**
+ * A numeração recomeça todo ano, por isso a chave do MRP tem o ANO
+ * (usuario_id, serie, ano, numero_despacho). Mas reemitir em janeiro um
+ * despacho de dezembro é o MESMO documento, com o número do ano anterior:
+ * se o ano viesse da data de hoje, a reemissão criaria uma segunda linha e
+ * somaria os pontos de novo. Por isso, quando o mesmo analista já tem esse
+ * número, nessa série, NESTE processo, a reemissão herda mês e ano da linha
+ * existente. Mesmo número em OUTRO processo é documento novo (ano de hoje).
+ * Mesma regra de série do gatilho mrp_registros_definir_serie.
+ */
+export async function mesAnoDaReemissaoMRP(
+  usuarioId: string,
+  processoCodigo: string,
+  tipoDespacho: string,
+  numeroDespacho: string,
+): Promise<{ mes: number; ano: number } | null> {
+  const serie = tipoDespacho === "indeferimento" || tipoDespacho === "arquivamento" ? "parecer" : "despacho";
+  const { data } = await supabaseAdmin
+    .from("mrp_registros")
+    .select("mes, ano")
+    .eq("usuario_id", usuarioId)
+    .eq("processo_codigo", processoCodigo)
+    .eq("serie", serie)
+    .eq("numero_despacho", numeroDespacho)
+    .order("ano", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return data ? { mes: (data as any).mes, ano: (data as any).ano } : null;
+}
 
 export type GravarRegistroInput = {
   processo_codigo: string;
@@ -140,7 +170,7 @@ export async function gravarRegistroMRP(input: GravarRegistroInput): Promise<{ o
     };
 
     // Só grava quando há numero_despacho: a ÚNICA trava de unicidade da
-    // tabela é (usuario_id, serie, numero_despacho) — a mesma que o cliente usa,
+    // tabela é (usuario_id, serie, ano, numero_despacho) — a mesma que o cliente usa,
     // então o upsert converge para a MESMA linha (sem duplicar). Sem
     // numero_despacho não há chave de dedupe; não gravamos aqui para não
     // arriscar linha duplicada (esse caso fica a cargo do cliente).
@@ -148,10 +178,17 @@ export async function gravarRegistroMRP(input: GravarRegistroInput): Promise<{ o
       return { ok: false, motivo: "sem numero_despacho — gravação delegada ao cliente" };
     }
 
+    // Reemissão que atravessa o ano fica no ano do número (ver mesAnoDaReemissaoMRP).
+    const anterior = await mesAnoDaReemissaoMRP(usuarioId, input.processo_codigo, input.tipo_despacho || "", input.numero_despacho);
+    if (anterior && anterior.ano !== payload.ano) {
+      payload.mes = anterior.mes;
+      payload.ano = anterior.ano;
+    }
+
     const { error } = await supabaseAdmin
       .from("mrp_registros")
       .upsert(payload, {
-        onConflict: "usuario_id,serie,numero_despacho",
+        onConflict: "usuario_id,serie,ano,numero_despacho",
         ignoreDuplicates: false,
       });
 
