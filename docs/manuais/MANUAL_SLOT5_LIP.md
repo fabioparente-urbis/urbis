@@ -1,6 +1,6 @@
 # Manual do LIP — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.65
+**Versão:** 1.66
 **Data:** 2026-12-17
 **Módulo:** LIP — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -689,6 +689,12 @@ O mesmo foi feito nos Slots 1-4 e nas rotas comuns antigas de `/api/lip/*`.
 A rota de importar a ficha do LIP (`/api/aprovacao-projeto/processo/importar-lip`) também estava
 aberta a quem não tinha login; agora chama `autenticar()` antes de tudo e responde 401
 (`SESSAO_EXPIRADA`) sem sessão. Continua gêmea da rota do Slot 2. Para o analista logado nada muda.
+
+### 9.3 Legenda de foto, registro de evento e coordenadas exigem login (17/12/2026, Fase S)
+
+Últimas rotas da ficha que estavam abertas: `/api/aprovacao-projeto/lip/legenda-foto`,
+`/api/aprovacao-projeto/lip/registrar-evento` e `/api/mapa/coordenadas` (comum a todos os slots).
+Agora respondem 401 (`SESSAO_EXPIRADA`) sem sessão. Para o analista logado nada muda.
 
 ---
 
@@ -1393,6 +1399,7 @@ Código: `lib/offline/`, `components/offline/SeloOffline.tsx`; prova: `scripts/t
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.66 | 2026-12-17 | Seção 9.3: legenda de foto, registro de evento e coordenadas por IPTU exigem login (Fase S, grupo 4) |
 | 1.65 | 2026-12-17 | Seção 9.2: importar LIP do Slot 5 exige login (Fase S, grupo 3); nada muda para o analista logado |
 | 1.64 | 2026-12-17 | Seção 9.1: S1, S2, S3 e S3/status do LIP exigem login (Fase S); nada muda para o analista logado |
 | 1.63 | 2026-11-24 | Sem mudança na ficha. Conferido: janela do ⏭️ do MAC ganhou prazo de 1 minuto (seção 33 do `MANUAL_SLOT5_MAC.md`) |
