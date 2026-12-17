@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { bloqueioAtivo, registrarErro, limparErros, hashEmail, ipDaRequisicao, horaBR } from "@/lib/loginTentativas";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -12,11 +13,22 @@ export async function POST(req: NextRequest) {
     if (!email || !senha) {
       return NextResponse.json({ ok: false, erro: "Email e senha obrigatórios" }, { status: 400 });
     }
+    // Fase S (17/12/2026): limite de tentativas — regra em lib/loginTentativas.ts.
+    const emailHash = hashEmail(String(email));
+    const ip = ipDaRequisicao(req);
+    const ate = await bloqueioAtivo(emailHash, ip);
+    if (ate) {
+      return NextResponse.json(
+        { ok: false, erro: `Muitas tentativas com senha errada. Tente de novo depois das ${horaBR(ate)}.` },
+        { status: 429 },
+      );
+    }
     const { data: authData, error: authError } = await createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
     ).auth.signInWithPassword({ email, password: senha });
     if (authError || !authData.session) {
+      await registrarErro(emailHash, ip);
       return NextResponse.json({ ok: false, erro: "Email ou senha incorretos" }, { status: 401 });
     }
     // O cadastro é localizado pela identidade que o Supabase AUTENTICOU — o e-mail da conta,
@@ -25,6 +37,7 @@ export async function POST(req: NextRequest) {
     // É a mesma ligação usada por todas as rotas depois do login (lib/auth.ts, lib/autorizacao.ts),
     // então login e rotas sempre concordam sobre quem é a pessoa.
     const contaAuth = authData.user;
+    await limparErros(emailHash, ip);
     // Conta com e-mail não confirmado nunca é criada pelo URBIS (ele cria contas já confirmadas):
     // vem do cadastro público do Supabase, de titularidade desconhecida — não vira cadastro.
     if (!contaAuth?.email || !contaAuth.email_confirmed_at) {
