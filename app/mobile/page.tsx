@@ -30,13 +30,14 @@ export default function MobilePage() {
   const [ocupado, setOcupado] = useState(false);
   const [qr, setQr] = useState<{ img: string; ate: string } | null>(null);
   const [endereco, setEndereco] = useState("");
+  const [noCelular, setNoCelular] = useState(false);
 
   const carregar = useCallback(async () => {
     const j = await fetch("/api/mobile-painel/estado", { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
     if (j.ok) setE(j); else setErro(ERROS[j.erro] ?? "Não foi possível carregar. Tente de novo.");
   }, []);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial da tela
-  useEffect(() => { setEndereco(window.location.host + "/m"); carregar(); }, [carregar]);
+  useEffect(() => { setEndereco(window.location.host + "/m"); setNoCelular(/iPhone|iPad|iPod|Android/.test(navigator.userAgent)); carregar(); }, [carregar]);
   useEffect(() => {
     if (!qr) return;
     const t = setTimeout(() => setQr(null), Math.max(0, Date.parse(qr.ate) - Date.now()));
@@ -64,7 +65,12 @@ export default function MobilePage() {
       <div className="max-w-3xl mx-auto space-y-5">
         <button onClick={() => router.push("/")} className="inline-flex items-center gap-1 text-sm text-[var(--text-secondary)]"><ChevronLeft size={16} /> Início</button>
         <h1 className="text-2xl font-bold flex items-center gap-2"><Smartphone size={24} aria-hidden /> Mobile</h1>
-        {erro && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">{erro}</p>}
+        {noCelular && (
+          <p className={caixa + " text-sm"}>
+            Esta tela é para o computador. No celular, abra o URBIS pelo ícone da tela de início ou por <a className="underline font-semibold" href="/m">{endereco}</a>.
+          </p>
+        )}
+        {erro && !noCelular && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">{erro}</p>}
         {!e && !erro && <p className="text-sm text-[var(--text-muted)]">Carregando…</p>}
 
         {e && (

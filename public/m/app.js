@@ -1,4 +1,4 @@
-/* URBIS Mobile — tela do cadeado (Fase 1). Sem nada guardado no aparelho. Quem decide é o servidor:
+/* URBIS Mobile — cadeado (Fase 1) e consulta de um processo por número exato (Fase 2). Sem nada guardado no aparelho. Quem decide é o servidor:
    esta tela só pergunta e mostra. Não consulta em intervalos (lição do Radar): pergunta ao abrir, ao
    voltar e no toque — no iPhone instalado, o aviso de "voltei" não é confiável (achado da Fase 0). */
 "use strict";
@@ -12,7 +12,19 @@
   let codigo = location.hash.slice(1);
   if (codigo) history.replaceState(null, "", "/m");
 
-  let aberto = false, ocupado = false, ultimaConferencia = 0, relogio;
+  let aberto = false, pedido = 0, ocupado = false, ultimaConferencia = 0, relogio;
+
+  const el = (tag, texto, classe) => Object.assign(document.createElement(tag), { textContent: texto ?? "" }, classe ? { className: classe } : {});
+
+  /** Tira da tela tudo que é de processo. Chamado sempre que a sessão cai ou muda a consulta. */
+  function limparConsulta(tambemNumero) {
+    pedido++;
+    $("resumo").replaceChildren();
+    $("resumo").hidden = true;
+    $("aviso").textContent = "";
+    $("aviso").hidden = true;
+    if (tambemNumero) $("numero").value = "";
+  }
 
   function tela({ titulo, texto = "", passos = [], principal, secundario }) {
     $("titulo").textContent = titulo;
@@ -63,6 +75,11 @@
   function fechar(motivo) {
     aberto = false;
     clearTimeout(relogio);
+    limparConsulta(true);
+    $("busca").hidden = true;
+    $("marca").replaceChildren();
+    $("marca").hidden = true;
+    $("app").classList.remove("aberto");
     const [titulo, texto] = MOTIVOS[motivo] || ["Sem conexão", "Não consegui falar com o URBIS. Confira a internet e tente de novo."];
     tela({ titulo, texto, principal: ["Entrar com Face ID ou digital", entrar] });
   }
@@ -85,6 +102,87 @@
     await conferir();
   }
 
+  function contarParado() {
+    clearTimeout(relogio);
+    relogio = setTimeout(() => fechar("PARADO"), PARADO_MS);
+  }
+
+  function abrirBusca(s) {
+    const ate = new Date(s.expiraEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    tela({ titulo: "Olá, " + s.nome.split(" ")[0], texto: `${s.aparelho} conectado até ${ate}`, secundario: ["Sair", sair] });
+    $("app").classList.add("aberto");
+    $("busca").hidden = false;
+    $("marca").replaceChildren(...Array.from({ length: 60 }, () => el("span", s.nome)));
+    $("marca").hidden = false;
+  }
+
+  const CORES = { "MAC em análise": "analise", "Aguardando retorno do interessado": "espera", Encerrado: "encerrado", "Arquivado/indeferido": "arquivado" };
+  const AVISOS = {
+    NAO_ENCONTRADO: "Não encontrei este número entre os processos que você pode ver. Confira se ele está completo.",
+    NUMERO_AMBIGUO: "Mais de um processo tem esses dígitos. Digite o número com os pontos e o traço.",
+    MUITAS_CONSULTAS: "Muitas consultas em pouco tempo. Espere alguns minutos e tente de novo.",
+    INDISPONIVEL: "Não consegui consultar agora. Confira a internet e tente de novo.",
+  };
+  const dataBr = (iso) => (iso ? iso.split("-").reverse().join("/") : "");
+  const emDias = (n) => (n === 0 ? "menos de 1 dia" : n === 1 ? "1 dia" : `${n} dias`);
+
+  /** Erro de consulta vira aviso na própria tela; erro de sessão fecha tudo. */
+  function falhaConsulta(e) {
+    const cod = (e && e.codigo) || "INDISPONIVEL";
+    if (!AVISOS[cod]) return fechar(cod);
+    limparConsulta(false);
+    $("aviso").textContent = AVISOS[cod];
+    $("aviso").hidden = false;
+  }
+
+  function mostrarResumo(p) {
+    const lista = el("dl");
+    const linha = (nome, valor) => { const dd = typeof valor === "string" ? el("dd", valor) : valor; lista.append(el("dt", nome), dd); };
+    if (p.tempo) linha(p.tempo.rotulo, emDias(p.tempo.dias));
+    linha("Analista", p.analista);
+    const d = p.ultimoDocumento;
+    linha("Último documento", d ? [d.tipo + (d.numero ? ` nº ${d.numero}` : ""), dataBr(d.data)].filter(Boolean).join(", ") : "Nenhum emitido");
+    const dd = el("dd"), ver = el("button", "Tocar para ver");
+    ver.type = "button";
+    ver.onclick = async () => {
+      const meu = pedido;
+      ver.disabled = true;
+      try {
+        const r = await chamar("requerente", { numero: p.numero });
+        contarParado();
+        if (meu === pedido && aberto) dd.textContent = r.nome || "Não informado na ficha";
+      } catch (e) { if (meu === pedido) falhaConsulta(e); }
+    };
+    dd.append(ver);
+    linha("Requerente", dd);
+    $("resumo").replaceChildren(el("h2", p.numero), el("p", p.assunto, "assunto"), el("span", p.situacao, "selo " + (CORES[p.situacao] || "")), lista);
+    $("resumo").hidden = false;
+  }
+
+  $("busca").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const numero = $("numero").value.trim();
+    limparConsulta(false);
+    if (numero.replace(/\D/g, "").length < 5) {
+      $("aviso").textContent = "Digite o número completo do processo.";
+      $("aviso").hidden = false;
+      return;
+    }
+    const meu = pedido;
+    $("numero").blur();
+    $("consultar").disabled = true;
+    $("consultar").textContent = "Consultando…";
+    try {
+      const r = await chamar("processo", { numero });
+      contarParado();
+      // Resposta atrasada de outra consulta, ou que chegou depois de a sessão cair, é descartada.
+      if (meu === pedido && aberto) mostrarResumo(r.processo);
+    } catch (e) { if (meu === pedido) falhaConsulta(e); } finally {
+      $("consultar").disabled = false;
+      $("consultar").textContent = "Consultar";
+    }
+  });
+
   async function sair() {
     await chamar("sair", {});
     fechar("SEM_SESSAO");
@@ -94,15 +192,11 @@
     ultimaConferencia = Date.now();
     try {
       const s = await chamar("sessao");
-      aberto = true;
-      const ate = new Date(s.expiraEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-      tela({
-        titulo: "Olá, " + s.nome.split(" ")[0],
-        texto: `${s.aparelho} conectado até ${ate}. A consulta de processos chega na próxima fase.`,
-        secundario: ["Sair", sair],
-      });
-      clearTimeout(relogio);
-      relogio = setTimeout(() => fechar("PARADO"), PARADO_MS);
+      if (!aberto) {
+        aberto = true;
+        abrirBusca(s);
+      }
+      contarParado();
     } catch (e) { fechar(e.codigo); }
     $("cortina").hidden = !document.hidden;
   }
@@ -124,7 +218,7 @@
       titulo: "Celular cadastrado",
       texto: `"${nome}" aguarda a aprovação do Administrador. Enquanto isso, instale o URBIS:`,
       passos: iphone
-        ? ["Toque em Compartilhar, no Safari", "Toque em Adicionar à Tela de Início", "Depois da aprovação, abra pelo ícone do URBIS"]
+        ? ["Toque em Compartilhar (no Safari, embaixo; no Chrome, ao lado do endereço)", "Toque em Adicionar à Tela de Início", "Depois da aprovação, abra pelo ícone do URBIS"]
         : ["Abra o menu do Chrome", "Toque em Instalar app ou Adicionar à tela inicial", "Depois da aprovação, abra pelo ícone do URBIS"],
     });
   }

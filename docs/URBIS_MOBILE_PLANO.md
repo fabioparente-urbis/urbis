@@ -1,6 +1,6 @@
 # URBIS MOBILE — plano (foco em segurança)
 
-**Versão:** 1.0 (Fase S em produção; Fase 0 provada no iPhone; Fase 1 no código, ainda não ligada)
+**Versão:** 1.1 (Fase 1 em produção e provada no iPhone; Fase 2 no código)
 **Data:** 18/12/2026
 **Pedidos do Fábio (25/10):**
 1. versão do URBIS para instalar na tela de início do celular (iPhone de preferência), botão
@@ -11,7 +11,7 @@
    intrusos e perigosos, ou alguém não autorizado ter acesso… com senhas já abertas… de repente
    uma identificação por face, por digital".
 
-**Estado:** Fases S, 0 e 1 feitas no código (seções 6.2 e 6.3); da Fase 2 em diante, só planejamento. Onde está escrito
+**Estado:** Fases S, 0, 1 e 2 feitas no código (seções 6.2 a 6.4); da Fase 2b em diante, só planejamento. Onde está escrito
 "medido", foi lido no código ou no banco; o resto é estimativa ou pesquisa.
 
 ---
@@ -374,7 +374,7 @@ Falta: merge, teste logado, observar os `[csp-aviso]` antes de bloquear, escolhe
 
 **Onde vive:** `lib/mobile/`, `/api/mobile/*` (celular), `/api/mobile-painel/*` (computador), `/m`
 (app), `/mobile` (página do computador), `public/m/`, tabelas `mobile_*`
-(`supabase/migrations/2026_12_18_mobile_fase1.sql`). Prova: `scripts/testar_mobile_fase1.mts`
+(`supabase/migrations/2026_12_18_mobile_fase1.sql`). Prova: `scripts/testar_mobile.mts`
 (não toca em produção; `--ver` deixa as telas no ar para olhar).
 
 **Fluxo:** Administrador liga o Mobile e autoriza a pessoa → ela gera o QR em MOBILE (5 min, uma
@@ -392,10 +392,34 @@ Banco guarda só o hash do QR e da sessão. Sem consulta automática em interval
 (módulo `MOBILE`). Exceções públicas novas, cada uma com trava própria: `/m` (sem dado),
 `cadastro/*` (código do QR) e `entrar/*` (é o login).
 
-**Ainda não feito:** aplicar a migration; teste no iPhone real com o URBIS de verdade; alarmes da
+**Provada no iPhone real (18/12/2026, conferido no MAP):** recusou antes da aprovação, abriu com Face
+ID depois dela, caiu na hora ao ser derrubada pelo Mac e recusou o Face ID seguinte. Migration
+aplicada no mesmo dia. Não medidos em aparelho: Android, 5 min parado e 12h (só em teste simulado).
+
+**Ainda não feito:** alarmes da
 camada 9 (hoje só registro no MAP); aviso por e-mail só sai se `RESEND_API_KEY` estiver configurada;
-tela "sem conexão" guardada no aparelho (nada é guardado por enquanto); marca d'água (Fase 2). O
+tela "sem conexão" guardada no aparelho (nada é guardado por enquanto). O
 card MOBILE aparece só para acesso irrestrito: antes do gestor do piloto, decidir se ele o vê.
+
+### 6.4 Fase 2 no código — consulta por número exato (18/12/2026)
+
+**Mostra:** número, assunto, situação, dias, analista e último documento (tipo, número, data). O nome
+do requerente só aparece em "Tocar para ver", com registro próprio no MAP; se houver CPF/CNPJ
+digitado junto do nome, o número é cortado. CPF, endereço, IPTU e o resto da ficha nunca saem.
+
+**Mesma verdade do computador:** situação e visibilidade usam as regras da Pilha
+(`lib/bdi/situacao.ts`). `scripts/conferir_mobile_x_pilha.mts` comparou as duas nos 103 processos,
+para os 6 usuários: iguais. Rodar de novo sempre que a regra da Pilha mudar.
+
+**Dias só a partir de fato gravado:** aguardando (view do BDI), encerrado/arquivado (data da tag), em
+análise (criação da análise atual), demais (cadastro). Sem o fato, não mostra nada.
+
+**Travas:** processo alheio e inexistente recebem a mesma resposta; busca parcial e curinga não
+funcionam; 15 consultas por minuto e 120 por hora por pessoa; sem registro no MAP não há resposta;
+marca d'água com o nome de quem consulta; ao sair, vencer ou derrubar, o conteúdo sai da tela.
+
+**Ficou de fora:** aviso ativo ao administrador quando o limite estoura (hoje só evento
+`MOBILE_LIMITE_CONSULTAS` no MAP); aviso "tela para computador" só em `/mobile`.
 
 ## 7. Contribuinte — por que fica por último e como seria
 
@@ -518,3 +542,4 @@ robô. Se um dia for feito:
 | 0.8 | 17/12/2026 | Seção 6.2: Fase S no código (PRs #88-#95, tabela de tentativas aplicada) e Fase 0 provada num iPhone real — instala, Face ID abre, derrubar de longe funciona, nada fica no aparelho; achados: passkey vai para o iCloud e o app instalado não avisa a volta à tela |
 | 0.9 | 17/12/2026 | Decisão 11 fechada: passkeys no domínio da Railway (`urbis-production.up.railway.app`), risco de recadastro em troca de hospedagem aceito |
 | 1.0 | 18/12/2026 | Seção 6.3: Fase 1 no código (QR, aprovação, Face ID, sessão de 12h, derrubar, interruptor geral desligado), 58 testes de ataque e fluxo. `autenticar()` não precisou mudar: cookie próprio do celular. Migration ainda não aplicada |
+| 1.1 | 18/12/2026 | Fase 1 em produção e provada no iPhone (6.3). Fase 2 no código (6.4): resumo mínimo por número exato, requerente em "Tocar para ver", limite de consultas, marca d'água; igual à Pilha nos 103 processos |

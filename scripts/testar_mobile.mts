@@ -1,5 +1,5 @@
-// Prova da Fase 1 do URBIS Mobile — ataques e caminho normal, de ponta a ponta.
-//   npx tsx scripts/testar_mobile_fase1.mts
+// Prova do URBIS Mobile (Fases 1 e 2) — ataques e caminho normal, de ponta a ponta.
+//   npx tsx scripts/testar_mobile.mts
 // NÃO TOCA EM PRODUÇÃO: sobe o URBIS local apontando para um Supabase de mentira, em memória, e usa
 // um autenticador de software no lugar do Face ID. As chaves abaixo são falsas.
 import http from "node:http";
@@ -11,6 +11,14 @@ const PORTA = 3941, PORTA_BD = 3942, URL_APP = `http://localhost:${PORTA}`;
 type Linha = Record<string, any>;
 const agora = () => new Date().toISOString();
 const ADM = crypto.randomUUID(), ANA = crypto.randomUUID();
+const diasAtras = (n: number) => new Date(Date.now() - n * 86_400_000 - 60_000).toISOString();
+// Dados-armadilha: nada disto pode aparecer em resposta nenhuma do celular.
+const PROIBIDOS = ["123.456.789-09", "12345678909", "Rua Secreta", "998.877.0001", "62999990000", "Fulano Procurador"];
+const proc = (codigo: string, analista_id: string, extra: Linha = {}): Linha => ({
+  id: crypto.randomUUID(), codigo, analista_id, tipo_processo: "regularizacao", criado_em: diasAtras(40), excluido_em: null, lip_incompleto: false, tags: [],
+  assuntos: { nome: "Regularização SEI" }, pag: null, prop: { valor: "MARIA DE TESTE CPF: 123.456.789-09" },
+  dados: { cpf: { valor: "123.456.789-09" }, endereco: { valor: "Rua Secreta, 10" }, iptu: { valor: "998.877.0001" }, telefone: { valor: "62999990000" }, procurador: { valor: "Fulano Procurador" } }, ...extra,
+});
 const bd: Record<string, Linha[]> = {
   usuarios: [
     { id: ADM, nome: "Admin Teste", email: "adm@exemplo.test", perfil: "Administrador", perfis: ["Administrador"], status: "Ativo", gerencia: null },
@@ -18,6 +26,26 @@ const bd: Record<string, Linha[]> = {
   ],
   mobile_config: [{ id: 1, ativo: false }], mobile_autorizados: [], mobile_convites: [], mobile_aparelhos: [],
   mobile_desafios: [], mobile_sessoes: [], auditoria_eventos: [], admin_auditoria: [],
+  processos: [
+    proc("25.5.000000001-1", ANA),
+    proc("25.5.000000002-2", ADM),
+    proc("25.5.000000003-3", ANA, { excluido_em: agora() }),
+    proc("25.5.000000004-4", ANA, { tags: [{ tipo: "laudo", numero_analise: 1, criado_em: diasAtras(7) }] }),
+    proc("25.5.000000005-5", ANA, { lip_incompleto: true, prop: { valor: "X" } }),
+    proc("12345", ANA, { assuntos: { nome: "Aprovação de Projeto" }, tipo_processo: "slot_05" }),
+    proc("25.51.00000000-9", ANA), proc("25.5.100000000-9", ANA),
+  ],
+  vw_bdi_campos_criticos: [{ codigo: "25.5.000000005-5", campos_vazios: 3, campos_em_x: 0, campos_totais: 10 }],
+  analises_mac: [
+    { processo_codigo: "25.5.000000001-1", numero_analise: 1, status: "em_andamento", numero_despacho: "1500", numero_parecer: null, mac_carregado: true, criado_em: diasAtras(30), excluido_em: null },
+    { processo_codigo: "25.5.000000001-1", numero_analise: 2, status: "em_andamento", numero_despacho: null, numero_parecer: null, mac_carregado: false, criado_em: diasAtras(1), excluido_em: null },
+    { processo_codigo: "12345", numero_analise: 1, status: "em_andamento", numero_despacho: null, numero_parecer: null, mac_carregado: true, criado_em: diasAtras(3), excluido_em: null },
+  ],
+  vw_bdi_aguardando_retorno: [{ processo_codigo: "25.5.000000001-1", situacao: "ainda aguardando", dias_aguardando_retorno: 12.7 }],
+  mdp_registros: [
+    { processo_codigo: "25.5.000000001-1", tipo: "interno", numero: "90", data_despacho: "02/12/2026", criado_em: diasAtras(1), conteudo: { cpf: "123.456.789-09" } },
+    { processo_codigo: "25.5.000000001-1", tipo: "despacho", numero: "1500", data_despacho: "05/12/2026", criado_em: diasAtras(12), conteudo: { cpf: "123.456.789-09" } },
+  ],
 };
 const PADRAO: Record<string, () => Linha> = {
   mobile_convites: () => ({ usado_em: null }),
@@ -163,10 +191,54 @@ try {
 
   console.log("\n── separação computador × celular ──");
   const tok = e1.ck.split("=")[1];
-  for (const [m, r] of [["GET", "/api/logradouros"], ["GET", "/api/numeracao/proximo?tipo=despacho"], ["POST", "/api/mac/slot-05/analise"], ["POST", "/api/regularizacao-sei/lip/s1"], ["GET", "/api/mobile-painel/estado"]])
+  for (const [m, r] of [["GET", "/api/logradouros"], ["GET", "/api/numeracao/proximo?tipo=despacho"], ["POST", "/api/mac/slot-05/analise"], ["POST", "/api/regularizacao-sei/lip/s1"], ["GET", "/api/mobile-painel/estado"], ["GET", "/api/processos"]])
     ok(`sessão de celular recusada em ${r.split("?")[0]}`, (await ch(r, { metodo: m, corpo: m === "POST" ? {} : undefined, cookie: e1.ck })).s === 401);
   ok("token do celular no cookie do computador recusado", (await ch("/api/logradouros", { cookie: "urbis_token=" + tok })).s === 401);
   ok("sessão do computador não abre rota do celular", (await sessao(adm)).j.erro === "SEM_SESSAO");
+
+  console.log("\n── consulta de processo (Fase 2) ──");
+  const proc1 = (numero: unknown, cookie = e1.ck, origem = URL_APP) => ch("/api/mobile/processo", { corpo: { numero }, cookie, origem });
+  const req1 = (numero: unknown, cookie = e1.ck) => ch("/api/mobile/requerente", { corpo: { numero }, cookie });
+  const folga = () => { bd.auditoria_eventos = bd.auditoria_eventos.filter((x) => !["MOBILE_CONSULTA", "MOBILE_NOME_VISTO"].includes(x.acao)); };
+  const c1r = await proc1("25.5.000000001-1"); const r1 = c1r.j.processo;
+  ok("resumo certo", r1?.situacao === "Aguardando retorno do interessado" && r1.tempo.dias === 12 && r1.analista === "Ana Teste" && r1.assunto === "Regularização SEI", c1r);
+  ok("último documento é o de data mais recente", r1?.ultimoDocumento?.tipo === "Despacho" && r1.ultimoDocumento.numero === "1500" && r1.ultimoDocumento.data === "2026-12-05", r1?.ultimoDocumento);
+  ok("só os campos combinados saem", Object.keys(r1 ?? {}).sort().join() === "analista,assunto,numero,situacao,tempo,ultimoDocumento", r1);
+  ok("CPF, endereço, IPTU, telefone e nome não saem no resumo", ![...PROIBIDOS, "MARIA"].some((x) => JSON.stringify(c1r.j).includes(x)));
+  ok("resposta não pode ser guardada", c1r.h.get("cache-control") === "no-store");
+  ok("aceita sem pontos e traço, e com vírgula do iPhone", (await proc1("2550000000011")).j.processo?.numero === "25.5.000000001-1" && (await proc1("25,5,000000001-1")).j.processo?.numero === "25.5.000000001-1");
+  ok("laudo: encerrado há 7 dias", (await proc1("25.5.000000004-4")).j.processo?.tempo?.dias === 7);
+  ok("LIP incompleto: LIP pendente", (await proc1("25.5.000000005-5")).j.processo?.situacao === "LIP pendente");
+  ok("alvará do Slot 5: em análise", (await proc1("12345")).j.processo?.situacao === "MAC em análise");
+  ok("dígitos que servem a dois números pedem o número completo", (await proc1("2551000000009")).j.erro === "NUMERO_AMBIGUO");
+  const alheio = await proc1("25.5.000000002-2"), inexistente = await proc1("25.5.999999999-9");
+  ok("processo de outro analista: mesma resposta de inexistente", alheio.s === 404 && JSON.stringify(alheio.j) === JSON.stringify(inexistente.j), alheio);
+  folga();
+  ok("processo da lixeira não aparece", (await proc1("25.5.000000003-3")).s === 404);
+  let vazou: unknown = null;
+  for (const n of ["25.5", "25.5.00000000%", "*", "25.5.000000001-1,25.5.000000002-2", "25.5.000000001-1),codigo.neq.(1", "", null, { $ne: 1 }, ["25.5.000000001-1"]]) { const r = await proc1(n); if (r.s !== 404) vazou = { n, r }; }
+  ok("busca parcial, curinga e injeção não acham nada", vazou === null, vazou);
+  folga();
+  const n1 = await req1("25.5.000000001-1");
+  ok("nome só no pedido próprio, com o CPF cortado", n1.j.nome === "MARIA DE TESTE" && Object.keys(n1.j).sort().join() === "nome,ok", n1.j);
+  ok("nome alheio recusado", (await req1("25.5.000000002-2")).s === 404);
+  ok("campo em X vira não informado", (await req1("25.5.000000005-5")).j.nome === null);
+  ok("sem sessão não consulta", (await proc1("12345", "")).s === 401 && (await req1("12345", "")).s === 401);
+  ok("sessão do computador não consulta por aqui", (await proc1("12345", adm)).s === 401);
+  ok("página de outro site não consulta", (await proc1("12345", e1.ck, "https://falso.test")).s === 403);
+  ok("consulta e nome visto ficam no MAP com o processo", (await proc1("12345")).s === 200 && bd.auditoria_eventos.some((x) => x.acao === "MOBILE_CONSULTA" && x.processo_codigo === "12345" && x.analista_id === ANA) && bd.auditoria_eventos.some((x) => x.acao === "MOBILE_NOME_VISTO" && x.processo_codigo === "25.5.000000001-1"));
+  const guardados = bd.auditoria_eventos; delete (bd as Record<string, unknown>).auditoria_eventos;
+  ok("sem conseguir registrar, não mostra nada", (await proc1("12345")).s === 503); bd.auditoria_eventos = guardados;
+  const docsBd = bd.mdp_registros; delete (bd as Record<string, unknown>).mdp_registros;
+  ok("falha de leitura não vira resumo incompleto", (await proc1("12345")).s === 503); bd.mdp_registros = docsBd;
+  folga();
+  const rajada = await Promise.all(Array.from({ length: 25 }, () => proc1("12345")));
+  ok("raspagem: no máximo 15 por minuto, mesmo tudo ao mesmo tempo", rajada.filter((r) => r.s === 200).length <= 15 && rajada.some((r) => r.s === 429), rajada.map((r) => r.s));
+  ok("limite estourado fica no MAP", bd.auditoria_eventos.some((x) => x.acao === "MOBILE_LIMITE_CONSULTAS"));
+  folga(); bd.usuarios[1].perfis = ["Gerência GERAED"]; bd.usuarios[0].gerencia = "GERAED";
+  ok("gerente vê os da gerência dela", (await proc1("25.5.000000002-2")).s === 200);
+  bd.usuarios[1].perfis = ["Analista"]; bd.usuarios[0].gerencia = null;
+  ok("perdeu o perfil, perdeu a visão na hora", (await proc1("25.5.000000002-2")).s === 404);
 
   console.log("\n── prazos ──");
   const viva = () => bd.mobile_sessoes.filter((s) => !s.encerrada_em).at(-1)!;
@@ -227,6 +299,10 @@ try {
     await painel("autorizar", { usuarioId: ADM, autorizado: true }); await painel("autorizar", { usuarioId: ANA, autorizado: true });
     await cadastrar(new Celular(), (await convite(adm)).codigo); bd.mobile_aparelhos[0].situacao = "aprovado";
     await cadastrar(new Celular(), (await convite(ana)).codigo);
+    bd.auditoria_eventos = []; bd.mobile_desafios = [];
+    bd.mobile_aparelhos[1].situacao = "aprovado"; const ckVer = crypto.randomBytes(32).toString("base64url");
+    bd.mobile_sessoes.push({ id: crypto.randomUUID(), aparelho_id: bd.mobile_aparelhos[1].id, usuario_id: ANA, token_hash: sha(ckVer).toString("hex"), criada_em: agora(), expira_em: new Date(Date.now() + 12 * 3600_000).toISOString(), ultimo_uso: agora(), encerrada_em: null });
+    console.log("cookie de teste:", ckVer);
     console.log(`\nNo ar em ${URL_APP}`); await new Promise((r) => setTimeout(r, 600_000));
   }
 } finally { app.kill(); falso.close(); falso.closeAllConnections(); }
