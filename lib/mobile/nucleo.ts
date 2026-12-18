@@ -67,13 +67,13 @@ export async function mobileAtivo(): Promise<boolean> {
 }
 
 /** Pessoa com cadastro Ativo E autorizada individualmente a usar o Mobile. */
-export async function pessoaLiberada(usuarioId: string): Promise<{ id: string; nome: string; email: string } | null> {
+export async function pessoaLiberada(usuarioId: string): Promise<{ id: string; nome: string; email: string; perfis: string[]; gerencia: string | null } | null> {
   const [u, a] = await Promise.all([
-    supabaseAdmin.from("usuarios").select("id, nome, email, status").eq("id", usuarioId).maybeSingle(),
+    supabaseAdmin.from("usuarios").select("id, nome, email, status, perfis, gerencia").eq("id", usuarioId).maybeSingle(),
     supabaseAdmin.from("mobile_autorizados").select("usuario_id").eq("usuario_id", usuarioId).maybeSingle(),
   ]);
   if (u.error || a.error || !u.data || !a.data || u.data.status !== "Ativo") return null;
-  return { id: u.data.id, nome: u.data.nome, email: u.data.email };
+  return { id: u.data.id, nome: u.data.nome, email: u.data.email, perfis: u.data.perfis ?? [], gerencia: u.data.gerencia ?? null };
 }
 
 /** Cria o desafio da passkey. Null = muitos pedidos da mesma rede (ou banco fora). */
@@ -122,7 +122,7 @@ export async function encerrarSessoes(filtro: { aparelhoId?: string; usuarioId?:
   return !(await q).error;
 }
 
-export type SessaoMobile = { sessaoId: string; aparelhoId: string; aparelhoNome: string; usuario: { id: string; nome: string }; expiraEm: string };
+export type SessaoMobile = { sessaoId: string; aparelhoId: string; aparelhoNome: string; usuario: { id: string; nome: string; perfis: string[]; gerencia: string | null }; expiraEm: string };
 
 /**
  * A barreira de TODA rota de dados do celular. Confere, a cada pedido: interruptor geral, sessão
@@ -156,17 +156,40 @@ export async function autenticarMobile(req: NextRequest): Promise<SessaoMobile |
     .from("mobile_sessoes").update({ ultimo_uso: new Date().toISOString() })
     .eq("id", s.id).is("encerrada_em", null).select("id").maybeSingle();
   if (e2 || !vivo) return recusar(401, "SEM_SESSAO");
-  return { sessaoId: s.id, aparelhoId: s.aparelho_id, aparelhoNome: ap.nome, usuario: { id: pessoa.id, nome: pessoa.nome }, expiraEm: s.expira_em };
+  return { sessaoId: s.id, aparelhoId: s.aparelho_id, aparelhoNome: ap.nome, usuario: { id: pessoa.id, nome: pessoa.nome, perfis: pessoa.perfis, gerencia: pessoa.gerencia }, expiraEm: s.expira_em };
 }
 
-/** Satélite MAP: rastro de tudo que acontece no Mobile. Não lança. */
+/** Satélite MAP: rastro de tudo que acontece no Mobile. Não lança; devolve se gravou. */
 export async function registrarMap(
   quem: { id: string; nome: string },
   acao: import("@/lib/auditoria-tipos").AcaoMOBILE,
   detalhe: Record<string, unknown>,
-): Promise<void> {
+  processoCodigo: string | null = null,
+): Promise<boolean> {
   const { error } = await supabaseAdmin.from("auditoria_eventos").insert({
-    analista_id: quem.id, analista_nome: quem.nome, modulo: "MOBILE", acao, origem: "MANUAL", detalhe,
+    analista_id: quem.id, analista_nome: quem.nome, modulo: "MOBILE", acao, origem: "MANUAL", detalhe, processo_codigo: processoCodigo,
   });
   if (error) console.error("[mobile] evento do MAP não gravado:", acao, error.message);
+  return !error;
+}
+
+/** Limites de consulta por pessoa: uso normal não chega perto; raspagem bate e para. */
+export const CONSULTAS_MINUTO = 15;
+export const CONSULTAS_HORA = 120;
+
+/**
+ * Registra a consulta no MAP e confere os limites — nesta ordem, para pedidos simultâneos se
+ * enxergarem. Sem registro gravado não há resposta: nenhum dado sai do URBIS sem rastro.
+ */
+export async function registrarConsulta(
+  s: SessaoMobile, req: NextRequest, acao: "MOBILE_CONSULTA" | "MOBILE_NOME_VISTO", processoCodigo: string | null, detalhe: Record<string, unknown>,
+): Promise<NextResponse | null> {
+  if (!(await registrarMap(s.usuario, acao, { ...detalhe, aparelho_id: s.aparelhoId, ip: ipDe(req) }, processoCodigo))) return recusar(503, "INDISPONIVEL");
+  const contar = (min: number) => supabaseAdmin.from("auditoria_eventos").select("id", { count: "exact", head: true })
+    .eq("analista_id", s.usuario.id).in("acao", ["MOBILE_CONSULTA", "MOBILE_NOME_VISTO"]).gte("criado_em", daqui(-min));
+  const [m, h] = await Promise.all([contar(1), contar(60)]);
+  if (m.error || h.error) return recusar(503, "INDISPONIVEL");
+  if ((m.count ?? 0) <= CONSULTAS_MINUTO && (h.count ?? 0) <= CONSULTAS_HORA) return null;
+  await registrarMap(s.usuario, "MOBILE_LIMITE_CONSULTAS", { aparelho_id: s.aparelhoId, no_minuto: m.count, na_hora: h.count });
+  return recusar(429, "MUITAS_CONSULTAS");
 }

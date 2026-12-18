@@ -29,9 +29,18 @@ const HTML = `<!DOCTYPE html>
   <h1 id="titulo">Verificando…</h1>
   <p id="texto"></p>
   <ol id="passos" hidden></ol>
+  <form id="busca" hidden>
+    <label for="numero">Número do processo</label>
+    <input id="numero" name="numero" type="text" inputmode="decimal" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="20" placeholder="25.5.000082553-3">
+    <p class="ajuda">Número completo. Pode digitar sem pontos e sem traço.</p>
+    <button id="consultar" type="submit">Consultar</button>
+  </form>
+  <p id="aviso" role="status" hidden></p>
+  <section id="resumo" hidden></section>
   <button id="principal" hidden></button>
   <button id="secundario" class="leve" hidden></button>
 </main>
+<div id="marca" aria-hidden="true" hidden></div>
 <div id="cortina" hidden></div>
 <script src="/m/webauthn-13.js"></script>
 <script src="/m/app.js"></script>
