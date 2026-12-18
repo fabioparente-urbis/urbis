@@ -1,4 +1,4 @@
-export type ModuloAuditoria = 'LIP' | 'MAC' | 'DESPACHO' | 'LOGRADOURO' | 'SISTEMA' | 'URBI' | 'ADMIN';
+export type ModuloAuditoria = 'LIP' | 'MAC' | 'DESPACHO' | 'LOGRADOURO' | 'SISTEMA' | 'URBI' | 'ADMIN' | 'MOBILE';
 export type OrigemAuditoria = 'MANUAL' | 'IA' | 'SISTEMA';
 
 export type AcaoLIP =
@@ -62,8 +62,14 @@ export type AcaoADMIN =
   | 'USUARIO_CRIADO' | 'USUARIO_EDITADO' | 'USUARIO_DESATIVADO' | 'USUARIO_REATIVADO'
   | 'USUARIO_SENHA_ALTERADA' | 'USUARIO_RESET_SENHA_ENVIADO';
 
+/** URBIS Mobile, Fase 1 (18/12/2026) — ver lib/mobile/nucleo.ts. */
+export type AcaoMOBILE =
+  | 'MOBILE_LIGADO' | 'MOBILE_DESLIGADO' | 'MOBILE_PESSOA_AUTORIZADA' | 'MOBILE_PESSOA_DESAUTORIZADA'
+  | 'MOBILE_QR_GERADO' | 'MOBILE_APARELHO_CADASTRADO' | 'MOBILE_APARELHO_APROVADO' | 'MOBILE_APARELHO_DERRUBADO'
+  | 'MOBILE_ENTROU' | 'MOBILE_ENTRADA_RECUSADA' | 'MOBILE_SAIU';
+
 export type AcaoAuditoria =
-  | AcaoLIP | AcaoMAC | AcaoDESPACHO | AcaoLOGRADOURO | AcaoSISTEMA | AcaoURBI | AcaoADMIN;
+  | AcaoLIP | AcaoMAC | AcaoDESPACHO | AcaoLOGRADOURO | AcaoSISTEMA | AcaoURBI | AcaoADMIN | AcaoMOBILE;
 
 export interface RegistrarParams {
   modulo: ModuloAuditoria;

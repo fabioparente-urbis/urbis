@@ -1,0 +1,223 @@
+// Prova da Fase 1 do URBIS Mobile — ataques e caminho normal, de ponta a ponta.
+//   npx tsx scripts/testar_mobile_fase1.mts
+// NÃO TOCA EM PRODUÇÃO: sobe o URBIS local apontando para um Supabase de mentira, em memória, e usa
+// um autenticador de software no lugar do Face ID. As chaves abaixo são falsas.
+import http from "node:http";
+import crypto from "node:crypto";
+import { spawn } from "node:child_process";
+
+const PORTA = 3941, PORTA_BD = 3942, URL_APP = `http://localhost:${PORTA}`;
+type Linha = Record<string, any>;
+const agora = () => new Date().toISOString();
+const ADM = crypto.randomUUID(), ANA = crypto.randomUUID();
+const bd: Record<string, Linha[]> = {
+  usuarios: [
+    { id: ADM, nome: "Admin Teste", email: "adm@exemplo.test", perfil: "Administrador", perfis: ["Administrador"], status: "Ativo", gerencia: null },
+    { id: ANA, nome: "Ana Teste", email: "ana@exemplo.test", perfil: "Analista", perfis: ["Analista"], status: "Ativo", gerencia: null },
+  ],
+  mobile_config: [{ id: 1, ativo: false }], mobile_autorizados: [], mobile_convites: [], mobile_aparelhos: [],
+  mobile_desafios: [], mobile_sessoes: [], auditoria_eventos: [], admin_auditoria: [],
+};
+const PADRAO: Record<string, () => Linha> = {
+  mobile_convites: () => ({ usado_em: null }),
+  mobile_aparelhos: () => ({ situacao: "pendente", ultimo_uso: null }),
+  mobile_desafios: () => ({ usado_em: null }),
+  mobile_sessoes: () => ({ ultimo_uso: agora(), encerrada_em: null }),
+};
+const cmp = (a: any, b: string) => (isNaN(Date.parse(b)) ? (a < b ? -1 : a > b ? 1 : 0) : Date.parse(a) - Date.parse(b));
+function filtra(linhas: Linha[], q: URLSearchParams) {
+  return linhas.filter((l) => [...q].every(([c, v]) => {
+    if (["select", "order", "limit", "on_conflict", "columns"].includes(c)) return true;
+    const [op, ...r] = v.split("."); const x = r.join(".");
+    if (op === "eq") return String(l[c]) === x;
+    if (op === "neq") return String(l[c]) !== x;
+    if (op === "is") return (l[c] ?? null) === null;
+    if (op === "gt") return cmp(l[c], x) > 0;
+    if (op === "gte") return cmp(l[c], x) >= 0;
+    if (op === "lt") return cmp(l[c], x) < 0;
+    if (op === "in") return x.slice(1, -1).split(",").map((s) => s.replace(/"/g, "")).includes(String(l[c]));
+    throw new Error("filtro não simulado: " + v);
+  }));
+}
+const falso = http.createServer(async (req, res) => {
+  const u = new URL(req.url!, "http://x"); let t = ""; for await (const p of req) t += p;
+  const envia = (s: number, c: unknown, h = {}) => { res.writeHead(s, { "Content-Type": "application/json", ...h }); res.end(c === null ? "" : JSON.stringify(c)); };
+  if (u.pathname === "/auth/v1/user") {
+    const m = { "tok-adm": "adm@exemplo.test", "tok-ana": "ana@exemplo.test" }[(req.headers.authorization ?? "").replace("Bearer ", "")];
+    return m ? envia(200, { id: crypto.randomUUID(), email: m, aud: "authenticated" }) : envia(401, { msg: "invalido" });
+  }
+  const tab = u.pathname.replace("/rest/v1/", ""); const linhas = bd[tab];
+  if (!linhas) return envia(404, { message: "sem tabela " + tab });
+  let alvo: Linha[];
+  if (req.method === "POST") {
+    alvo = [JSON.parse(t)].flat().map((l) => ({ id: crypto.randomUUID(), criado_em: agora(), ...PADRAO[tab]?.(), ...l }));
+    if (tab === "mobile_aparelhos" && linhas.some((l) => l.credencial_id === alvo[0].credencial_id || l.convite_id === alvo[0].convite_id)) return envia(409, { message: "unico" });
+    linhas.push(...alvo);
+  } else {
+    alvo = filtra(linhas, u.searchParams);
+    if (req.method === "PATCH") { const m = JSON.parse(t); alvo.forEach((l) => Object.assign(l, m)); }
+    if (req.method === "DELETE") bd[tab] = linhas.filter((l) => !alvo.includes(l));
+  }
+  const saida = alvo.map((l) => tab === "mobile_sessoes" ? { ...l, mobile_aparelhos: bd.mobile_aparelhos.find((a) => a.id === l.aparelho_id) }
+    : tab === "mobile_aparelhos" ? { ...l, mobile_convites: bd.mobile_convites.find((c) => c.id === l.convite_id) } : l);
+  if (req.method === "HEAD") { res.writeHead(200, { "Content-Range": `0-0/${alvo.length}` }); return res.end(); }
+  if (String(req.headers.accept).includes("pgrst.object")) return saida.length === 1 ? envia(200, saida[0]) : envia(406, { code: "PGRST116", details: "The result contains 0 rows", message: "0 rows" });
+  envia(200, saida);
+}).listen(PORTA_BD);
+
+// ── autenticador de software ──
+const sha = (b: crypto.BinaryLike) => crypto.createHash("sha256").update(b).digest();
+const b64 = (b: Buffer) => b.toString("base64url");
+class Celular {
+  id = crypto.randomBytes(16); par = crypto.generateKeyPairSync("ec", { namedCurve: "P-256" });
+  dados(tipo: string, desafio: string, origem: string) { return Buffer.from(JSON.stringify({ type: tipo, challenge: desafio, origin: origem, crossOrigin: false })); }
+  cadastrar(desafio: string, { origem = URL_APP, flags = 0x45 } = {}) {
+    const j = this.par.publicKey.export({ format: "jwk" });
+    const cose = Buffer.concat([Buffer.from("a5010203262001215820", "hex"), Buffer.from(j.x!, "base64url"), Buffer.from("225820", "hex"), Buffer.from(j.y!, "base64url")]);
+    const ad = Buffer.concat([sha("localhost"), Buffer.from([flags]), Buffer.alloc(4), Buffer.alloc(16), Buffer.from([0, 16]), this.id, cose]);
+    const att = Buffer.concat([Buffer.from([0xa3, 0x63]), Buffer.from("fmt"), Buffer.from([0x64]), Buffer.from("none"), Buffer.from([0x67]), Buffer.from("attStmt"), Buffer.from([0xa0, 0x68]), Buffer.from("authData"), Buffer.from([0x58, ad.length]), ad]);
+    return { id: b64(this.id), rawId: b64(this.id), type: "public-key", clientExtensionResults: {}, response: { clientDataJSON: b64(this.dados("webauthn.create", desafio, origem)), attestationObject: b64(att), transports: ["internal"] } };
+  }
+  assinar(desafio: string, { origem = URL_APP, flags = 0x05 } = {}) {
+    const ad = Buffer.concat([sha("localhost"), Buffer.from([flags]), Buffer.alloc(4)]); const cd = this.dados("webauthn.get", desafio, origem);
+    return { id: b64(this.id), rawId: b64(this.id), type: "public-key", clientExtensionResults: {}, response: { authenticatorData: b64(ad), clientDataJSON: b64(cd), signature: b64(crypto.sign("sha256", Buffer.concat([ad, sha(cd)]), this.par.privateKey)) } };
+  }
+}
+
+let total = 0, falhas = 0;
+const ok = (nome: string, c: boolean, extra: unknown = "") => { total++; if (!c) falhas++; console.log(`  ${c ? "ok   " : "FALHA"} ${nome}${c ? "" : " — " + JSON.stringify(extra)}`); };
+async function ch(rota: string, { corpo, cookie = "", origem = URL_APP, metodo }: { corpo?: unknown; cookie?: string; origem?: string; metodo?: string } = {}) {
+  const r = await fetch(URL_APP + rota, { method: metodo ?? (corpo === undefined ? "GET" : "POST"), redirect: "manual", headers: { cookie, origin: origem, "x-forwarded-for": "10.0.0.1", ...(corpo !== undefined ? { "content-type": "application/json" } : {}) }, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
+  const j = await r.json().catch(() => ({})); return { s: r.status, j, set: r.headers.get("set-cookie") ?? "", h: r.headers };
+}
+const adm = "urbis_token=tok-adm", ana = "urbis_token=tok-ana";
+const painel = (r: string, corpo: unknown, cookie = adm) => ch("/api/mobile-painel/" + r, { corpo, cookie });
+/** O QR é imagem: para o teste, troca o hash do último convite por um código conhecido. */
+async function convite(cookie = ana) {
+  const r = await painel("convite", {}, cookie); const codigo = crypto.randomBytes(32).toString("base64url");
+  if (r.j.ok) bd.mobile_convites.at(-1)!.token_hash = sha(codigo).toString("hex");
+  return { r, codigo };
+}
+async function cadastrar(c: Celular, codigo: string, op = {}) {
+  const o = await ch("/api/mobile/cadastro/opcoes", { corpo: { codigo } }); if (!o.j.ok) return o;
+  return ch("/api/mobile/cadastro/verificar", { corpo: { codigo, desafioId: o.j.desafioId, resposta: c.cadastrar(o.j.opcoes.challenge, op) } });
+}
+async function entrar(c: Celular, op = {}) {
+  const o = await ch("/api/mobile/entrar/opcoes", { corpo: {} }); if (!o.j.ok) return { ...o, ck: "", corpo: {} };
+  const corpo = { desafioId: o.j.desafioId, resposta: c.assinar(o.j.opcoes.challenge, op) };
+  const r = await ch("/api/mobile/entrar/verificar", { corpo }); return { ...r, ck: r.set.split(";")[0], corpo };
+}
+const sessao = (cookie: string) => ch("/api/mobile/sessao", { cookie });
+
+const app = spawn("node", ["node_modules/next/dist/bin/next", "dev", "-p", String(PORTA)], { stdio: "ignore", env: { ...process.env, PORT: String(PORTA), NEXT_PUBLIC_SUPABASE_URL: `http://localhost:${PORTA_BD}`, NEXT_PUBLIC_SUPABASE_ANON_KEY: "falsa", SUPABASE_SERVICE_ROLE_KEY: "falsa", RESEND_API_KEY: "", MOBILE_RP_ID: "", MOBILE_ORIGEM: "" } });
+try {
+  for (let i = 0; i < 60; i++) { if (await fetch(URL_APP + "/m").then((r) => r.ok).catch(() => false)) break; await new Promise((r) => setTimeout(r, 500)); }
+  const c1 = new Celular();
+
+  console.log("\n── nasce desligado ──");
+  ok("entrar recusado com o Mobile desligado", (await entrar(c1)).j.erro === "MOBILE_DESLIGADO");
+  ok("QR recusado com o Mobile desligado", (await convite()).r.j.erro === "MOBILE_DESLIGADO");
+  ok("analista não liga o Mobile", (await painel("config", { ativo: true }, ana)).s === 403);
+  ok("anônimo não liga o Mobile", (await painel("config", { ativo: true }, "")).s === 401);
+  ok("administrador liga", (await painel("config", { ativo: true })).j.ok === true);
+  ok("pessoa não autorizada não gera QR", (await convite()).r.j.erro === "SEM_ACESSO");
+  ok("analista não autoriza a si mesma", (await painel("autorizar", { usuarioId: ANA, autorizado: true }, ana)).s === 403);
+  ok("administrador autoriza", (await painel("autorizar", { usuarioId: ANA, autorizado: true })).j.ok === true);
+
+  console.log("\n── QR e cadastro ──");
+  const q0 = await convite(); ok("QR sai como imagem", String(q0.r.j.qr).startsWith("data:image/png"), q0.r);
+  const q1 = await convite();
+  ok("QR novo cancela o anterior", (await cadastrar(c1, q0.codigo)).j.erro === "QR_INVALIDO");
+  ok("código inventado recusado", (await cadastrar(c1, crypto.randomBytes(32).toString("base64url"))).j.erro === "QR_INVALIDO");
+  ok("cadastro sem Face ID (verificação ausente) recusado", (await cadastrar(c1, q1.codigo, { flags: 0x41 })).j.erro === "NAO_CONFERIDO");
+  ok("cadastro vindo de página falsa recusado", (await cadastrar(c1, q1.codigo, { origem: "https://falso.test" })).j.erro === "NAO_CONFERIDO");
+  const cad = await cadastrar(c1, q1.codigo);
+  ok("cadastro normal aceito, sem abrir sessão", cad.j.ok === true && !cad.set, cad);
+  ok("mesmo QR não serve de novo", (await cadastrar(new Celular(), q1.codigo)).j.erro === "QR_INVALIDO");
+  const q2 = await convite(); bd.mobile_convites.at(-1)!.expira_em = new Date(Date.now() - 1000).toISOString();
+  ok("QR vencido recusado", (await cadastrar(new Celular(), q2.codigo)).j.erro === "QR_INVALIDO");
+
+  console.log("\n── aprovação ──");
+  const ap1 = bd.mobile_aparelhos[0];
+  ok("Face ID certo não abre antes da aprovação", (await entrar(c1)).j.erro === "AGUARDANDO_APROVACAO");
+  ok("a dona não aprova o próprio celular", (await painel("aparelho", { id: ap1.id, acao: "aprovar" }, ana)).s === 403);
+  ok("página de outro site não aprova (origem)", (await ch("/api/mobile-painel/aparelho", { corpo: { id: ap1.id, acao: "aprovar" }, cookie: adm, origem: "https://falso.test" })).s === 403);
+  ok("administrador aprova", (await painel("aparelho", { id: ap1.id, acao: "aprovar" })).j.ok === true);
+
+  console.log("\n── entrada ──");
+  ok("celular desconhecido recusado", (await entrar(new Celular())).j.erro === "NAO_CONFERIDO");
+  const ladrao = new Celular(); ladrao.id = c1.id;
+  ok("credencial certa com chave de outro recusada", (await entrar(ladrao)).j.erro === "NAO_CONFERIDO");
+  ok("sem Face ID recusado", (await entrar(c1, { flags: 0x01 })).j.erro === "NAO_CONFERIDO");
+  ok("assinatura feita em página falsa recusada", (await entrar(c1, { origem: "https://falso.test" })).j.erro === "NAO_CONFERIDO");
+  const e1 = await entrar(c1);
+  ok("Face ID abre", e1.j.ok === true, e1);
+  ok("cookie só do celular: HttpOnly, Secure, Strict, só /api/mobile", /urbis_mobile=/.test(e1.set) && /HttpOnly/i.test(e1.set) && /Secure/i.test(e1.set) && /SameSite=strict/i.test(e1.set) && /Path=\/api\/mobile;/i.test(e1.set + ";"), e1.set);
+  ok("token não fica em claro no banco", !bd.mobile_sessoes.some((s) => e1.ck.includes(s.token_hash)));
+  ok("prova do Face ID não serve duas vezes", (await ch("/api/mobile/entrar/verificar", { corpo: e1.corpo })).j.erro === "DESAFIO_INVALIDO");
+  const s1 = await sessao(e1.ck);
+  ok("sessão responde só nome, aparelho e prazo, sem guardar", s1.j.nome === "Ana Teste" && Object.keys(s1.j).sort().join() === "aparelho,expiraEm,nome,ok" && s1.h.get("cache-control") === "no-store", s1.j);
+
+  console.log("\n── separação computador × celular ──");
+  const tok = e1.ck.split("=")[1];
+  for (const [m, r] of [["GET", "/api/logradouros"], ["GET", "/api/numeracao/proximo?tipo=despacho"], ["POST", "/api/mac/slot-05/analise"], ["POST", "/api/regularizacao-sei/lip/s1"], ["GET", "/api/mobile-painel/estado"]])
+    ok(`sessão de celular recusada em ${r.split("?")[0]}`, (await ch(r, { metodo: m, corpo: m === "POST" ? {} : undefined, cookie: e1.ck })).s === 401);
+  ok("token do celular no cookie do computador recusado", (await ch("/api/logradouros", { cookie: "urbis_token=" + tok })).s === 401);
+  ok("sessão do computador não abre rota do celular", (await sessao(adm)).j.erro === "SEM_SESSAO");
+
+  console.log("\n── prazos ──");
+  const viva = () => bd.mobile_sessoes.filter((s) => !s.encerrada_em).at(-1)!;
+  viva().ultimo_uso = new Date(Date.now() - 5 * 60_000 - 1000).toISOString();
+  ok("parado 5 min pede Face ID", (await sessao(e1.ck)).j.erro === "PARADO");
+  ok("e continua pedindo", (await sessao(e1.ck)).j.erro === "PARADO");
+  const e2 = await entrar(c1);
+  ok("entrada nova encerra a anterior", (await sessao(e1.ck)).j.erro === "SEM_SESSAO" && (await sessao(e2.ck)).j.ok === true);
+  viva().expira_em = new Date(Date.now() - 1000).toISOString();
+  ok("12 horas vencidas", (await sessao(e2.ck)).j.erro === "SESSAO_VENCIDA");
+
+  console.log("\n── derrubar ──");
+  const e3 = await entrar(c1);
+  await ch("/api/mobile/sair", { corpo: {}, cookie: e3.ck });
+  ok("sair encerra no servidor", (await sessao(e3.ck)).j.erro === "SEM_SESSAO");
+  const e4 = await entrar(c1);
+  bd.usuarios[1].status = "Inativo";
+  ok("pessoa inativada perde o celular na hora", (await sessao(e4.ck)).j.erro === "SEM_ACESSO");
+  ok("inativada não entra", (await entrar(c1)).j.erro === "SEM_ACESSO");
+  bd.usuarios[1].status = "Ativo";
+  ok("reativar não ressuscita a sessão antiga", (await sessao(e4.ck)).j.erro === "SEM_SESSAO");
+  const e5 = await entrar(c1);
+  ok("derrubar de longe", (await painel("aparelho", { id: ap1.id, acao: "derrubar" }, ana)).j.ok === true);
+  ok("sessão derrubada na hora", (await sessao(e5.ck)).j.erro === "APARELHO_DERRUBADO");
+  ok("Face ID certo não abre mais", (await entrar(c1)).j.erro === "APARELHO_DERRUBADO");
+  ok("derrubado não volta por aprovação", (await painel("aparelho", { id: ap1.id, acao: "aprovar" })).s === 409);
+
+  console.log("\n── limite e interruptor geral ──");
+  const cels = [new Celular(), new Celular(), new Celular()]; const rs = [];
+  bd.mobile_desafios = [];
+  for (const c of cels) rs.push((await cadastrar(c, (await convite()).codigo)).j);
+  ok("terceiro celular recusado", rs[0].ok && rs[1].ok && rs[2].erro === "LIMITE_APARELHOS", rs);
+  const ap2 = bd.mobile_aparelhos.at(-1)!;
+  await painel("autorizar", { usuarioId: ADM, autorizado: true });
+  await convite(adm); const cAdm = new Celular(); await cadastrar(cAdm, (await convite(adm)).codigo);
+  ok("uma pessoa não derruba o celular de outra", (await painel("aparelho", { id: bd.mobile_aparelhos.at(-1)!.id, acao: "derrubar" }, ana)).s === 404);
+  await painel("aparelho", { id: ap2.id, acao: "aprovar" });
+  const e6 = await entrar(cels[1]);
+  ok("painel da analista não mostra celulares alheios", !("todos" in (await ch("/api/mobile-painel/estado", { cookie: ana })).j));
+  await painel("config", { ativo: false });
+  ok("desligar geral barra sessão aberta", (await sessao(e6.ck)).j.erro === "MOBILE_DESLIGADO");
+  await painel("config", { ativo: true });
+  ok("religar não ressuscita sessão", (await sessao(e6.ck)).j.erro === "SEM_SESSAO");
+  await painel("autorizar", { usuarioId: ANA, autorizado: false });
+  ok("retirar autorização derruba os aparelhos", bd.mobile_aparelhos.filter((a) => a.usuario_id === ANA).every((a) => a.situacao === "derrubado"));
+  bd.mobile_desafios = []; let ult: any;
+  for (let i = 0; i < 31; i++) ult = await ch("/api/mobile/entrar/opcoes", { corpo: {} });
+  ok("31º pedido em 5 min da mesma rede recusado", ult.s === 429, ult);
+  ok("tudo ficou no MAP", ["MOBILE_LIGADO", "MOBILE_QR_GERADO", "MOBILE_APARELHO_CADASTRADO", "MOBILE_APARELHO_APROVADO", "MOBILE_ENTROU", "MOBILE_ENTRADA_RECUSADA", "MOBILE_APARELHO_DERRUBADO", "MOBILE_SAIU"].every((a) => bd.auditoria_eventos.some((x) => x.acao === a && x.modulo === "MOBILE")));
+
+  console.log("\n── página /m ──");
+  const pag = await fetch(URL_APP + "/m"); const html = await pag.text();
+  ok("regra de conteúdo bloqueia de verdade", (pag.headers.get("content-security-policy") ?? "").includes("default-src 'none'"));
+  ok("sem script embutido e sem nada do computador", !/<script>|_next|SessionTracker/.test(html));
+} finally { app.kill(); falso.close(); falso.closeAllConnections(); }
+console.log(`\n${total - falhas}/${total} ok${falhas ? ` — ${falhas} FALHA(S)` : ""}`);
+process.exit(falhas ? 1 : 0);
