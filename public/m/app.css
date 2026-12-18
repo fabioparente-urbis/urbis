@@ -27,7 +27,7 @@ input:focus-visible { outline:3px solid var(--verde); outline-offset:1px; }
 #aviso { margin-top:8px; padding:14px; border-radius:14px; background:var(--leve); color:var(--texto); text-align:left; }
 #resumo { margin-top:8px; padding:18px; border-radius:18px; background:var(--leve); }
 #resumo h2 { margin:0; font-size:20px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
-#resumo .assunto { text-align:left; font-size:15px; }
+#resumo .assunto { text-align:left; font-weight:600; color:var(--texto); }
 .selo { display:inline-block; margin-top:12px; padding:6px 12px; border-radius:10px; font-weight:600; font-size:16px; background:#dfe5e7; color:#1b2326; }
 .selo.analise { background:#d5e3f5; color:#143a66; }
 .selo.espera { background:#f7e3b5; color:#573c00; }
@@ -38,5 +38,6 @@ dt { font-size:14px; color:var(--suave); }
 dd { margin:0 0 12px; overflow-wrap:anywhere; }
 dd:last-child { margin-bottom:0; }
 dd button { min-height:44px; margin-top:4px; padding:0 14px; font-size:16px; background:var(--fundo); color:var(--texto); border:1px solid var(--suave); }
+#resumo > button { width:100%; background:var(--fundo); color:var(--texto); border:1px solid var(--suave); }
 #marca { position:fixed; inset:-20%; display:flex; flex-wrap:wrap; align-content:space-around; justify-content:space-around; gap:56px 40px; transform:rotate(-24deg); opacity:.07; pointer-events:none; overflow:hidden; font-size:15px; font-weight:600; }
 #cortina { position:fixed; inset:0; background:var(--fundo); }

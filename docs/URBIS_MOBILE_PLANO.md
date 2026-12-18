@@ -1,6 +1,6 @@
 # URBIS MOBILE — plano (foco em segurança)
 
-**Versão:** 1.2 (Fase 1 provada no iPhone; Fase 2 em produção, em teste no iPhone)
+**Versão:** 1.3 (Fases 1 e 2 em produção, em uso no iPhone do Fábio)
 **Data:** 18/12/2026
 **Pedidos do Fábio (25/10):**
 1. versão do URBIS para instalar na tela de início do celular (iPhone de preferência), botão
@@ -413,6 +413,11 @@ para os 6 usuários: iguais. Rodar de novo sempre que a regra da Pilha mudar.
 
 **Digitação:** o teclado numérico do iPhone em português só tem vírgula (visto no aparelho). O campo mostra
 só dígitos e põe os pontos e o traço sozinho; até 9 dígitos (alvará, processo físico) fica sem ponto.
+A pontuação é só aparência: a busca compara todos os dígitos, na ordem, em qualquer formato, para não
+quebrar se o SEI mudar o número. Se os dígitos servirem a mais de um processo, a pessoa escolhe pelo assunto.
+**O assunto vem sempre do cadastro do processo, nunca do formato do número** (Aprovação de Projeto usa
+alvará; Regularização e Aceite, SEI ou processo físico; o PED ainda não tem formato conhecido). O formato
+só corrobora, nunca decide. Letras no número também são aceitas no cadastro.
 
 **Dias só a partir de fato gravado:** aguardando (view do BDI), encerrado/arquivado (data da tag), em
 análise (criação da análise atual), demais (cadastro). Sem o fato, não mostra nada.
@@ -547,3 +552,4 @@ robô. Se um dia for feito:
 | 1.0 | 18/12/2026 | Seção 6.3: Fase 1 no código (QR, aprovação, Face ID, sessão de 12h, derrubar, interruptor geral desligado), 58 testes de ataque e fluxo. `autenticar()` não precisou mudar: cookie próprio do celular. Migration ainda não aplicada |
 | 1.1 | 18/12/2026 | Fase 1 em produção e provada no iPhone (6.3). Fase 2 no código (6.4): resumo mínimo por número exato, requerente em "Tocar para ver", limite de consultas, marca d'água; igual à Pilha nos 103 processos |
 | 1.2 | 18/12/2026 | Fase 2 em produção. Campo do número sem vírgula: pontos e traço entram sozinhos (103 de 103 números reais saem iguais aos do URBIS) |
+| 1.3 | 18/12/2026 | Consulta de processo real conferida no iPhone. Busca passa a comparar só os dígitos, sem depender do formato do número, e o assunto vem sempre do cadastro (pedidos do Fábio) |

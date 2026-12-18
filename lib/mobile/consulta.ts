@@ -23,22 +23,14 @@ export type Resumo = {
   ultimoDocumento: { tipo: string; numero: string | null; data: string | null } | null;
 };
 
-/** Números possíveis para o que foi digitado. Aceita o SEI sem pontos e traço; nunca busca parcial. */
-export function candidatos(digitado: unknown): string[] {
-  if (typeof digitado !== "string") return [];
-  // O teclado numérico do iPhone em português tem vírgula, não ponto.
-  const t = digitado.replace(/\s+/g, "").replace(/,/g, ".");
-  if (!/^[\d.\-]{5,20}$/.test(t)) return [];
-  const lista = new Set([t]);
-  const d = t.replace(/\D/g, "");
-  if (d.length >= 12 && d.length <= 15) {
-    // SEI: AA.U.NNNNNNNNN-D ou AA.UU.NNNNNNNNN-D, com 8 a 10 dígitos no meio.
-    for (const u of [1, 2]) {
-      const meio = d.slice(2 + u, -1);
-      if (meio.length >= 8 && meio.length <= 10) lista.add(`${d.slice(0, 2)}.${d.slice(2, 2 + u)}.${meio}-${d.slice(-1)}`);
-    }
-  } else if (d.length >= 5 && d.length <= 9) lista.add(d);
-  return [...lista];
+/**
+ * Só os dígitos do que foi digitado, ou null. A busca compara DÍGITOS, todos e na ordem, e ignora a
+ * pontuação e as letras do cadastro. Não supõe formato: serve a assunto novo (PED) e a SEI que mude.
+ */
+export function digitosDe(digitado: unknown): string | null {
+  if (typeof digitado !== "string" || !/^[\d.,\-\/\s]{3,40}$/.test(digitado)) return null;
+  const d = digitado.replace(/\D/g, "");
+  return d.length >= 3 && d.length <= 25 ? d : null;
 }
 
 /** Ids de analista cujos processos a pessoa vê. Null = vê todos. Regra da Pilha. */
@@ -55,21 +47,34 @@ async function analistasVisiveis(p: PessoaMobile): Promise<string[] | null> {
 
 type Linha = { id: string; codigo: string; tipo_processo: string | null; criado_em: string; tags: unknown; lip_incompleto: boolean | null; pag: unknown; assuntos: unknown; analista_id: string | null };
 
-/** Processo exato que a pessoa pode ver. "AMBIGUO": os dígitos servem a mais de um número. */
-async function localizar(p: PessoaMobile, digitado: unknown): Promise<Linha | "AMBIGUO" | null> {
-  const nums = candidatos(digitado);
-  if (!nums.length) return null;
+export type Ambiguo = { opcoes: { numero: string; assunto: string }[] };
+
+/** O assunto vem SEMPRE do cadastro do processo, nunca do formato do número (decisão do Fábio, 18/12/2026). */
+function nomeDoAssunto(l: Linha): string {
+  const a = (Array.isArray(l.assuntos) ? l.assuntos[0] : l.assuntos) as { nome?: string } | null;
+  return a?.nome ?? "Assunto não informado";
+}
+
+/**
+ * Processo exato que a pessoa pode ver. `exato`: o número veio escrito pelo próprio URBIS (resumo ou
+ * lista de opções), então vale a igualdade completa. Se os dígitos servem a mais de um, devolve as opções.
+ */
+async function localizar(p: PessoaMobile, digitado: unknown, exato: boolean): Promise<Linha | Ambiguo | null> {
+  const digitos = digitosDe(digitado);
+  if (!digitos) return null;
   const visiveis = await analistasVisiveis(p);
   if (visiveis && !visiveis.length) return null;
   let q = supabaseAdmin
     .from("processos")
     .select("id, codigo, tipo_processo, criado_em, tags, lip_incompleto, analista_id, pag:dados->pag, assuntos(nome)")
-    .in("codigo", nums).is("excluido_em", null);
+    .is("excluido_em", null);
+  // A expressão só recebe dígitos (conferidos acima): não há como injetar nada nela.
+  q = exato ? q.eq("codigo", String(digitado)) : q.filter("codigo", "match", `^[^0-9]*${digitos.split("").join("[^0-9]*")}[^0-9]*$`);
   if (visiveis) q = q.in("analista_id", visiveis);
-  const { data, error } = await q;
+  const { data, error } = await q.limit(5);
   if (error) throw new Error(error.message);
   const linhas = data as unknown as Linha[];
-  return linhas.length > 1 ? "AMBIGUO" : linhas[0] ?? null;
+  return linhas.length > 1 ? { opcoes: linhas.map((l) => ({ numero: l.codigo, assunto: nomeDoAssunto(l) })) } : linhas[0] ?? null;
 }
 
 const DOCUMENTO: Record<string, string> = { despacho: "Despacho", interno: "Despacho interno", indeferimento: "Parecer de indeferimento", arquivamento: "Parecer de arquivamento", laudo: "Laudo" };
@@ -85,9 +90,9 @@ const diasDesde = (iso: string | null | undefined): number | null => {
   return Number.isFinite(t) ? Math.max(0, Math.floor((Date.now() - t) / 86_400_000)) : null;
 };
 
-export async function consultar(p: PessoaMobile, digitado: unknown): Promise<Resumo | "AMBIGUO" | null> {
-  const proc = await localizar(p, digitado);
-  if (!proc || proc === "AMBIGUO") return proc;
+export async function consultar(p: PessoaMobile, digitado: unknown, exato = false): Promise<Resumo | Ambiguo | null> {
+  const proc = await localizar(p, digitado, exato);
+  if (!proc || "opcoes" in proc) return proc;
   const cod = proc.codigo;
   const [campos, analises, retorno, docs, analista] = await Promise.all([
     supabaseAdmin.from("vw_bdi_campos_criticos").select("campos_vazios, campos_em_x, campos_totais").eq("codigo", cod).limit(1),
@@ -129,10 +134,9 @@ export async function consultar(p: PessoaMobile, digitado: unknown): Promise<Res
   const doc = (docs.data ?? [])
     .map((d) => ({ ...d, iso: dataIso(d.data_despacho) }))
     .sort((a, b) => (b.iso ?? "").localeCompare(a.iso ?? "") || String(b.criado_em).localeCompare(String(a.criado_em)))[0];
-  const assunto = (Array.isArray(proc.assuntos) ? proc.assuntos[0] : proc.assuntos) as { nome?: string } | null;
   return {
     numero: cod,
-    assunto: assunto?.nome ?? "Não informado",
+    assunto: nomeDoAssunto(proc),
     situacao,
     analista: analista.data?.nome ?? "Não atribuído",
     tempo: dias === null ? null : { dias, rotulo },
@@ -142,8 +146,8 @@ export async function consultar(p: PessoaMobile, digitado: unknown): Promise<Res
 
 /** Nome do requerente, em pedido separado. Se alguém digitou CPF/CNPJ junto do nome, o número é cortado. */
 export async function nomeDoRequerente(p: PessoaMobile, digitado: unknown): Promise<{ numero: string; nome: string | null } | null> {
-  const proc = await localizar(p, digitado);
-  if (!proc || proc === "AMBIGUO") return null;
+  const proc = await localizar(p, digitado, true);
+  if (!proc || "opcoes" in proc) return null;
   const { data, error } = await supabaseAdmin.from("processos").select("prop:dados->proprietario").eq("id", proc.id).maybeSingle();
   if (error) throw new Error(error.message);
   const bruto = (data?.prop as { valor?: unknown } | null)?.valor;
