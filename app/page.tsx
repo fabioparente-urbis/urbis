@@ -26,7 +26,7 @@ import {
   Route,
   Bot,
   Scissors,
-  Activity, Wallet
+  Activity, Wallet, Smartphone
 } from "lucide-react";
 import { isPerfilIrrestrito } from "@/lib/perfis";
 import { perfilDe, validarNumero, normalizarNumero } from "@/lib/numeracao";
@@ -223,6 +223,8 @@ export default function Home() {
     // painel de gestão do Módulo de Análise de Fluxo, faltava card na Home (regra da v6 do
     // plano, achado ao fechar a Fase 12 em 11/09/2026). Mesmo gate de MHD/URBI.
     { chave: "analise-fluxo", nome: "ANÁLISE DE FLUXO", descricao: "Tempo parado, gargalo por setor e retrabalho — dados reais do acervo", Icone: Activity, rota: "/admin/analise-fluxo", visivel: irrestrito },
+    // URBIS Mobile, Fase 1 (18/12/2026): cadastrar/aprovar celular. Sempre o último card.
+    { chave: "mobile", nome: "MOBILE", descricao: "URBIS no celular: cadastrar e desconectar aparelhos", Icone: Smartphone, rota: "/mobile", visivel: irrestrito },
   ];
 
   const visiveis = cards.filter((c) => c.visivel);
