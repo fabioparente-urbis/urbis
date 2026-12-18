@@ -1,7 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAuthenticationResponse, type AuthenticationResponseJSON, type AuthenticatorTransportFuture } from "@simplewebauthn/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { avisarPorEmail } from "@/lib/mobile/avisos";
 import { ORIGEM, RP_ID, SESSAO_HORAS, daqui, encerrarSessoes, gastarDesafio, hash, ipDe, lerCorpo, mobileAtivo, novoSegredo, pessoaLiberada, porCookie, recusar, registrarMap, responder } from "@/lib/mobile/nucleo";
+
+/** Credencial desconhecida ou prova inválida: fica no MAP sem apontar ninguém, pois a pessoa não foi provada. */
+async function naoReconhecido(req: NextRequest) {
+  await registrarMap({ id: null, nome: "Celular não reconhecido" }, "MOBILE_ENTRADA_RECUSADA", { motivo: "NAO_CONFERIDO", ip: ipDe(req) });
+  return recusar(401, "NAO_CONFERIDO");
+}
 
 /** Confere a prova do Face ID e, só com aparelho APROVADO e pessoa liberada, abre a sessão de 12h. */
 export async function POST(req: NextRequest) {
@@ -16,7 +23,8 @@ export async function POST(req: NextRequest) {
   const { data: ap, error } = await supabaseAdmin
     .from("mobile_aparelhos").select("id, usuario_id, nome, credencial_id, chave_publica, contador, transportes, situacao")
     .eq("credencial_id", resposta.id).maybeSingle();
-  if (error || !ap) return recusar(401, "NAO_CONFERIDO");
+  if (error) return recusar(503, "INDISPONIVEL");
+  if (!ap) return naoReconhecido(req);
 
   let contador: number;
   try {
@@ -27,10 +35,10 @@ export async function POST(req: NextRequest) {
         counter: Number(ap.contador), transports: ap.transportes as AuthenticatorTransportFuture[],
       },
     });
-    if (!v.verified) return recusar(401, "NAO_CONFERIDO");
+    if (!v.verified) return naoReconhecido(req);
     contador = v.authenticationInfo.newCounter;
   } catch {
-    return recusar(401, "NAO_CONFERIDO");
+    return naoReconhecido(req);
   }
 
   // Daqui para baixo a pessoa já provou que tem a credencial: pode saber o motivo da recusa.
@@ -38,6 +46,7 @@ export async function POST(req: NextRequest) {
   const motivo = !pessoa ? "SEM_ACESSO" : ap.situacao === "pendente" ? "AGUARDANDO_APROVACAO" : ap.situacao !== "aprovado" ? "APARELHO_DERRUBADO" : null;
   if (motivo || !pessoa) {
     await registrarMap(pessoa ?? { id: ap.usuario_id, nome: "" }, "MOBILE_ENTRADA_RECUSADA", { aparelho_id: ap.id, motivo, ip: ipDe(req) });
+    if (motivo === "APARELHO_DERRUBADO") void avisarPorEmail("derrubado").catch(() => {});
     return recusar(403, motivo ?? "SEM_ACESSO");
   }
 

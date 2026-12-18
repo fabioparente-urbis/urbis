@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { avisarPorEmail } from "@/lib/mobile/avisos";
 
 /**
  * URBIS Mobile — núcleo de segurança (Fase 1, 18/12/2026). Plano: docs/URBIS_MOBILE_PLANO.md.
@@ -161,7 +162,7 @@ export async function autenticarMobile(req: NextRequest): Promise<SessaoMobile |
 
 /** Satélite MAP: rastro de tudo que acontece no Mobile. Não lança; devolve se gravou. */
 export async function registrarMap(
-  quem: { id: string; nome: string },
+  quem: { id: string | null; nome: string },
   acao: import("@/lib/auditoria-tipos").AcaoMOBILE,
   detalhe: Record<string, unknown>,
   processoCodigo: string | null = null,
@@ -191,5 +192,6 @@ export async function registrarConsulta(
   if (m.error || h.error) return recusar(503, "INDISPONIVEL");
   if ((m.count ?? 0) <= CONSULTAS_MINUTO && (h.count ?? 0) <= CONSULTAS_HORA) return null;
   await registrarMap(s.usuario, "MOBILE_LIMITE_CONSULTAS", { aparelho_id: s.aparelhoId, no_minuto: m.count, na_hora: h.count });
+  void avisarPorEmail("limite").catch(() => {});
   return recusar(429, "MUITAS_CONSULTAS");
 }

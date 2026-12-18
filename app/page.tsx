@@ -29,6 +29,7 @@ import {
   Activity, Wallet, Smartphone
 } from "lucide-react";
 import { isPerfilIrrestrito } from "@/lib/perfis";
+import AvisosMobile from "@/components/mobile/AvisosMobile";
 import { perfilDe, validarNumero, normalizarNumero } from "@/lib/numeracao";
 
 // `tipo` enviado ao backend continua sendo uma string canonica (ex.:
@@ -297,6 +298,9 @@ export default function Home() {
               {erro && <p className="text-xs text-red-600 font-medium">{erro}</p>}
             </div>
           </section>
+
+          {/* Avisos de segurança do Mobile: só Administrador, e só quando há algum (18/12/2026) */}
+          {souAdmin && <AvisosMobile resumo />}
 
           {/* Briefing do dia — Fase 6, Assessor Ativo (07/09/2026) */}
           {briefing && (
