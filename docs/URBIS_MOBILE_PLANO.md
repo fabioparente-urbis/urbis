@@ -1,6 +1,6 @@
 # URBIS MOBILE — plano (foco em segurança)
 
-**Versão:** 1.1 (Fase 1 em produção e provada no iPhone; Fase 2 no código)
+**Versão:** 1.2 (Fase 1 provada no iPhone; Fase 2 em produção, em teste no iPhone)
 **Data:** 18/12/2026
 **Pedidos do Fábio (25/10):**
 1. versão do URBIS para instalar na tela de início do celular (iPhone de preferência), botão
@@ -411,6 +411,9 @@ digitado junto do nome, o número é cortado. CPF, endereço, IPTU e o resto da 
 (`lib/bdi/situacao.ts`). `scripts/conferir_mobile_x_pilha.mts` comparou as duas nos 103 processos,
 para os 6 usuários: iguais. Rodar de novo sempre que a regra da Pilha mudar.
 
+**Digitação:** o teclado numérico do iPhone em português só tem vírgula (visto no aparelho). O campo mostra
+só dígitos e põe os pontos e o traço sozinho; até 9 dígitos (alvará, processo físico) fica sem ponto.
+
 **Dias só a partir de fato gravado:** aguardando (view do BDI), encerrado/arquivado (data da tag), em
 análise (criação da análise atual), demais (cadastro). Sem o fato, não mostra nada.
 
@@ -543,3 +546,4 @@ robô. Se um dia for feito:
 | 0.9 | 17/12/2026 | Decisão 11 fechada: passkeys no domínio da Railway (`urbis-production.up.railway.app`), risco de recadastro em troca de hospedagem aceito |
 | 1.0 | 18/12/2026 | Seção 6.3: Fase 1 no código (QR, aprovação, Face ID, sessão de 12h, derrubar, interruptor geral desligado), 58 testes de ataque e fluxo. `autenticar()` não precisou mudar: cookie próprio do celular. Migration ainda não aplicada |
 | 1.1 | 18/12/2026 | Fase 1 em produção e provada no iPhone (6.3). Fase 2 no código (6.4): resumo mínimo por número exato, requerente em "Tocar para ver", limite de consultas, marca d'água; igual à Pilha nos 103 processos |
+| 1.2 | 18/12/2026 | Fase 2 em produção. Campo do número sem vírgula: pontos e traço entram sozinhos (103 de 103 números reais saem iguais aos do URBIS) |

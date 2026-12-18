@@ -159,6 +159,27 @@
     $("resumo").hidden = false;
   }
 
+  /* O teclado numérico do iPhone em português só tem vírgula. Então ele mostra só dígitos e o campo
+     põe os pontos e o traço. Até 9 dígitos é alvará ou processo físico: fica sem ponto. */
+  function formatarNumero(texto) {
+    const d = texto.replace(/\D/g, "").slice(0, 15);
+    if (d.length < 10) return d;
+    const fim = d[3] === "0" ? 3 : 4; // unidade de 1 dígito (25.5.0…) ou de 2 (25.28.0…)
+    const resto = d.slice(fim);
+    // 9 dígitos no meio e o verificador; alguns números antigos têm 8 no meio e fecham em 13 dígitos.
+    const meio = fim === 4 && d.length === 13 ? 8 : 9;
+    return `${d.slice(0, 2)}.${d.slice(2, fim)}.${resto.slice(0, meio)}${resto.length > meio ? "-" + resto.slice(meio) : ""}`;
+  }
+  $("numero").addEventListener("input", () => {
+    const c = $("numero");
+    const digitosAntes = c.value.slice(0, c.selectionStart ?? c.value.length).replace(/\D/g, "").length;
+    c.value = formatarNumero(c.value);
+    // Mantém o cursor no mesmo dígito quando a pessoa corrige o meio do número.
+    let pos = 0;
+    for (let n = 0; n < digitosAntes && pos < c.value.length; pos++) if (/\d/.test(c.value[pos])) n++;
+    c.setSelectionRange(pos, pos);
+  });
+
   $("busca").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const numero = $("numero").value.trim();

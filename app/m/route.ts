@@ -31,8 +31,8 @@ const HTML = `<!DOCTYPE html>
   <ol id="passos" hidden></ol>
   <form id="busca" hidden>
     <label for="numero">Número do processo</label>
-    <input id="numero" name="numero" type="text" inputmode="decimal" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="20" placeholder="25.5.000082553-3">
-    <p class="ajuda">Número completo. Pode digitar sem pontos e sem traço.</p>
+    <input id="numero" name="numero" type="text" inputmode="numeric" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="20" placeholder="25.5.000082553-3">
+    <p class="ajuda">Digite só os números. Os pontos e o traço entram sozinhos.</p>
     <button id="consultar" type="submit">Consultar</button>
   </form>
   <p id="aviso" role="status" hidden></p>
