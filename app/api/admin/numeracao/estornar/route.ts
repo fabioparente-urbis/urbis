@@ -43,14 +43,24 @@ function daSerie(tipo: "despacho" | "parecer", numero: number) {
   };
 }
 
-function tagDaSerie(t: any, tipo: "despacho" | "parecer", formas: string[]) {
+/**
+ * A numeração recomeça todo ano: o 53 de 2027 e o 53 de 2026 do mesmo processo são documentos
+ * diferentes, e estornar um não pode apagar o rastro do outro. A tag não guarda o ano do número;
+ * o mais próximo é o ano em que foi criada. Tag sem data continua casando (comportamento antigo).
+ */
+function tagDaSerie(t: any, tipo: "despacho" | "parecer", formas: string[], ano: number | null) {
   const serie = t?.tipo === "indeferimento" || t?.tipo === "arquivamento" ? "parecer" : "despacho";
-  return serie === tipo && formas.includes(String(t?.numero_despacho ?? ""));
+  if (serie !== tipo || !formas.includes(String(t?.numero_despacho ?? ""))) return false;
+  if (ano == null || !t?.criado_em) return true;
+  const anoTag = new Date(t.criado_em).getFullYear();
+  return !Number.isFinite(anoTag) || anoTag === ano;
 }
 
 type Levantamento = {
   uso: { id: string; faixa_id: string; emitido_em: string; numero_analise: number | null } | null;
-  faixa: { id: string; numero_inicial: number; numero_final: number; proximo: number; usuario_id: string } | null;
+  faixa: { id: string; numero_inicial: number; numero_final: number; proximo: number; usuario_id: string; ano: number } | null;
+  /** Ano do número estornado (o da faixa). MDP, MRP e tags só são tocados nesse ano. */
+  ano: number | null;
   seguro: boolean;
   motivoInseguro: string | null;
   mdp: { id: string; tipo: string; destinatario: string | null; criado_em: string }[];
@@ -62,13 +72,18 @@ type Levantamento = {
 async function levantar(processo: string, tipo: "despacho" | "parecer", numero: number): Promise<Levantamento> {
   const { formas, tiposDoc } = daSerie(tipo, numero);
 
-  const { data: uso } = await supabaseAdmin
+  // O mesmo número pode ter sido usado neste processo em anos diferentes (uma faixa por ano).
+  // Só o mais recente pode ser estornado — a checagem de "seguro" abaixo exige que ele seja o
+  // último da faixa. Antes era maybeSingle(), que com dois usos devolvia "nenhum".
+  const { data: usos } = await supabaseAdmin
     .from("urbis_numeracao_uso")
     .select("id, faixa_id, emitido_em, numero_analise")
     .eq("processo_codigo", processo)
     .eq("tipo_documento", tipo)
     .eq("numero", numero)
-    .maybeSingle();
+    .order("emitido_em", { ascending: false })
+    .limit(1);
+  const uso = usos?.[0] ?? null;
 
   let faixa: Levantamento["faixa"] = null;
   let seguro = false;
@@ -76,7 +91,7 @@ async function levantar(processo: string, tipo: "despacho" | "parecer", numero: 
   if (uso) {
     const { data: f } = await supabaseAdmin
       .from("urbis_numeracao_faixas")
-      .select("id, numero_inicial, numero_final, proximo, usuario_id")
+      .select("id, numero_inicial, numero_final, proximo, usuario_id, ano")
       .eq("id", uso.faixa_id)
       .maybeSingle();
     faixa = f ?? null;
@@ -94,26 +109,32 @@ async function levantar(processo: string, tipo: "despacho" | "parecer", numero: 
     motivoInseguro = "Nenhum uso de numeração encontrado para esse processo/tipo/número.";
   }
 
-  const { data: mdp } = await supabaseAdmin
+  const ano = faixa?.ano ?? null;
+
+  let qMdp = supabaseAdmin
     .from("mdp_registros")
     .select("id, tipo, destinatario, criado_em")
     .eq("processo_codigo", processo)
     .in("tipo", tiposDoc)
     .in("numero", formas);
+  if (ano != null) qMdp = qMdp.eq("ano", ano);
+  const { data: mdp } = await qMdp;
 
-  const { data: mrp } = await supabaseAdmin
+  let qMrp = supabaseAdmin
     .from("mrp_registros")
     .select("id, tipo_despacho, criado_em")
     .eq("processo_codigo", processo)
     .eq("serie", tipo)
     .in("numero_despacho", formas);
+  if (ano != null) qMrp = qMrp.eq("ano", ano);
+  const { data: mrp } = await qMrp;
 
   const { data: proc } = await supabaseAdmin
     .from("processos")
     .select("tags")
     .eq("codigo", processo)
     .maybeSingle();
-  const tagsQtd = ((proc as any)?.tags ?? []).filter((t: any) => tagDaSerie(t, tipo, formas)).length;
+  const tagsQtd = ((proc as any)?.tags ?? []).filter((t: any) => tagDaSerie(t, tipo, formas, ano)).length;
 
   const { data: analisesRaw } = await supabaseAdmin
     .from("analises_mac")
@@ -121,13 +142,16 @@ async function levantar(processo: string, tipo: "despacho" | "parecer", numero: 
     .eq("processo_codigo", processo);
   const analises: Levantamento["analises"] = [];
   for (const a of analisesRaw ?? []) {
+    // O uso sabe a qual análise o número pertence: a análise de 2026 que tem o mesmo número
+    // não é a que está sendo estornada.
+    if (uso?.numero_analise != null && a.numero_analise !== uso.numero_analise) continue;
     const colunas = tipo === "parecer" ? ["numero_parecer"] : ["numero_despacho", "numero_despacho_interno"];
     for (const coluna of colunas) {
       if (formas.includes(String((a as any)[coluna] ?? ""))) analises.push({ id: a.id, numero_analise: a.numero_analise, coluna });
     }
   }
 
-  return { uso: uso ?? null, faixa, seguro, motivoInseguro, mdp: mdp ?? [], mrp: mrp ?? [], tags: tagsQtd, analises };
+  return { uso: uso ?? null, faixa, ano, seguro, motivoInseguro, mdp: mdp ?? [], mrp: mrp ?? [], tags: tagsQtd, analises };
 }
 
 function validarEntrada(processo: unknown, tipo: unknown, numeroRaw: unknown) {
@@ -158,7 +182,7 @@ export async function POST(req: NextRequest) {
   const v = validarEntrada(body?.processo, body?.tipo, body?.numero);
   if ("erro" in v) return NextResponse.json({ ok: false, erro: v.erro }, { status: 400 });
   const { processo, tipo, numero } = v;
-  const { formas, tiposDoc } = daSerie(tipo, numero);
+  const { formas } = daSerie(tipo, numero);
 
   const levantamento = await levantar(processo, tipo, numero);
   if (!levantamento.uso || !levantamento.faixa) {
@@ -187,17 +211,22 @@ export async function POST(req: NextRequest) {
   const { error: erroUso } = await supabaseAdmin.from("urbis_numeracao_uso").delete().eq("id", levantamento.uso.id);
   relatorio.uso = erroUso ? { ok: false, erro: erroUso.message } : { ok: true, id: levantamento.uso.id };
 
-  const { data: mdpApagado, error: erroMdp } = await supabaseAdmin
-    .from("mdp_registros").delete().eq("processo_codigo", processo).in("tipo", tiposDoc).in("numero", formas).select("id");
+  // Apaga exatamente o que o levantamento achou (já filtrado pelo ano do número).
+  const idsMdp = levantamento.mdp.map((r) => r.id);
+  const { data: mdpApagado, error: erroMdp } = idsMdp.length
+    ? await supabaseAdmin.from("mdp_registros").delete().in("id", idsMdp).select("id")
+    : { data: [], error: null };
   relatorio.mdp = erroMdp ? { ok: false, erro: erroMdp.message } : { ok: true, apagados: mdpApagado?.length ?? 0 };
 
-  const { data: mrpApagado, error: erroMrp } = await supabaseAdmin
-    .from("mrp_registros").delete().eq("processo_codigo", processo).eq("serie", tipo).in("numero_despacho", formas).select("id");
+  const idsMrp = levantamento.mrp.map((r) => r.id);
+  const { data: mrpApagado, error: erroMrp } = idsMrp.length
+    ? await supabaseAdmin.from("mrp_registros").delete().in("id", idsMrp).select("id")
+    : { data: [], error: null };
   relatorio.mrp = erroMrp ? { ok: false, erro: erroMrp.message } : { ok: true, apagados: mrpApagado?.length ?? 0 };
 
   const { data: proc } = await supabaseAdmin.from("processos").select("tags").eq("codigo", processo).maybeSingle();
   const tagsAntes = (proc as any)?.tags ?? [];
-  const tagsDepois = tagsAntes.filter((t: any) => !tagDaSerie(t, tipo, formas));
+  const tagsDepois = tagsAntes.filter((t: any) => !tagDaSerie(t, tipo, formas, levantamento.ano));
   if (tagsDepois.length !== tagsAntes.length) {
     const { error: erroTags } = await supabaseAdmin.from("processos").update({ tags: tagsDepois }).eq("codigo", processo);
     relatorio.tags = erroTags ? { ok: false, erro: erroTags.message } : { ok: true, removidas: tagsAntes.length - tagsDepois.length };
