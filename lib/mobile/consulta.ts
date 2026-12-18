@@ -25,12 +25,12 @@ export type Resumo = {
 
 /**
  * Só os dígitos do que foi digitado, ou null. A busca compara DÍGITOS, todos e na ordem, e ignora a
- * pontuação dos dois lados: se o SEI mudar o formato do número, o processo continua sendo achado.
+ * pontuação e as letras do cadastro. Não supõe formato: serve a assunto novo (PED) e a SEI que mude.
  */
 export function digitosDe(digitado: unknown): string | null {
-  if (typeof digitado !== "string" || !/^[\d.,\-\/\s]{5,40}$/.test(digitado)) return null;
+  if (typeof digitado !== "string" || !/^[\d.,\-\/\s]{3,40}$/.test(digitado)) return null;
   const d = digitado.replace(/\D/g, "");
-  return d.length >= 5 && d.length <= 25 ? d : null;
+  return d.length >= 3 && d.length <= 25 ? d : null;
 }
 
 /** Ids de analista cujos processos a pessoa vê. Null = vê todos. Regra da Pilha. */
@@ -47,7 +47,13 @@ async function analistasVisiveis(p: PessoaMobile): Promise<string[] | null> {
 
 type Linha = { id: string; codigo: string; tipo_processo: string | null; criado_em: string; tags: unknown; lip_incompleto: boolean | null; pag: unknown; assuntos: unknown; analista_id: string | null };
 
-export type Ambiguo = { opcoes: string[] };
+export type Ambiguo = { opcoes: { numero: string; assunto: string }[] };
+
+/** O assunto vem SEMPRE do cadastro do processo, nunca do formato do número (decisão do Fábio, 18/12/2026). */
+function nomeDoAssunto(l: Linha): string {
+  const a = (Array.isArray(l.assuntos) ? l.assuntos[0] : l.assuntos) as { nome?: string } | null;
+  return a?.nome ?? "Assunto não informado";
+}
 
 /**
  * Processo exato que a pessoa pode ver. `exato`: o número veio escrito pelo próprio URBIS (resumo ou
@@ -63,12 +69,12 @@ async function localizar(p: PessoaMobile, digitado: unknown, exato: boolean): Pr
     .select("id, codigo, tipo_processo, criado_em, tags, lip_incompleto, analista_id, pag:dados->pag, assuntos(nome)")
     .is("excluido_em", null);
   // A expressão só recebe dígitos (conferidos acima): não há como injetar nada nela.
-  q = exato ? q.eq("codigo", String(digitado)) : q.filter("codigo", "match", `^${digitos.split("").join("[^0-9]*")}$`);
+  q = exato ? q.eq("codigo", String(digitado)) : q.filter("codigo", "match", `^[^0-9]*${digitos.split("").join("[^0-9]*")}[^0-9]*$`);
   if (visiveis) q = q.in("analista_id", visiveis);
   const { data, error } = await q.limit(5);
   if (error) throw new Error(error.message);
   const linhas = data as unknown as Linha[];
-  return linhas.length > 1 ? { opcoes: linhas.map((l) => l.codigo) } : linhas[0] ?? null;
+  return linhas.length > 1 ? { opcoes: linhas.map((l) => ({ numero: l.codigo, assunto: nomeDoAssunto(l) })) } : linhas[0] ?? null;
 }
 
 const DOCUMENTO: Record<string, string> = { despacho: "Despacho", interno: "Despacho interno", indeferimento: "Parecer de indeferimento", arquivamento: "Parecer de arquivamento", laudo: "Laudo" };
@@ -128,10 +134,9 @@ export async function consultar(p: PessoaMobile, digitado: unknown, exato = fals
   const doc = (docs.data ?? [])
     .map((d) => ({ ...d, iso: dataIso(d.data_despacho) }))
     .sort((a, b) => (b.iso ?? "").localeCompare(a.iso ?? "") || String(b.criado_em).localeCompare(String(a.criado_em)))[0];
-  const assunto = (Array.isArray(proc.assuntos) ? proc.assuntos[0] : proc.assuntos) as { nome?: string } | null;
   return {
     numero: cod,
-    assunto: assunto?.nome ?? "Não informado",
+    assunto: nomeDoAssunto(proc),
     situacao,
     analista: analista.data?.nome ?? "Não atribuído",
     tempo: dias === null ? null : { dias, rotulo },

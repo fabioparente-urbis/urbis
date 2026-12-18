@@ -25,7 +25,7 @@ for (const [i, p] of pessoas!.entries()) {
   const pilha = new Map<string, { situacao_geral: string; dias_aguardando_retorno: number | null }>(j.data.map((x: { codigo: string }) => [x.codigo, x]));
   let vistos = 0;
   const fila = [...procs!];
-  await Promise.all(Array.from({ length: 10 }, async () => {
+  await Promise.all(Array.from({ length: 14 }, async () => {
     for (let x = fila.pop(); x; x = fila.pop()) {
       const c = await consultar({ id: p.id, perfis: p.perfis ?? [], gerencia: p.gerencia }, x.codigo);
       const l = pilha.get(x.codigo);

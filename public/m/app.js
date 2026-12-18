@@ -154,8 +154,9 @@
     };
     dd.append(ver);
     linha("Requerente", dd);
-    $("resumo").replaceChildren(el("h2", p.numero), el("p", p.assunto, "assunto"), el("span", p.situacao, "selo " + (CORES[p.situacao] || "")), lista);
+    $("resumo").replaceChildren(el("p", p.assunto, "assunto"), el("h2", p.numero), el("span", p.situacao, "selo " + (CORES[p.situacao] || "")), lista);
     $("resumo").hidden = false;
+    $("numero").value = p.numero; // como está no cadastro, qualquer que seja o formato do assunto
   }
 
   /* O teclado numérico do iPhone em português só tem vírgula. Então ele mostra só dígitos e o campo
@@ -181,10 +182,10 @@
   });
 
   function mostrarOpcoes(opcoes) {
-    $("resumo").replaceChildren(el("p", "Mais de um processo tem esses números. Qual deles?", "assunto"), ...opcoes.map((n) => {
-      const b = el("button", n);
+    $("resumo").replaceChildren(el("p", "Mais de um processo tem esses números. Qual assunto?", "assunto"), ...opcoes.map((n) => {
+      const b = el("button", `${n.assunto}: ${n.numero}`);
       b.type = "button";
-      b.onclick = () => consultarNumero(n, true);
+      b.onclick = () => consultarNumero(n.numero, true);
       return b;
     }));
     $("resumo").hidden = false;
@@ -192,12 +193,12 @@
 
   $("busca").addEventListener("submit", (ev) => {
     ev.preventDefault();
-    consultarNumero($("numero").value.trim(), false);
+    consultarNumero($("numero").value.replace(/\D/g, ""), false);
   });
 
   async function consultarNumero(numero, exato) {
     limparConsulta(false);
-    if (numero.replace(/\D/g, "").length < 5) {
+    if (numero.replace(/\D/g, "").length < 3) {
       $("aviso").textContent = "Digite o número completo do processo.";
       $("aviso").hidden = false;
       return;
