@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, Smartphone } from "lucide-react";
+import AvisosMobile from "@/components/mobile/AvisosMobile";
 
 type Meu = { id: string; nome: string; situacao: "pendente" | "aprovado"; criado_em: string; ultimo_uso: string | null };
 type Convite = { origem_ip: string | null; origem_navegador: string | null; criado_em: string };
@@ -72,6 +73,8 @@ export default function MobilePage() {
         )}
         {erro && !noCelular && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">{erro}</p>}
         {!e && !erro && <p className="text-sm text-[var(--text-muted)]">Carregando…</p>}
+
+        {e?.admin && <AvisosMobile key={e.todos?.map((a) => a.id + a.situacao).join()} />}
 
         {e && (
           <section className={caixa}>

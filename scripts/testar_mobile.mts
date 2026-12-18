@@ -58,9 +58,11 @@ const PADRAO: Record<string, () => Linha> = {
 };
 const cmp = (a: string, b: string) => (isNaN(Date.parse(b)) ? (a < b ? -1 : a > b ? 1 : 0) : Date.parse(a) - Date.parse(b));
 function filtra(linhas: Linha[], q: URLSearchParams) {
-  return linhas.filter((l) => [...q].every(([c, v]) => {
+  const valor = (l: Linha, c: string) => (c.includes("->>") ? (l[c.split("->>")[0]]?.[c.split("->>")[1]] ?? null) : l[c]);
+  const achadas = linhas.filter((r) => [...q].every(([c, v]) => {
     if (["select", "order", "limit", "on_conflict", "columns"].includes(c)) return true;
-    const [op, ...r] = v.split("."); const x = r.join(".");
+    const l: Linha = { [c]: valor(r, c) };
+    const [op, ...resto] = v.split("."); const x = resto.join(".");
     if (op === "eq") return String(l[c]) === x;
     if (op === "neq") return String(l[c]) !== x;
     if (op === "is") return (l[c] ?? null) === null;
@@ -68,9 +70,14 @@ function filtra(linhas: Linha[], q: URLSearchParams) {
     if (op === "gte") return cmp(l[c], x) >= 0;
     if (op === "match") return new RegExp(x).test(String(l[c]));
     if (op === "lt") return cmp(l[c], x) < 0;
+    if (op === "lte") return cmp(l[c], x) <= 0;
     if (op === "in") return x.slice(1, -1).split(",").map((s) => s.replace(/"/g, "")).includes(String(l[c]));
+    if (v === "not.is.null") return l[c] != null;
     throw new Error("filtro não simulado: " + v);
   }));
+  const [col, dir] = (q.get("order") ?? "").split(".");
+  if (col) achadas.sort((a, b) => cmp(a[col], b[col]) * (dir === "desc" ? -1 : 1));
+  return q.get("limit") ? achadas.slice(0, Number(q.get("limit"))) : achadas;
 }
 const falso = http.createServer(async (req, res) => {
   const u = new URL(req.url!, "http://x"); let t = ""; for await (const p of req) t += p;
@@ -300,6 +307,35 @@ try {
   ok("31º pedido em 5 min da mesma rede recusado", ult.s === 429, ult);
   ok("tudo ficou no MAP", ["MOBILE_LIGADO", "MOBILE_QR_GERADO", "MOBILE_APARELHO_CADASTRADO", "MOBILE_APARELHO_APROVADO", "MOBILE_ENTROU", "MOBILE_ENTRADA_RECUSADA", "MOBILE_APARELHO_DERRUBADO", "MOBILE_SAIU"].every((a) => bd.auditoria_eventos.some((x) => x.acao === a && x.modulo === "MOBILE")));
 
+  console.log("\n── avisos ao Administrador ──");
+  process.env.NEXT_PUBLIC_SUPABASE_URL = `http://localhost:${PORTA_BD}`; process.env.SUPABASE_SERVICE_ROLE_KEY = "falsa"; process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "falsa";
+  const { montarAvisos } = await import("../lib/mobile/avisos");
+  const ev = (acao: string, minAtras: number, detalhe: Linha = {}, quem: string | null = ANA) => ({ criado_em: new Date(Date.parse("2026-12-18T15:00:00Z") - minAtras * 60_000).toISOString(), acao, analista_id: quem, analista_nome: quem ? "Ana Teste" : "Celular não reconhecido", detalhe });
+  const tipos = (l: ReturnType<typeof ev>[]) => montarAvisos(l, []).map((a) => a.tipo).sort().join();
+  const varios = (n: number, passo: number, f: (m: number) => ReturnType<typeof ev>) => Array.from({ length: n }, (_, i) => f(i * passo));
+  ok("uso normal não gera aviso", tipos([ev("MOBILE_ENTROU", 60), ev("MOBILE_ENTROU", 5), ...varios(3, 10, (m) => ev("MOBILE_CONSULTA", m, { encontrado: false }))]) === "");
+  ok("esperar aprovação não gera aviso de recusa", tipos(varios(5, 1, (m) => ev("MOBILE_ENTRADA_RECUSADA", m, { motivo: "AGUARDANDO_APROVACAO" }))) === "");
+  ok("celular desconectado tentando entrar avisa na primeira", tipos([ev("MOBILE_ENTRADA_RECUSADA", 1, { motivo: "APARELHO_DERRUBADO" })]) === "derrubado");
+  ok("10 números errados em 1 hora avisam; espalhados no dia, não", tipos(varios(10, 5, (m) => ev("MOBILE_CONSULTA", m, { encontrado: false }))) === "nao_encontrados" && tipos(varios(10, 45, (m) => ev("MOBILE_CONSULTA", m, { encontrado: false }))) === "");
+  const desc = (n: number) => varios(n, 2, (m) => ev("MOBILE_ENTRADA_RECUSADA", m, { motivo: "NAO_CONFERIDO" }, null));
+  ok("celular não reconhecido: 4 não avisam, 5 avisam", tipos(desc(4)) === "" && tipos(desc(5)) === "nao_reconhecido");
+  const entrou = (h: string) => tipos([{ ...ev("MOBILE_ENTROU", 0), criado_em: `2026-12-18T${h}:00Z` }]);
+  ok("entrada à noite no horário de Goiânia (22h às 6h)", entrou("01:30") === "noite" && entrou("08:59") === "noite" && entrou("09:01") === "" && entrou("00:59") === "");
+  const verAvisos = (cookie = adm) => ch("/api/mobile-painel/avisos", { cookie });
+  const a1 = await verAvisos(); const tem = (r: { j: Linha }, tipo: string) => !!r.j.avisos?.some((a: Linha) => a.tipo === tipo);
+  ok("os ataques deste teste aparecem para o Administrador", ["limite", "derrubado", "sem_acesso", "pendente"].every((x) => tem(a1, x)), a1.j);
+  ok("aviso não leva CPF, IP nem número de processo", !/\d{3}\.\d{3}|10\.0\.0\.1|25\.5\./.test(JSON.stringify(a1.j.avisos)));
+  ok("analista e anônimo não veem avisos", (await verAvisos(ana)).s === 403 && (await verAvisos("")).s === 401);
+  ok("analista e outro site não marcam como visto", (await painel("avisos", { ate: a1.j.ate }, ana)).s === 403 && (await ch("/api/mobile-painel/avisos", { corpo: { ate: a1.j.ate }, cookie: adm, origem: "https://falso.test" })).s === 403);
+  ok("não dá para marcar o futuro como visto", (await painel("avisos", { ate: new Date(Date.now() + 3600_000).toISOString() })).s === 400);
+  await painel("avisos", { ate: a1.j.ate });
+  const a2 = await verAvisos();
+  ok("visto some, mas celular pendente continua até decidir", !tem(a2, "limite") && !tem(a2, "derrubado") && tem(a2, "pendente"), a2.j);
+  await new Promise((r) => setTimeout(r, 5)); bd.auditoria_eventos.push({ id: "n", modulo: "MOBILE", ...ev("MOBILE_LIMITE_CONSULTAS", 0), criado_em: agora() });
+  ok("aviso novo depois do visto aparece", tem(await verAvisos(), "limite"));
+  bd.mobile_desafios = []; await entrar(new Celular());
+  ok("tentativa não reconhecida fica no MAP sem apontar ninguém", bd.auditoria_eventos.some((x) => x.detalhe?.motivo === "NAO_CONFERIDO" && x.analista_id === null));
+
   console.log("\n── página /m ──");
   const pag = await fetch(URL_APP + "/m"); const html = await pag.text();
   ok("regra de conteúdo bloqueia de verdade", (pag.headers.get("content-security-policy") ?? "").includes("default-src 'none'"));
@@ -311,6 +347,7 @@ try {
     await cadastrar(new Celular(), (await convite(adm)).codigo); bd.mobile_aparelhos[0].situacao = "aprovado";
     await cadastrar(new Celular(), (await convite(ana)).codigo);
     bd.auditoria_eventos = []; bd.mobile_desafios = [];
+    bd.auditoria_eventos.push({ id: "v1", modulo: "MOBILE", analista_id: ANA, analista_nome: "Ana Teste", acao: "MOBILE_LIMITE_CONSULTAS", criado_em: agora(), detalhe: {} }, { id: "v2", modulo: "MOBILE", analista_id: ANA, analista_nome: "Ana Teste", acao: "MOBILE_ENTRADA_RECUSADA", criado_em: diasAtras(1), detalhe: { motivo: "APARELHO_DERRUBADO" } });
     bd.mobile_aparelhos[1].situacao = "aprovado"; const ckVer = crypto.randomBytes(32).toString("base64url");
     bd.mobile_sessoes.push({ id: crypto.randomUUID(), aparelho_id: bd.mobile_aparelhos[1].id, usuario_id: ANA, token_hash: sha(ckVer).toString("hex"), criada_em: agora(), expira_em: new Date(Date.now() + 12 * 3600_000).toISOString(), ultimo_uso: agora(), encerrada_em: null });
     console.log("cookie de teste:", ckVer);

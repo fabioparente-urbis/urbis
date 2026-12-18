@@ -1,6 +1,6 @@
 # URBIS MOBILE — plano (foco em segurança)
 
-**Versão:** 1.3 (Fases 1 e 2 em produção, em uso no iPhone do Fábio)
+**Versão:** 1.4 (Fases 1 e 2 em produção, em uso no iPhone do Fábio; avisos da camada 9 no código)
 **Data:** 18/12/2026
 **Pedidos do Fábio (25/10):**
 1. versão do URBIS para instalar na tela de início do celular (iPhone de preferência), botão
@@ -249,7 +249,13 @@ A ideia é ter **várias portas fechadas em sequência**, para que falhar uma n�
 - **Alarmes ao admin**: muitas consultas em pouco tempo (raspagem), aparelho novo, login de
   madrugada, tentativas erradas seguidas, Face ID recusado várias vezes.
 - Limite de consultas por minuto por aparelho. Passou, trava e avisa.
-- Relatório semanal: "quem consultou o quê pelo celular".
+- **No código (18/12/2026):** `lib/mobile/avisos.ts` e `/api/mobile-painel/avisos`. O Administrador vê
+  uma faixa na Home e a lista na página MOBILE: limite de consultas passado, celular desconectado ou
+  pessoa sem acesso tentando entrar, 5 tentativas não reconhecidas em 1 hora, 10 números não encontrados
+  em 1 hora, entrada entre 22h e 6h (Goiânia) e celular esperando aprovação. Calculado ao abrir a tela,
+  sobre os últimos 7 dias do MAP, sem consulta em intervalo. "Marcar como visto" não apaga o registro.
+  E-mail é reforço e só sai com `RESEND_API_KEY`.
+- Relatório semanal: "quem consultou o quê pelo celular" (não feito).
 
 ### Camada 10 — Contra a página falsa (A4)
 - **Corrigido na v0.5:** o QR Code **cadastra o acesso**, não é a única forma de instalar. Um
@@ -396,8 +402,8 @@ Banco guarda só o hash do QR e da sessão. Sem consulta automática em interval
 ID depois dela, caiu na hora ao ser derrubada pelo Mac e recusou o Face ID seguinte. Migration
 aplicada no mesmo dia. Não medidos em aparelho: Android, 5 min parado e 12h (só em teste simulado).
 
-**Ainda não feito:** alarmes da
-camada 9 (hoje só registro no MAP); aviso por e-mail só sai se `RESEND_API_KEY` estiver configurada;
+**Ainda não feito:** relatório semanal da
+camada 9; aviso por e-mail só sai se `RESEND_API_KEY` estiver configurada;
 tela "sem conexão" guardada no aparelho (nada é guardado por enquanto). O
 card MOBILE aparece só para acesso irrestrito: antes do gestor do piloto, decidir se ele o vê.
 
@@ -553,3 +559,4 @@ robô. Se um dia for feito:
 | 1.1 | 18/12/2026 | Fase 1 em produção e provada no iPhone (6.3). Fase 2 no código (6.4): resumo mínimo por número exato, requerente em "Tocar para ver", limite de consultas, marca d'água; igual à Pilha nos 103 processos |
 | 1.2 | 18/12/2026 | Fase 2 em produção. Campo do número sem vírgula: pontos e traço entram sozinhos (103 de 103 números reais saem iguais aos do URBIS) |
 | 1.3 | 18/12/2026 | Consulta de processo real conferida no iPhone. Busca passa a comparar só os dígitos, sem depender do formato do número, e o assunto vem sempre do cadastro (pedidos do Fábio) |
+| 1.4 | 18/12/2026 | Camada 9: avisos de segurança ao Administrador na Home e na página MOBILE. Tentativa de celular não reconhecido passa a ficar no MAP. 104 provas |

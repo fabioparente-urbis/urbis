@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifyRegistrationResponse, type RegistrationResponseJSON } from "@simplewebauthn/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { enviarEmail } from "@/lib/email";
+import { avisarPorEmail } from "@/lib/mobile/avisos";
 import { MAX_APARELHOS, ORIGEM, RP_ID, gastarDesafio, ipDe, lerCorpo, mobileAtivo, navegadorDe, recusar, registrarMap, responder } from "@/lib/mobile/nucleo";
 import { conviteValido } from "@/lib/mobile/convite";
 
@@ -64,5 +65,6 @@ export async function POST(req: NextRequest) {
     subject: "URBIS: um celular pediu acesso à sua conta",
     html: "<p>Um celular foi cadastrado na sua conta do URBIS e aguarda aprovação do Administrador.</p><p>Se não foi você, avise o Administrador agora e troque a sua senha.</p>",
   });
+  void avisarPorEmail("pendente").catch(() => {});
   return responder({ ok: true, nome });
 }
