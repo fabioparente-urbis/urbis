@@ -104,7 +104,7 @@
       clearTimeout(relogio);
       relogio = setTimeout(() => fechar("PARADO"), PARADO_MS);
     } catch (e) { fechar(e.codigo); }
-    $("cortina").hidden = document.hidden ? false : true;
+    $("cortina").hidden = !document.hidden;
   }
 
   function telaCadastro(aviso) {
@@ -138,6 +138,8 @@
   addEventListener("pagehide", () => { $("cortina").hidden = false; });
   addEventListener("pageshow", voltou);
   addEventListener("focus", voltou);
+  // Saída garantida se o iPhone não avisar a volta: tocar na cortina confere a sessão e a tira.
+  $("cortina").addEventListener("click", () => { if (aberto) conferir(); else $("cortina").hidden = true; });
   document.addEventListener("pointerdown", () => { if (aberto && Date.now() - ultimaConferencia > 10_000) conferir(); }, true);
 
   if (codigo) telaCadastro();

@@ -1,7 +1,7 @@
 # URBIS MOBILE — plano (foco em segurança)
 
-**Versão:** 0.7 (planejamento, nada implementado; decisões 1-10 e 12 tomadas)
-**Data:** 20/11/2026
+**Versão:** 1.0 (Fase S em produção; Fase 0 provada no iPhone; Fase 1 no código, ainda não ligada)
+**Data:** 18/12/2026
 **Pedidos do Fábio (25/10):**
 1. versão do URBIS para instalar na tela de início do celular (iPhone de preferência), botão
    **MOBILE** no fim da Home com instruções para iPhone e Android, estética própria, avaliar o
@@ -11,7 +11,7 @@
    intrusos e perigosos, ou alguém não autorizado ter acesso… com senhas já abertas… de repente
    uma identificação por face, por digital".
 
-**Só planejamento.** Nada aqui foi implementado ou testado em aparelho. Onde está escrito
+**Estado:** Fases S, 0 e 1 feitas no código (seções 6.2 e 6.3); da Fase 2 em diante, só planejamento. Onde está escrito
 "medido", foi lido no código ou no banco; o resto é estimativa ou pesquisa.
 
 ---
@@ -333,6 +333,70 @@ Cada fase registra OBS COD. Fase que tocar o Slot 5 atualiza os dois manuais.
 
 ---
 
+### 6.2 Resultado — Fase S no código e Fase 0 no iPhone (17/12/2026)
+
+**Fase S (código pronto, esperando merge):** auditoria achou 93 rotas de API sem login; todas
+fechadas em 4 grupos (PRs #88, #89, #90, #92 — ordem #88 → #90 → #92 → #95; #89 livre). Limite de
+tentativas no login (PR #93; tabela `login_tentativas` já aplicada em produção e bloqueio testado).
+Cabeçalhos de proteção com CSP em modo só aviso (PR #94). Worker do leitor de PDF servido pelo
+próprio URBIS em vez de unpkg.com (PR #95). Cadastro público do Supabase conferido desligado.
+Falta: merge, teste logado, observar os `[csp-aviso]` antes de bloquear, escolher o domínio.
+
+**Fase 0 (medido num iPhone real, iOS 18.7, app instalado pelo Safari):** página isolada em
+`mobile-fase0/`, sem nada do URBIS, exposta por túnel temporário.
+
+| Teste | Resultado |
+|---|---|
+| Instalar na tela de início | ✅ abre em modo app (standalone) |
+| Cadastrar passkey com Face ID | ✅ verificação do usuário confirmada |
+| Abrir com Face ID | ✅ (2 vezes, `userVerified: true`) |
+| Derrubar de longe | ✅ depois de derrubado, 5 tentativas recusadas pelo servidor e a reabertura mostra FECHADO |
+| O que fica no aparelho | ✅ nada: localStorage, sessionStorage, cache e IndexedDB vazios; 8 bytes |
+| Service worker | ✅ registra no iPhone |
+| Cancelar o Face ID / 5 min parado / Android | não testados — o cancelamento é barrado pelo próprio iOS e os 5 min usam a mesma trava do servidor já provada; Android fica para quando houver aparelho |
+
+**Achados que mudam a Fase 1:**
+1. **A passkey do iPhone é sincronizável e já sai copiada no iCloud** (`multiDevice`, `backedUp`).
+   Abre em outro aparelho Apple do mesmo dono. Confirma a v0.4: a tranca de aparelho tem que ser o
+   cadastro com aprovação do admin + derrubar, nunca a passkey sozinha.
+2. **O app instalado no iPhone não avisou a volta à tela** (`visibilitychange`): uma tela aberta
+   continuou mostrando ABERTO depois de derrubada, sem pedir nada ao servidor. Na Fase 1 o app
+   confere a sessão em todo toque, ao reabrir e em `pageshow`/`focus`, e apaga o conteúdo quando a
+   sessão cai.
+3. O endereço da passkey ficou preso ao endereço do teste — confirma que o **domínio definitivo**
+   precisa estar escolhido antes da Fase 1.
+4. Endereço temporário de túnel pode ser barrado pela rede Wi-Fi ou por erro de digitação: o link
+   tem que chegar ao celular por mensagem/QR, nunca digitado.
+
+---
+
+### 6.3 Fase 1 no código (18/12/2026)
+
+**Onde vive:** `lib/mobile/`, `/api/mobile/*` (celular), `/api/mobile-painel/*` (computador), `/m`
+(app), `/mobile` (página do computador), `public/m/`, tabelas `mobile_*`
+(`supabase/migrations/2026_12_18_mobile_fase1.sql`). Prova: `scripts/testar_mobile_fase1.mts`
+(não toca em produção; `--ver` deixa as telas no ar para olhar).
+
+**Fluxo:** Administrador liga o Mobile e autoriza a pessoa → ela gera o QR em MOBILE (5 min, uma
+vez) → celular lê e cria a passkey → aparelho fica **pendente** → Administrador confirma por fora
+e aprova → Face ID abre por 12h, e de novo após 5 min parado.
+
+**Mudou em relação à camada 4:** `autenticar()` **não foi alterado**. O celular usa outro cookie
+(`urbis_mobile`), que o navegador só envia a `/api/mobile/*` e que as rotas do computador não
+conhecem. O resultado pedido (sessão de celular recusada no computador) vem por construção e foi
+testado, sem mexer em nada comum.
+
+**Regras:** uma sessão por aparelho; máximo de 2 aparelhos por pessoa; inativar, desautorizar,
+derrubar ou desligar o interruptor geral corta na hora; religar ou reativar não ressuscita sessão.
+Banco guarda só o hash do QR e da sessão. Sem consulta automática em intervalos. Tudo vai ao MAP
+(módulo `MOBILE`). Exceções públicas novas, cada uma com trava própria: `/m` (sem dado),
+`cadastro/*` (código do QR) e `entrar/*` (é o login).
+
+**Ainda não feito:** aplicar a migration; teste no iPhone real com o URBIS de verdade; alarmes da
+camada 9 (hoje só registro no MAP); aviso por e-mail só sai se `RESEND_API_KEY` estiver configurada;
+tela "sem conexão" guardada no aparelho (nada é guardado por enquanto); marca d'água (Fase 2). O
+card MOBILE aparece só para acesso irrestrito: antes do gestor do piloto, decidir se ele o vê.
+
 ## 7. Contribuinte — por que fica por último e como seria
 
 Abrir o URBIS para o público é **outro nível de risco**: qualquer pessoa do mundo, inclusive
@@ -402,6 +466,10 @@ robô. Se um dia for feito:
 > prefeitura**; qualquer domínio é do Fábio/dos servidores. Resta só escolher QUAL domínio dele
 > (o endereço atual de hospedagem ou um próprio), e isso precisa estar fixado antes da primeira
 > passkey — trocar depois obriga todo mundo a recadastrar.
+> **Item 11 FECHADO (Fábio, 17/12/2026: "Usar Railway"):** domínio definitivo das passkeys =
+> `urbis-production.up.railway.app`. Sem custo. Risco aceito: mudar de hospedagem ou renomear o
+> serviço na Railway inutiliza as passkeys e obriga todos a recadastrar; domínio próprio fica como
+> opção futura (o endereço antigo pode seguir junto, mas as passkeys não migram).
 
 1. **Fase S antes de qualquer coisa do mobile?** (recomendado: sim, sem exceção)
 2. **Duração da sessão do celular**: 12h (recomendado), 8h ou 24h?
@@ -447,3 +515,6 @@ robô. Se um dia for feito:
 | 0.5 | 25/10/2026 | Segunda revisão trazida pelo Fábio (ChatGPT), os 4 pontos conferidos e procedentes: (1) regra de ouro precisada — **a primeira versão é só leitura**, e toda função que altera dado (tag, foto) exige avaliação de segurança própria; a regra cobre a sessão do Mobile, não o URBIS completo aberto no navegador do telefone; (2) frases que prometiam demais corrigidas: o QR cadastra o acesso mas não é a única forma de instalar; "sair apaga tudo" e "a foto não fica no rolo" viram tentativas medidas, não garantias; o aviso "tela para computador" é conforto, não trava; (3) "zero método sem login" virou **nenhuma rota sensível sem autenticação e autorização + lista fechada de exceções públicas**, e no piloto o CPF sai da resposta por completo; (4) a Fase 0, isolada e sem dado real, pode correr antes ou junto da Fase S (que segue obrigatória antes de liberar a usuários), e o PIN de 6 dígitos como plano B foi retirado. |
 | 0.6 | 25/10/2026 | Nova seção 0, regra acima de todas, pedido do Fábio: **o Mobile não pode atrapalhar o URBIS em NADA; a prioridade é o Mac/PC**. Portão novo em toda fase ("o computador continua igual"); itens da Fase S que tocam o computador listados com o efeito de cada um; CSP entra primeiro só avisando; sessão de 30 dias e saída por inatividade do computador ficam como estão; decisão 10 recomendada como "aceitar". Mesma regra no CLAUDE.md. |
 | 0.7 | 20/11/2026 | Decisões 1-10 e 12 registradas (aceitas as recomendações); 11: domínio nunca será da prefeitura (programa é do Fábio/servidores), falta escolher qual domínio dele. Só texto, nada implementado |
+| 0.8 | 17/12/2026 | Seção 6.2: Fase S no código (PRs #88-#95, tabela de tentativas aplicada) e Fase 0 provada num iPhone real — instala, Face ID abre, derrubar de longe funciona, nada fica no aparelho; achados: passkey vai para o iCloud e o app instalado não avisa a volta à tela |
+| 0.9 | 17/12/2026 | Decisão 11 fechada: passkeys no domínio da Railway (`urbis-production.up.railway.app`), risco de recadastro em troca de hospedagem aceito |
+| 1.0 | 18/12/2026 | Seção 6.3: Fase 1 no código (QR, aprovação, Face ID, sessão de 12h, derrubar, interruptor geral desligado), 58 testes de ataque e fluxo. `autenticar()` não precisou mudar: cookie próprio do celular. Migration ainda não aplicada |

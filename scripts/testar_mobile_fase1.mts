@@ -7,6 +7,7 @@ import crypto from "node:crypto";
 import { spawn } from "node:child_process";
 
 const PORTA = 3941, PORTA_BD = 3942, URL_APP = `http://localhost:${PORTA}`;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- linhas soltas do banco de mentira
 type Linha = Record<string, any>;
 const agora = () => new Date().toISOString();
 const ADM = crypto.randomUUID(), ANA = crypto.randomUUID();
@@ -24,7 +25,7 @@ const PADRAO: Record<string, () => Linha> = {
   mobile_desafios: () => ({ usado_em: null }),
   mobile_sessoes: () => ({ ultimo_uso: agora(), encerrada_em: null }),
 };
-const cmp = (a: any, b: string) => (isNaN(Date.parse(b)) ? (a < b ? -1 : a > b ? 1 : 0) : Date.parse(a) - Date.parse(b));
+const cmp = (a: string, b: string) => (isNaN(Date.parse(b)) ? (a < b ? -1 : a > b ? 1 : 0) : Date.parse(a) - Date.parse(b));
 function filtra(linhas: Linha[], q: URLSearchParams) {
   return linhas.filter((l) => [...q].every(([c, v]) => {
     if (["select", "order", "limit", "on_conflict", "columns"].includes(c)) return true;
@@ -52,7 +53,9 @@ const falso = http.createServer(async (req, res) => {
   if (req.method === "POST") {
     alvo = [JSON.parse(t)].flat().map((l) => ({ id: crypto.randomUUID(), criado_em: agora(), ...PADRAO[tab]?.(), ...l }));
     if (tab === "mobile_aparelhos" && linhas.some((l) => l.credencial_id === alvo[0].credencial_id || l.convite_id === alvo[0].convite_id)) return envia(409, { message: "unico" });
-    linhas.push(...alvo);
+    // Chave primária: autorizar de novo (upsert) substitui, como no banco real.
+    if (tab === "mobile_autorizados") bd[tab] = linhas.filter((l) => l.usuario_id !== alvo[0].usuario_id);
+    bd[tab].push(...alvo);
   } else {
     alvo = filtra(linhas, u.searchParams);
     if (req.method === "PATCH") { const m = JSON.parse(t); alvo.forEach((l) => Object.assign(l, m)); }
@@ -209,7 +212,7 @@ try {
   ok("religar não ressuscita sessão", (await sessao(e6.ck)).j.erro === "SEM_SESSAO");
   await painel("autorizar", { usuarioId: ANA, autorizado: false });
   ok("retirar autorização derruba os aparelhos", bd.mobile_aparelhos.filter((a) => a.usuario_id === ANA).every((a) => a.situacao === "derrubado"));
-  bd.mobile_desafios = []; let ult: any;
+  bd.mobile_desafios = []; let ult = { s: 0 };
   for (let i = 0; i < 31; i++) ult = await ch("/api/mobile/entrar/opcoes", { corpo: {} });
   ok("31º pedido em 5 min da mesma rede recusado", ult.s === 429, ult);
   ok("tudo ficou no MAP", ["MOBILE_LIGADO", "MOBILE_QR_GERADO", "MOBILE_APARELHO_CADASTRADO", "MOBILE_APARELHO_APROVADO", "MOBILE_ENTROU", "MOBILE_ENTRADA_RECUSADA", "MOBILE_APARELHO_DERRUBADO", "MOBILE_SAIU"].every((a) => bd.auditoria_eventos.some((x) => x.acao === a && x.modulo === "MOBILE")));
@@ -218,6 +221,14 @@ try {
   const pag = await fetch(URL_APP + "/m"); const html = await pag.text();
   ok("regra de conteúdo bloqueia de verdade", (pag.headers.get("content-security-policy") ?? "").includes("default-src 'none'"));
   ok("sem script embutido e sem nada do computador", !/<script>|_next|SessionTracker/.test(html));
+  // `--ver`: deixa o sistema de mentira no ar por 10 min, com um celular aprovado e um pendente, para olhar as telas.
+  if (process.argv.includes("--ver")) {
+    bd.mobile_desafios = []; bd.mobile_aparelhos.length = 0;
+    await painel("autorizar", { usuarioId: ADM, autorizado: true }); await painel("autorizar", { usuarioId: ANA, autorizado: true });
+    await cadastrar(new Celular(), (await convite(adm)).codigo); bd.mobile_aparelhos[0].situacao = "aprovado";
+    await cadastrar(new Celular(), (await convite(ana)).codigo);
+    console.log(`\nNo ar em ${URL_APP}`); await new Promise((r) => setTimeout(r, 600_000));
+  }
 } finally { app.kill(); falso.close(); falso.closeAllConnections(); }
 console.log(`\n${total - falhas}/${total} ok${falhas ? ` — ${falhas} FALHA(S)` : ""}`);
 process.exit(falhas ? 1 : 0);
