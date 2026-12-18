@@ -29,13 +29,13 @@ for (const [i, p] of pessoas!.entries()) {
     for (let x = fila.pop(); x; x = fila.pop()) {
       const c = await consultar({ id: p.id, perfis: p.perfis ?? [], gerencia: p.gerencia }, x.codigo);
       const l = pilha.get(x.codigo);
-      const m = c && c !== "AMBIGUO" ? c : null;
+      const m = c && !("opcoes" in c) ? c : null;
       if (m) vistos++;
       const dias = l?.dias_aguardando_retorno;
       if (!!m !== !!l || (m && l && m.situacao !== l.situacao_geral) || (m && typeof dias === "number" && m.tempo?.dias !== Math.floor(dias))) {
         divergencias++; console.log("  diverge:", x.codigo, "celular:", m?.situacao ?? "não vê", m?.tempo?.dias, "| pilha:", l?.situacao_geral ?? "não vê", dias);
       }
-      if (i === 0) { const s = await consultar({ id: p.id, perfis: ["Administrador"], gerencia: null }, x.codigo.replace(/\D/g, "")); const k = s === "AMBIGUO" ? "ambíguo" : s?.numero === x.codigo ? "achou" : "não achou"; semPontos.set(k, (semPontos.get(k) ?? 0) + 1); }
+      if (i === 0) { const s = await consultar({ id: p.id, perfis: ["Administrador"], gerencia: null }, x.codigo.replace(/\D/g, "")); const k = s && "opcoes" in s ? "ambíguo" : s?.numero === x.codigo ? "achou" : "não achou"; semPontos.set(k, (semPontos.get(k) ?? 0) + 1); }
     }
   }));
   console.log(`usuário ${i + 1} (${(p.perfis ?? []).join("+")}): Pilha ${pilha.size}${j.cortado ? " (cortada)" : ""}, celular ${vistos}`);

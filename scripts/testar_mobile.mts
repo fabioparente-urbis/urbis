@@ -34,6 +34,7 @@ const bd: Record<string, Linha[]> = {
     proc("25.5.000000005-5", ANA, { lip_incompleto: true, prop: { valor: "X" } }),
     proc("12345", ANA, { assuntos: { nome: "Aprovação de Projeto" }, tipo_processo: "slot_05" }),
     proc("25.51.00000000-9", ANA), proc("25.5.100000000-9", ANA),
+    proc("2027/123.0000045678-90", ANA), proc("27.123.000000456-7", ANA), // formatos que o SEI ainda não usa
   ],
   vw_bdi_campos_criticos: [{ codigo: "25.5.000000005-5", campos_vazios: 3, campos_em_x: 0, campos_totais: 10 }],
   analises_mac: [
@@ -63,6 +64,7 @@ function filtra(linhas: Linha[], q: URLSearchParams) {
     if (op === "is") return (l[c] ?? null) === null;
     if (op === "gt") return cmp(l[c], x) > 0;
     if (op === "gte") return cmp(l[c], x) >= 0;
+    if (op === "match") return new RegExp(x).test(String(l[c]));
     if (op === "lt") return cmp(l[c], x) < 0;
     if (op === "in") return x.slice(1, -1).split(",").map((s) => s.replace(/"/g, "")).includes(String(l[c]));
     throw new Error("filtro não simulado: " + v);
@@ -210,7 +212,12 @@ try {
   ok("laudo: encerrado há 7 dias", (await proc1("25.5.000000004-4")).j.processo?.tempo?.dias === 7);
   ok("LIP incompleto: LIP pendente", (await proc1("25.5.000000005-5")).j.processo?.situacao === "LIP pendente");
   ok("alvará do Slot 5: em análise", (await proc1("12345")).j.processo?.situacao === "MAC em análise");
-  ok("dígitos que servem a dois números pedem o número completo", (await proc1("2551000000009")).j.erro === "NUMERO_AMBIGUO");
+  const amb = await proc1("2551000000009");
+  ok("dígitos que servem a dois números: oferece os dois", amb.j.opcoes?.length === 2 && !amb.j.processo, amb);
+  ok("escolher uma opção abre a certa", (await ch("/api/mobile/processo", { corpo: { numero: "25.51.00000000-9", exato: true }, cookie: e1.ck })).j.processo?.numero === "25.51.00000000-9");
+  folga();
+  ok("formato novo do SEI é achado só pelos dígitos", (await proc1("2027123000004567890")).j.processo?.numero === "2027/123.0000045678-90" && (await proc1("27.1.230000004-567")).j.processo?.numero === "27.123.000000456-7");
+  ok("número incompleto ou com dígito a mais não acha", (await proc1("255000000001")).s === 404 && (await proc1("25500000000111")).s === 404);
   const alheio = await proc1("25.5.000000002-2"), inexistente = await proc1("25.5.999999999-9");
   ok("processo de outro analista: mesma resposta de inexistente", alheio.s === 404 && JSON.stringify(alheio.j) === JSON.stringify(inexistente.j), alheio);
   folga();

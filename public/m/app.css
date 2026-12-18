@@ -38,5 +38,6 @@ dt { font-size:14px; color:var(--suave); }
 dd { margin:0 0 12px; overflow-wrap:anywhere; }
 dd:last-child { margin-bottom:0; }
 dd button { min-height:44px; margin-top:4px; padding:0 14px; font-size:16px; background:var(--fundo); color:var(--texto); border:1px solid var(--suave); }
+#resumo > button { width:100%; background:var(--fundo); color:var(--texto); border:1px solid var(--suave); }
 #marca { position:fixed; inset:-20%; display:flex; flex-wrap:wrap; align-content:space-around; justify-content:space-around; gap:56px 40px; transform:rotate(-24deg); opacity:.07; pointer-events:none; overflow:hidden; font-size:15px; font-weight:600; }
 #cortina { position:fixed; inset:0; background:var(--fundo); }

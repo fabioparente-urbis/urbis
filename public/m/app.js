@@ -119,7 +119,6 @@
   const CORES = { "MAC em análise": "analise", "Aguardando retorno do interessado": "espera", Encerrado: "encerrado", "Arquivado/indeferido": "arquivado" };
   const AVISOS = {
     NAO_ENCONTRADO: "Não encontrei este número entre os processos que você pode ver. Confira se ele está completo.",
-    NUMERO_AMBIGUO: "Mais de um processo tem esses dígitos. Digite o número com os pontos e o traço.",
     MUITAS_CONSULTAS: "Muitas consultas em pouco tempo. Espere alguns minutos e tente de novo.",
     INDISPONIVEL: "Não consegui consultar agora. Confira a internet e tente de novo.",
   };
@@ -160,10 +159,11 @@
   }
 
   /* O teclado numérico do iPhone em português só tem vírgula. Então ele mostra só dígitos e o campo
-     põe os pontos e o traço. Até 9 dígitos é alvará ou processo físico: fica sem ponto. */
+     põe os pontos e o traço. É SÓ APARÊNCIA: a busca compara os dígitos, em qualquer formato. Até 9
+     dígitos (alvará, físico) ou mais de 14 (formato que ainda não existe) fica sem ponto. */
   function formatarNumero(texto) {
-    const d = texto.replace(/\D/g, "").slice(0, 15);
-    if (d.length < 10) return d;
+    const d = texto.replace(/\D/g, "").slice(0, 25);
+    if (d.length < 10 || d.length > 14) return d;
     const fim = d[3] === "0" ? 3 : 4; // unidade de 1 dígito (25.5.0…) ou de 2 (25.28.0…)
     const resto = d.slice(fim);
     // 9 dígitos no meio e o verificador; alguns números antigos têm 8 no meio e fecham em 13 dígitos.
@@ -180,9 +180,22 @@
     c.setSelectionRange(pos, pos);
   });
 
-  $("busca").addEventListener("submit", async (ev) => {
+  function mostrarOpcoes(opcoes) {
+    $("resumo").replaceChildren(el("p", "Mais de um processo tem esses números. Qual deles?", "assunto"), ...opcoes.map((n) => {
+      const b = el("button", n);
+      b.type = "button";
+      b.onclick = () => consultarNumero(n, true);
+      return b;
+    }));
+    $("resumo").hidden = false;
+  }
+
+  $("busca").addEventListener("submit", (ev) => {
     ev.preventDefault();
-    const numero = $("numero").value.trim();
+    consultarNumero($("numero").value.trim(), false);
+  });
+
+  async function consultarNumero(numero, exato) {
     limparConsulta(false);
     if (numero.replace(/\D/g, "").length < 5) {
       $("aviso").textContent = "Digite o número completo do processo.";
@@ -194,15 +207,15 @@
     $("consultar").disabled = true;
     $("consultar").textContent = "Consultando…";
     try {
-      const r = await chamar("processo", { numero });
+      const r = await chamar("processo", { numero, exato });
       contarParado();
       // Resposta atrasada de outra consulta, ou que chegou depois de a sessão cair, é descartada.
-      if (meu === pedido && aberto) mostrarResumo(r.processo);
+      if (meu === pedido && aberto) { if (r.opcoes) mostrarOpcoes(r.opcoes); else mostrarResumo(r.processo); }
     } catch (e) { if (meu === pedido) falhaConsulta(e); } finally {
       $("consultar").disabled = false;
       $("consultar").textContent = "Consultar";
     }
-  });
+  }
 
   async function sair() {
     await chamar("sair", {});

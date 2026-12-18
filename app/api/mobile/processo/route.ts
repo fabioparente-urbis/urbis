@@ -10,16 +10,17 @@ export async function POST(req: NextRequest) {
   if (s instanceof NextResponse) return s;
   let r;
   try {
-    r = await consultar(s.usuario, c.numero);
+    r = await consultar(s.usuario, c.numero, c.exato === true);
   } catch (e) {
     console.error("[mobile] consulta falhou:", e instanceof Error ? e.message : e);
     return recusar(503, "INDISPONIVEL");
   }
-  const achou = r && r !== "AMBIGUO" ? r : null;
+  const opcoes = r && "opcoes" in r ? r.opcoes : null;
+  const achou = r && !("opcoes" in r) ? r : null;
   const barrado = await registrarConsulta(s, req, "MOBILE_CONSULTA", achou?.numero ?? null,
     achou ? { encontrado: true } : { encontrado: false, digitado: String(c.numero ?? "").slice(0, 40) });
   if (barrado) return barrado;
-  if (r === "AMBIGUO") return recusar(409, "NUMERO_AMBIGUO");
+  if (opcoes) return responder({ ok: true, opcoes });
   // Mesma resposta para "não existe" e "não é seu": não revela que o processo existe.
   if (!achou) return recusar(404, "NAO_ENCONTRADO");
   return responder({ ok: true, processo: achou });
