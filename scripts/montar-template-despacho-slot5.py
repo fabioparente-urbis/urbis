@@ -48,6 +48,10 @@ for prefixo, uri in re.findall(r'xmlns:(\w+)="([^"]+)"', re.search(r"<w:document
 tree = ET.parse(doc_path)
 root = tree.getroot()
 body = root.find(W + "body")
+# O mestre ainda cita a IN 8/2023, revogada pela IN 2/2025 (art. 19, I): troca ao remontar.
+for t in root.iter(W + "t"):
+    t.text = (t.text or "").replace("Instrução Normativa nº 8 de 2023 (DO – 8141 de 03/10/2023)",
+                                    "Instrução Normativa nº 2 de 2025 (DO – 8543 de 23/05/2025)")
 kids = list(body)
 print(f"body original: {len(kids)} filhos")
 

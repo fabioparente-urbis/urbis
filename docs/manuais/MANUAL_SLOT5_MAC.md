@@ -1,6 +1,6 @@
 # Manual do MAC — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.73
+**Versão:** 1.74
 **Data:** 2026-12-22
 **Módulo:** MAC — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -212,7 +212,10 @@ específico com mínimo de 50 m².
   § 2º porque o art. 5º da IN 2/2025 manda aplicá-la expressamente.
 - Análises já gravadas não mudam sozinhas: a conta só vai para os itens pelo botão.
 - Teste: `scripts/testar_carga_descarga_slot5.mts`.
-- Pendente: títulos de grupo e dois itens do checklist (no banco) ainda citam a IN 8/2023.
+- Os títulos dos grupos de vagas e de carga e descarga, os dois itens do art. 16 e a lista de normas no
+  fim do despacho também passaram a citar a IN 2/2025 (e a IN Conjunta 3/2026, na tabela de atividades).
+  O título do grupo de carga e descarga existe no banco (checklist e filtro "S/ CARGA E DES") e no
+  código: quem renomear troca os dois juntos.
 
 #### 3.4.1 Classificação manual item → filtro (botão de funil, 02/10/2026)
 
@@ -1643,6 +1646,7 @@ unpkg.com (seção 23.1 do `MANUAL_SLOT5_LIP.md`). O MAC não usa esse leitor; s
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.74 | 2026-12-22 | Seção 3.4: títulos de grupo, itens do checklist, filtro e modelo Word do despacho citam a IN 2/2025 no lugar da IN 8/2023 |
 | 1.73 | 2026-12-22 | Seção 3.4: carga e descarga pelas normas vigentes (IN 2/2025 e IN Conjunta 3/2026); conta por inciso do art. 16 da Lei 10.845, campo de área administrativa e fim do piso de 25 m² |
 | 1.72 | 2026-12-22 | Seção 8: botão "Prévia do Despacho", sem consumir número e sem registrar nada |
 | 1.71 | 2026-12-22 | Seção 3: aviso central "Agora devemos configurar os filtros" a cada chegada ao MAC, com botão obrigatório para fechar |
