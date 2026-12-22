@@ -1,6 +1,6 @@
 # Manual do LIP — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.73
+**Versão:** 1.74
 **Data:** 2026-12-22
 **Módulo:** LIP — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -1432,6 +1432,7 @@ Ligar: rodar `supabase/migrations/2026_12_22_slot05_leitura_unica.sql` e depois
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.74 | 2026-12-22 | Nenhuma mudança no LIP — conferido contra o MAC da mesma data (seção 8.1): despacho anterior citado e recado interno fora do documento |
 | 1.73 | 2026-12-22 | Nenhuma mudança no LIP — conferido contra o MAC da mesma data (seção 3.4): checklist e despacho citam a IN 2/2025 |
 | 1.72 | 2026-12-22 | Seção 17: citações da IN 8/2023 (revogada) trocadas pela Lei 10.845/2022; contas iguais. MAC da mesma data: carga e descarga usa a área ocupada pela atividade do LIP |
 | 1.71 | 2026-12-22 | Nenhuma mudança no LIP — conferido contra o MAC da mesma data (seção 8): botão "Prévia do Despacho" |

@@ -82,11 +82,19 @@ function paragrafoGrupo(titulo: string): string {
     + `<w:t xml:space="preserve">${esc(titulo)}</w:t></w:r></w:p>`;
 }
 
+/** Tira do documento a linha de checklist dirigida AO ANALISTA ("Obs. Ao analista: verificar se…").
+ * O recado é útil na tela e continua lá; o que não pode é sair no despacho do interessado
+ * (achado no 48618, 22/12/2026). Só a linha que COMEÇA com o recado sai — nada mais do item. */
+export function semRecadoInterno(texto: string): string {
+  return String(texto ?? "").split("\n")
+    .filter((l) => !/^\s*obs(?:erva[çc][ãa]o)?\.?\s*:?\s*ao\s+analista\b/i.test(l)).join("\n");
+}
+
 /** Exigência — estilo `Lista` com a numeração automática `numId=6`, a mesma lista 1..N do modelo.
  * O número não é escrito no texto: quem numera é o Word, então a sequência sai contínua entre os
  * grupos sem o gerador ter que contar. */
 function paragrafoItem(texto: string, observacao?: string | null): string {
-  const linhas = String(texto ?? "").split("\n").filter((l) => l.trim() !== "");
+  const linhas = semRecadoInterno(texto).split("\n").filter((l) => l.trim() !== "");
   if (!linhas.length) return "";
   const linhasObs = String(observacao ?? "").trim()
     ? String(observacao).trim().split("\n").filter((l) => l.trim() !== "")
@@ -233,7 +241,7 @@ function trocarDatasEtapas(xml: string, datas: (string | null)[]): string {
     const pos = resto.indexOf("__/__/____");
     if (pos === -1) break;
     const data = datas[i];
-    saida += resto.slice(0, pos) + (data ?? "__/__/____");
+    saida += resto.slice(0, pos) + (data ? esc(data) : "__/__/____");
     resto = resto.slice(pos + "__/__/____".length);
   }
   return saida + resto;
