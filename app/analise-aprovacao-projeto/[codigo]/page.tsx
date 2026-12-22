@@ -18,6 +18,7 @@ import { usePularAnalise } from "@/components/mac/usePularAnalise";
 import ModalPularAnalise from "@/components/mac/ModalPularAnalise";
 import SeloOffline from "@/components/offline/SeloOffline";
 import { apagarCopiasDoUsuario, guardarCopia, lerCopia } from "@/lib/offline/armazem";
+import { contarDeFora, mesclarAnalise, normalizarEstado, type EstadoAnalise } from "@/lib/mac-motor/slot5/mesclarAnalise";
 import { ehQueda, enfileirar, identificarUsuario, pendenciaDoProcesso } from "@/lib/offline/fila";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -627,6 +628,8 @@ export default function AnaliseAprovacaoProjeto() {
    * Este ref é a versão que vale AGORA. Toda mutação passa por `aplicarEstado`, que atualiza o
    * ref na hora (síncrono) e o state para a tela. Quem for MUTAR lê de `estadoRef.current`;
    * quem for só EXIBIR continua lendo o state. */
+  /** Análise aberta AGORA (síncrono; o state `analise` só chega na próxima renderização). */
+  const analiseRef = useRef<Analise | null>(null);
   const estadoRef = useRef<{
     marcas: Record<string, Status>; fontes: Record<string, string>;
     observacoes: string; observacoesPorItem: Record<string, string>;
@@ -678,8 +681,11 @@ export default function AnaliseAprovacaoProjeto() {
   const uidOfflineRef = useRef<string | null>(null);
   useEffect(() => { void identificarUsuario().then((u) => { uidOfflineRef.current = u; setUidOffline(u); }); }, []);
   const ROTA_ANALISE = "/api/mac/slot-05/analise";
-  /** Últimos itens que o servidor CONFIRMOU, por id de análise: é a "base" do aviso de conflito. */
-  const itensSincRef = useRef<Record<string, Record<string, unknown>>>({});
+  /** Última versão que o servidor CONFIRMOU, por id de análise. É a "base": o que difere dela foi mudado
+   *  NESTA tela; o resto é do banco e a gravação não pode apagar (ver lib/mac-motor/slot5/mesclarAnalise.ts). */
+  const sincRef = useRef<Record<string, EstadoAnalise>>({});
+  /** Uma gravação por vez: a seguinte só sai com a base que a anterior confirmou. */
+  const filaSalvarRef = useRef<Promise<unknown>>(Promise.resolve());
   const guardarNaFila = async (corpo: Record<string, unknown>, baseItens: Record<string, unknown>): Promise<boolean> => {
     const uid = uidOfflineRef.current ?? (await identificarUsuario());
     if (!uid || !corpo.id) return false;
@@ -813,6 +819,66 @@ export default function AnaliseAprovacaoProjeto() {
    * Grava sem depender do state — usado na aplicação automática dos filtros, que roda dentro do
    * carregamento, quando `analise`/`marcas` ainda não subiram para o React.
    */
+  const paraEnvio = (): EstadoAnalise => ({
+    itens: { ...estadoRef.current.marcas }, fontes: { ...estadoRef.current.fontes },
+    observacoes: estadoRef.current.observacoes, observacoes_por_item: { ...estadoRef.current.observacoesPorItem },
+  });
+  const paraTela = (e: EstadoAnalise) => aplicarEstado({
+    marcas: e.itens as Record<string, Status>, fontes: e.fontes,
+    observacoes: e.observacoes, observacoesPorItem: e.observacoes_por_item,
+  });
+
+  /**
+   * ÚNICO caminho de gravação de itens/fontes/observações. Manda o estado da tela MAIS a base; o
+   * servidor junta com o banco e devolve o resultado, que passa a ser a memória desta tela.
+   *
+   * Lança se a rede cair — quem chama decide se guarda na fila offline.
+   */
+  const enviarAnalise = useCallback((id: string) => {
+    // Fotografia do momento da chamada: só é usada se o analista trocar de análise antes de o envio sair.
+    const foto = { estado: paraEnvio(), base: sincRef.current[id] };
+    const tarefa = filaSalvarRef.current.then(async () => {
+      const aberta = String(analiseRef.current?.id ?? "") === id;
+      const enviado = aberta ? paraEnvio() : foto.estado;
+      const base = aberta ? sincRef.current[id] : foto.base;
+      const r = await fetch("/api/mac/slot-05/analise", {
+        method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, ...enviado, base }),
+      });
+      const d = await r.json().catch(() => null);
+      if (d?.ok && d.analise) {
+        const doServidor = normalizarEstado(d.analise);
+        sincRef.current[id] = doServidor;
+        if (String(analiseRef.current?.id ?? "") === id) {
+          // O que foi clicado/digitado enquanto a gravação viajava continua na tela.
+          paraTela(mesclarAnalise(doServidor, paraEnvio(), enviado));
+          const deFora = contarDeFora(doServidor, enviado);
+          if (deFora) notificar(`🔄 ${deFora} item(ns) tinham sido alterados fora desta tela. Nada foi apagado: a tela foi atualizada.`);
+        }
+      }
+      return { r, d };
+    });
+    filaSalvarRef.current = tarefa.catch(() => null);
+    return tarefa;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aplicarEstado, notificar]);
+
+  /** Traz para a tela o que está no banco agora, sem perder o que ainda não foi gravado aqui. */
+  const puxarDoServidor = useCallback((id: string) => {
+    const tarefa = filaSalvarRef.current.then(async () => {
+      const r = await fetch(`/api/mac/slot-05/analise?codigo=${encodeURIComponent(codigo)}`, { credentials: "include" });
+      const d = await r.json();
+      const fresca = d?.ok ? ((d.analises ?? []) as Analise[]).find((a) => String(a.id) === id) : null;
+      if (!fresca || String(analiseRef.current?.id ?? "") !== id) return;
+      const doServidor = normalizarEstado(fresca);
+      paraTela(mesclarAnalise(doServidor, paraEnvio(), sincRef.current[id] ?? doServidor));
+      sincRef.current[id] = doServidor;
+    });
+    filaSalvarRef.current = tarefa.catch(() => null);
+    return tarefa;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aplicarEstado, codigo]);
+
   const salvarDireto = useCallback(async (
     novasMarcas: Record<string, Status>, novasFontes: Record<string, string>,
     novasObs: string, analiseAtual: Analise | null,
@@ -826,20 +892,18 @@ export default function AnaliseAprovacaoProjeto() {
         });
         const d = await r.json();
         if (!d.ok) throw new Error(d.erro ?? "falha ao criar análise");
+        sincRef.current[String(d.analise.id)] = normalizarEstado(d.analise);
+        analiseRef.current = d.analise;
         setAnalise(d.analise);
         setAnalises((prev) => [d.analise, ...prev]);
         return;
       }
-      const r = await fetch("/api/mac/slot-05/analise", {
-        method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: alvo.id, itens: novasMarcas, fontes: novasFontes, observacoes: novasObs }),
-      });
-      const d = await r.json();
-      if (!d.ok) throw new Error(d.erro ?? "falha ao salvar");
+      const { d } = await enviarAnalise(String(alvo.id));
+      if (!d?.ok) throw new Error(d?.erro ?? "falha ao salvar");
     } catch (e: any) {
       notificar(`Erro ao gravar os filtros: ${e?.message ?? e}`);
     }
-  }, [codigo, notificar]);
+  }, [codigo, notificar, enviarAnalise]);
 
   useEffect(() => {
     if (!codigo) return;
@@ -868,17 +932,17 @@ export default function AnaliseAprovacaoProjeto() {
         }
         if (cancelado) return;
         if (!d.ok) { setErro(d.erro); return; }
+        for (const a of (d.analises ?? []) as Analise[]) sincRef.current[String(a.id)] = normalizarEstado(a);
         // o que o analista marcou e ainda está na fila vale mais que o servidor/cópia
         if (uid) {
           for (const a of (d.analises ?? []) as Analise[]) {
-            itensSincRef.current[String(a.id)] = { ...((a.itens ?? {}) as Record<string, unknown>) };
+            const doServidor = normalizarEstado(a);
+            sincRef.current[String(a.id)] = doServidor;
             const pend = await pendenciaDoProcesso(uid, ROTA_ANALISE, String(a.id), "mac");
             const c = pend?.corpo as any;
             if (pend && pend.estado !== "conflito" && c) {
-              if (c.itens) a.itens = c.itens;
-              if (c.fontes) a.fontes = c.fontes;
-              if (c.observacoes !== undefined) a.observacoes = c.observacoes;
-              if (c.observacoes_por_item) a.observacoes_por_item = c.observacoes_por_item;
+              const meu = normalizarEstado({ ...doServidor, ...c });
+              Object.assign(a, c.base ? mesclarAnalise(doServidor, meu, normalizarEstado(c.base)) : meu);
             }
           }
         }
@@ -952,8 +1016,8 @@ export default function AnaliseAprovacaoProjeto() {
           const recomendados = (dp.filtros as FiltroProposto[])
             .filter((f) => f.recomendado && decisoesSalvas[f.id] !== "recusado");
 
-          const novasMarcas: Record<string, Status> = { ...marcasAtuais };
-          const novasFontes: Record<string, string> = { ...(atual?.fontes ?? {}) };
+          const novasMarcas: Record<string, Status> = { ...estadoRef.current.marcas };
+          const novasFontes: Record<string, string> = { ...estadoRef.current.fontes };
           const aplicadosPorFiltro: Record<string, "aceito"> = {};
           const quantosPorFiltro = new Map<string, number>();
           let aplicados = 0;
@@ -984,10 +1048,11 @@ export default function AnaliseAprovacaoProjeto() {
                 .filter((f) => (quantosPorFiltro.get(f.id) ?? 0) > 0)
                 .map((f) => `  • ${f.nome}: ${quantosPorFiltro.get(f.id)} item(ns)\n    ↳ ${f.justificativa}`)
                 .join("\n");
-            const novasObs = (atual?.observacoes ?? "") ? `${bloco}\n\n${atual!.observacoes}` : bloco;
+            const obsAtual = estadoRef.current.observacoes;
+            const novasObs = obsAtual ? `${bloco}\n\n${obsAtual}` : bloco;
 
             aplicarEstado({ marcas: novasMarcas, fontes: novasFontes, observacoes: novasObs });
-            await salvarDireto(novasMarcas, novasFontes, novasObs, atual ?? null);
+            await salvarDireto(novasMarcas, novasFontes, novasObs, analiseRef.current);
             // A gravação acabou de criar os registros da trilha — recarrega.
             if (atual) {
               fetch(`/api/mac/slot-05/historico?codigo=${encodeURIComponent(codigo)}&analiseId=${atual.id}`,
@@ -1130,7 +1195,6 @@ export default function AnaliseAprovacaoProjeto() {
    * grava na hora, dois cliques rápidos entravam aqui ao mesmo tempo (o `analise` do state ainda
    * era null nos dois) e criavam DUAS análises no banco. O ref guarda a criação em voo para o
    * segundo clique esperar a mesma promessa em vez de abrir outra. */
-  const analiseRef = useRef<Analise | null>(null);
   const criandoAnalise = useRef<Promise<Analise> | null>(null);
 
   async function garantirAnalise(
@@ -1143,8 +1207,8 @@ export default function AnaliseAprovacaoProjeto() {
     // a análise errada em silêncio, sem nunca chamar o servidor — foi medido em produção: zero
     // POST chegando na rota, banco ficou só com a Análise 1 mesmo depois do clique na 2.
     if (!opts?.forcarNova) {
-      const jaTem = analise ?? analiseRef.current;
-      if (jaTem) return jaTem;
+      // Só o ref: logo após abrir a próxima análise o state ainda aponta para a ANTERIOR.
+      if (analiseRef.current) return analiseRef.current;
     }
     if (criandoAnalise.current) return criandoAnalise.current;
 
@@ -1155,6 +1219,7 @@ export default function AnaliseAprovacaoProjeto() {
       });
       const d = await r.json();
       if (!d.ok) throw new Error(d.erro ?? "falha ao criar análise");
+      sincRef.current[String(d.analise.id)] = normalizarEstado(d.analise);
       analiseRef.current = d.analise as Analise;
       setAnalise(d.analise);
       setAnalises((prev) => [d.analise, ...prev]);
@@ -1222,13 +1287,14 @@ export default function AnaliseAprovacaoProjeto() {
     try {
       const r = await fetch(`/api/mac/slot-05/analise?codigo=${encodeURIComponent(codigo)}`, { credentials: "include" });
       const d = await r.json();
-      if (d.ok && Array.isArray(d.data)) {
-        setAnalises(d.data);
-        const fresca = d.data.find((x: Analise) => x.id === a.id);
+      if (d.ok && Array.isArray(d.analises)) {
+        setAnalises(d.analises);
+        const fresca = d.analises.find((x: Analise) => x.id === a.id);
         if (fresca) alvo = fresca;
       }
     } catch { /* rede fora — segue com o que há em memória */ }
 
+    sincRef.current[String(alvo.id)] = normalizarEstado(alvo);
     setAnalise(alvo);
     analiseRef.current = alvo;
     aplicarEstado({
@@ -1293,7 +1359,7 @@ export default function AnaliseAprovacaoProjeto() {
       const r = await fetch("/api/mac/slot-05/analise", {
         method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id: alvo.id,
+          id: alvo.id, substituir: true, // cópia pedida pelo analista: troca a análise inteira
           itens: anterior.itens ?? {},
           fontes: anterior.fontes ?? {},
           aceites: anterior.aceites ?? {},
@@ -1345,7 +1411,7 @@ export default function AnaliseAprovacaoProjeto() {
       const r = await fetch("/api/mac/slot-05/analise", {
         method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id: alvo.id, itens: {}, fontes: {}, observacoes: "", observacoes_por_item: {},
+          id: alvo.id, substituir: true, itens: {}, fontes: {}, observacoes: "", observacoes_por_item: {},
           status: "em_andamento",
         }),
       });
@@ -1673,7 +1739,7 @@ export default function AnaliseAprovacaoProjeto() {
 
   async function abrirModalIndeferimento() {
     if (!analise) { notificar("Salve a análise antes de indeferir."); return; }
-    await salvar(undefined, undefined, undefined, true);
+    await salvar(true);
     setDataIndef(new Date().toLocaleDateString("pt-BR"));
     setModalIndef(true);
   }
@@ -1885,7 +1951,7 @@ export default function AnaliseAprovacaoProjeto() {
     if (!analise || !numeroDespacho.trim()) return;
     setEmitindoDespacho(true);
     try {
-      await salvar(undefined, undefined, undefined, true);
+      await salvar(true);
 
       const r = await fetch("/api/mac/slot-05/despacho", {
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
@@ -1987,41 +2053,27 @@ export default function AnaliseAprovacaoProjeto() {
     }
   }
 
-  const salvar = useCallback(async (
-    novasMarcas = estadoRef.current.marcas, novasFontes = estadoRef.current.fontes,
-    novasObs = estadoRef.current.observacoes, silencioso = false,
-    novasObsPorItem = estadoRef.current.observacoesPorItem,
-  ) => {
+  /** Grava o que está em `estadoRef` — quem muda algo chama `aplicarEstado` ANTES. */
+  const salvar = useCallback(async (silencioso = false) => {
     setSalvando(true);
-    let alvoId: string | null = (analise ?? analiseRef.current)?.id ? String((analise ?? analiseRef.current)!.id) : null;
-    const corpoPut = () => ({
-      id: alvoId, itens: novasMarcas, fontes: novasFontes, observacoes: novasObs,
-      observacoes_por_item: novasObsPorItem,
-    });
-    const baseItens = () => ({ ...(itensSincRef.current[String(alvoId)] ?? {}) });
+    let alvoId: string | null = analiseRef.current?.id ? String(analiseRef.current.id) : null;
+    const corpoPut = () => ({ id: alvoId, ...paraEnvio(), base: sincRef.current[String(alvoId)] });
+    const baseItens = () => ({ ...(sincRef.current[String(alvoId)]?.itens ?? {}) });
     try {
-      const a = await garantirAnalise(novasMarcas, novasFontes);
+      const a = await garantirAnalise(estadoRef.current.marcas, estadoRef.current.fontes);
       alvoId = String(a.id);
-      const r = await fetch("/api/mac/slot-05/analise", {
-        method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: a.id, itens: novasMarcas, fontes: novasFontes, observacoes: novasObs,
-          observacoes_por_item: novasObsPorItem,
-        }),
-      });
-      const d = await r.json().catch(() => null);
+      const { r, d } = await enviarAnalise(alvoId);
       if (!d?.ok && ehQueda(r.status) && await guardarNaFila(corpoPut(), baseItens())) {
         if (!silencioso) notificar("🟡 Servidor sem resposta: guardei neste computador e envio sozinho quando voltar.");
         return;
       }
       if (!d?.ok) throw new Error(d?.erro ?? "falha ao salvar");
-      itensSincRef.current[String(a.id)] = { ...novasMarcas };
       // Só o salvamento explícito vira evento: o silencioso dispara a cada clique de item e
       // encheria a auditoria de ruído (o item em si já é registrado em MAC_ITEM_MARCADO).
       if (!silencioso) {
         registrar({
           modulo: "MAC", acao: "MAC_ANALISE_SALVA", processo_codigo: codigo,
-          detalhe: { analise_id: a.id, respondidos: Object.keys(novasMarcas).length },
+          detalhe: { analise_id: a.id, respondidos: Object.keys(estadoRef.current.marcas).length },
         });
       }
       // Recarrega a trilha: o PUT acabou de registrar as mudanças de status.
@@ -2041,7 +2093,7 @@ export default function AnaliseAprovacaoProjeto() {
   }, [marcas, fontes, observacoes, observacoesPorItem, analise, codigo, notificar]);
 
   // Liga o autosave da observação ao `salvar` desta renderização.
-  salvarObsRef.current = () => { void salvar(undefined, undefined, undefined, true); };
+  salvarObsRef.current = () => { void salvar(true); };
 
   /* Volta de "Via / Logradouros": as vias salvas viram a observação do item da largura de rua e o
    * MAC é gravado na hora — o analista não precisa nem digitar nem lembrar de salvar. Roda depois
@@ -2073,7 +2125,7 @@ export default function AnaliseAprovacaoProjeto() {
         }
         if (!mudou || cancelado) return;
         aplicarEstado({ observacoesPorItem: novas });
-        await salvar(undefined, undefined, undefined, true, novas);
+        await salvar(true);
         notificar("📏 Largura de via preenchida pela consulta ao Cadastro de Logradouros — MAC salvo.");
       } catch {
         /* conveniência: se a consulta falhar, o analista digita como sempre fez */
@@ -2099,7 +2151,7 @@ export default function AnaliseAprovacaoProjeto() {
       modulo: "MAC", acao: "MAC_ITEM_MARCADO", processo_codigo: codigo,
       detalhe: { item_id: itemId, status: desmarcando ? null : status },
     });
-    void salvar(novasMarcas, novasFontes, observacoes, true);
+    void salvar(true);
   }
 
   /* A análise (banco) e o navegador mandam primeiro — o que o analista já leu/digitou neste
@@ -2301,7 +2353,7 @@ export default function AnaliseAprovacaoProjeto() {
     };
     aplicarEstado({ marcas: novasMarcas, fontes: novasFontes });
     setCcDecisoes((p) => ({ ...p, [a.item]: "aceito" }));
-    await salvar(novasMarcas, novasFontes, undefined, true);
+    await salvar(true);
     notificar(`Item ${a.item} → ${ESTILO[a.euDigo as Status].rotulo}.`);
   }
 
@@ -2368,7 +2420,7 @@ export default function AnaliseAprovacaoProjeto() {
     }
     if (!n) return;
     aplicarEstado({ observacoesPorItem: novas });
-    await salvar(undefined, undefined, undefined, true, novas);
+    await salvar(true);
     notificar(`${titulo}: conta escrita em ${n} item(ns) — a decisão é sua.`);
   }
 
@@ -2454,7 +2506,7 @@ export default function AnaliseAprovacaoProjeto() {
     const novasObs = anterior ? `${bloco}\n\n${anterior}` : bloco;
 
     aplicarEstado({ marcas: novasMarcas, fontes: novasFontes, observacoes: novasObs });
-    await salvar(novasMarcas, novasFontes, novasObs);
+    await salvar();
     notificar(`Unidade ${minha}: ${aplicados} item(ns) saíram da análise.`);
   }
 
@@ -2476,7 +2528,7 @@ export default function AnaliseAprovacaoProjeto() {
     const anterior = estadoRef.current.observacoes;
     const novasObs = anterior ? `${bloco}\n\n${anterior}` : bloco;
     aplicarEstado({ marcas: novasMarcas, fontes: novasFontes, observacoes: novasObs });
-    await salvar(novasMarcas, novasFontes, novasObs, true);
+    await salvar(true);
     notificar(`Unidade territorial desfeita — ${devolvidos} item(ns) voltaram.`);
   }
 
@@ -2563,7 +2615,7 @@ export default function AnaliseAprovacaoProjeto() {
     const anterior = estadoRef.current.observacoes;
     const novasObs = anterior ? `${bloco}\n\n${anterior}` : bloco;
     aplicarEstado({ marcas: novasMarcas, fontes: novasFontes, observacoes: novasObs });
-    await salvar(novasMarcas, novasFontes, novasObs, true);
+    await salvar(true);
     notificar(`${f.rotulo}: ${aplicados} item(ns) marcados` + (substituidos ? ` (${substituidos} substituindo marcação anterior — "Desfazer" devolve).` : "."));
   }
 
@@ -2595,7 +2647,7 @@ export default function AnaliseAprovacaoProjeto() {
     const anterior = estadoRef.current.observacoes;
     const novasObs = anterior ? `${bloco}\n\n${anterior}` : bloco;
     aplicarEstado({ marcas: novasMarcas, fontes: novasFontes, observacoes: novasObs });
-    await salvar(novasMarcas, novasFontes, novasObs, true);
+    await salvar(true);
     notificar(`${f.rotulo} desfeito — ${devolvidos} item(ns) voltaram${restaurados ? `, ${restaurados} com a marcação de antes` : ""}.`);
   }
 
@@ -2612,7 +2664,7 @@ export default function AnaliseAprovacaoProjeto() {
     notificar(status
       ? `${grupo}: ${lista.length} item(ns) → ${ESTILO[status].rotulo}.`
       : `${grupo}: ${lista.length} item(ns) limpos.`);
-    if (salvarAgora) void salvar(novasMarcas, novasFontes, observacoes, true);
+    if (salvarAgora) void salvar(true);
   }
 
   /** "Limpar Todas as Abas" (18/11/2026, pedido do Fábio) — o mesmo que o "Limpar Aba" faz,
@@ -2629,7 +2681,7 @@ export default function AnaliseAprovacaoProjeto() {
     for (const id of ids) { delete novasMarcas[id]; delete novasFontes[id]; }
     aplicarEstado({ marcas: novasMarcas, fontes: novasFontes });
     notificar(`Todas as abas limpas: ${marcadas} item(ns).`);
-    void salvar(novasMarcas, novasFontes, observacoes, true);
+    void salvar(true);
   }
 
   async function preencherDoLip() {
@@ -2677,7 +2729,7 @@ export default function AnaliseAprovacaoProjeto() {
 
     aplicarEstado({ marcas: novasMarcas, fontes: novasFontes, observacoes: novasObs });
     marcarDecidido(f, "aceito");
-    await salvar(novasMarcas, novasFontes, novasObs);
+    await salvar();
     notificar(`"${f.nome}": ${aplicados} item(ns) saíram da análise.`);
   }
 
@@ -2795,21 +2847,11 @@ export default function AnaliseAprovacaoProjeto() {
        * (Análise 2 zerada de volta pro "nasce em branco") foi apagada pelo autosave desta função
        * porque a aba não tinha sido recarregada. Mesmo motivo que já fez selecionarAnalise() reler
        * do servidor em vez de confiar no state. */
-      let baseMarcas = estadoRef.current.marcas;
-      let baseFontes = estadoRef.current.fontes;
-      let baseObs = estadoRef.current.observacoes;
-      if (analise?.id) {
-        try {
-          const rFresco = await fetch(`/api/mac/slot-05/analise?codigo=${encodeURIComponent(codigo)}`, { credentials: "include" });
-          const dFresco = await rFresco.json();
-          const fresca = dFresco?.ok ? (dFresco.data as Analise[]).find((a) => a.id === analise.id) : null;
-          if (fresca) {
-            baseMarcas = fresca.itens ?? {};
-            baseFontes = fresca.fontes ?? {};
-            baseObs = fresca.observacoes ?? "";
-          }
-        } catch { /* rede fora — segue com o que há em memória, igual antes desta correção */ }
+      if (analiseRef.current?.id) {
+        try { await puxarDoServidor(String(analiseRef.current.id)); }
+        catch { /* rede fora — segue com o que há em memória; a gravação junta com o banco */ }
       }
+      const { marcas: baseMarcas, fontes: baseFontes, observacoes: baseObs } = estadoRef.current;
 
       const novasMarcas = { ...baseMarcas };
       const novasFontes = { ...baseFontes };
@@ -2838,7 +2880,7 @@ export default function AnaliseAprovacaoProjeto() {
           modelo: d.modelo, versao_prompt: d.versaoPrompt, arquivos: d.arquivosNaPasta,
         },
       });
-      await salvar(novasMarcas, novasFontes, novasObs, true);
+      await salvar(true);
 
       /* Temas: "existe: nao" = o tema não está neste processo, então o que fala dele sai da análise.
        * "sim" mantém tudo, "incerto" não decide nada — o analista marca o botão se quiser. */
@@ -2968,7 +3010,7 @@ export default function AnaliseAprovacaoProjeto() {
 
     aplicarEstado({ marcas: novasMarcas, fontes: novasFontes, observacoes: novasObs });
     marcarDecidido(f, "recusado");
-    await salvar(novasMarcas, novasFontes, novasObs, true);
+    await salvar(true);
     notificar(`"${f.nome}" desfeito — ${devolvidos} item(ns) voltaram para a análise.`);
   }
 
@@ -3075,7 +3117,7 @@ export default function AnaliseAprovacaoProjeto() {
         {/* ─── Cabeçalho ─────────────────────────────────────────────── */}
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div className="flex flex-wrap items-center gap-2">
-            <button onClick={() => { if (!confirmarSaidaMac()) return; void salvar(undefined, undefined, undefined, true); router.push("/"); }}
+            <button onClick={() => { if (!confirmarSaidaMac()) return; void salvar(true); router.push("/"); }}
               className="bg-[var(--bg-secondary)] hover:bg-[var(--bg-card-hover)] text-[var(--text-secondary)] px-3 py-1.5 rounded text-sm font-medium transition-colors">
               🏠 Home
             </button>
@@ -3084,11 +3126,11 @@ export default function AnaliseAprovacaoProjeto() {
               🚪 Sair
             </button>
             <SeloOffline uid={uidOffline} />
-            <button onClick={() => { if (!confirmarSaidaMac()) return; void salvar(undefined, undefined, undefined, true); router.push("/processos"); }}
+            <button onClick={() => { if (!confirmarSaidaMac()) return; void salvar(true); router.push("/processos"); }}
               className="bg-[var(--bg-secondary)] hover:bg-[var(--bg-card-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] px-3 py-1.5 rounded text-sm font-medium transition-colors">
               ← Pilha de Processo
             </button>
-            <button onClick={() => { if (!confirmarSaidaMac()) return; void salvar(undefined, undefined, undefined, true); router.push(`/lip-aprovacao-projeto/${encodeURIComponent(codigo)}`); }}
+            <button onClick={() => { if (!confirmarSaidaMac()) return; void salvar(true); router.push(`/lip-aprovacao-projeto/${encodeURIComponent(codigo)}`); }}
               className="bg-[var(--bg-secondary)] hover:bg-[var(--bg-card-hover)] text-[var(--text-secondary)] px-3 py-1.5 rounded text-sm font-medium transition-colors">
               ← LIP
             </button>
@@ -3829,7 +3871,7 @@ export default function AnaliseAprovacaoProjeto() {
                       title={cor.rotulo ? `${grupo} — ${cor.rotulo}` : grupo}
                       className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-lg border transition-colors"
                       style={{ background: cor.bg, borderColor: cor.borda }}>
-                      <button onClick={() => { void salvar(undefined, undefined, undefined, true); setAbaAtual(grupo); }}
+                      <button onClick={() => { void salvar(true); setAbaAtual(grupo); }}
                         className="flex items-center gap-3 flex-1 min-w-0 text-left px-2 py-1 rounded-md hover:bg-black/5 transition-colors">
                         <span className="text-[10px] text-[var(--text-muted)] font-mono w-[62px] shrink-0 uppercase tracking-wide">
                           ÍTEM {grupos.indexOf(grupo) + 1}
@@ -3891,7 +3933,7 @@ export default function AnaliseAprovacaoProjeto() {
               </div>
               <textarea value={observacoes}
                 onChange={(e) => { aplicarEstado({ observacoes: e.target.value }); agendarSalvarObs(); }}
-                onBlur={() => { void salvar(undefined, undefined, undefined, true); }}
+                onBlur={() => { void salvar(true); }}
                 rows={22}
                 placeholder="Observações do MAC — o pré-preenchimento pelo LIP registra aqui o que marcou e por quê."
                 className="w-full bg-[var(--bg-secondary)] border border-[var(--border)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)] resize-vertical" />
@@ -3938,7 +3980,7 @@ export default function AnaliseAprovacaoProjeto() {
           {abaAtual !== null && abaAtual !== ABA_OBS && (
             <>
               <div className="flex items-center gap-3 mb-2 flex-wrap">
-                <button onClick={() => { void salvar(undefined, undefined, undefined, true); setAbaAtual(null); }}
+                <button onClick={() => { void salvar(true); setAbaAtual(null); }}
                   className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-bold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] shadow-sm transition-colors">
                   <span aria-hidden>←</span> Índice
                 </button>
@@ -4029,7 +4071,7 @@ export default function AnaliseAprovacaoProjeto() {
                       /* Sair do campo grava na hora: a observação do item era a ÚNICA coisa da
                        * tela que só ia para o banco se o analista lembrasse de clicar em Salvar
                        * ou navegasse por dentro do MAC — fechar a aba perdia o que ele escreveu. */
-                      onBlur={() => { void salvar(undefined, undefined, undefined, true); }}
+                      onBlur={() => { void salvar(true); }}
                       placeholder="📝 Observação deste item — ex.: valores a informar, ressalvas..."
                       rows={1}
                       className="w-full bg-[var(--bg-secondary)] border border-[var(--border)] rounded-md px-2 py-1 text-[11px] text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] resize-y"
@@ -4085,13 +4127,13 @@ export default function AnaliseAprovacaoProjeto() {
               {/* Navegação entre grupos */}
               <div className="flex justify-between mt-3">
                 <button
-                  onClick={() => { const i = grupos.indexOf(abaAtual); if (i > 0) { void salvar(undefined, undefined, undefined, true); setAbaAtual(grupos[i - 1]); } }}
+                  onClick={() => { const i = grupos.indexOf(abaAtual); if (i > 0) { void salvar(true); setAbaAtual(grupos[i - 1]); } }}
                   disabled={grupos.indexOf(abaAtual) === 0}
                   className="px-3 py-1.5 rounded text-sm bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:bg-[var(--bg-card-hover)] disabled:opacity-40">
                   ← Anterior
                 </button>
                 <button
-                  onClick={() => { const i = grupos.indexOf(abaAtual); if (i < grupos.length - 1) { void salvar(undefined, undefined, undefined, true); setAbaAtual(grupos[i + 1]); } }}
+                  onClick={() => { const i = grupos.indexOf(abaAtual); if (i < grupos.length - 1) { void salvar(true); setAbaAtual(grupos[i + 1]); } }}
                   disabled={grupos.indexOf(abaAtual) === grupos.length - 1}
                   className="px-3 py-1.5 rounded text-sm bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:bg-[var(--bg-card-hover)] disabled:opacity-40">
                   Próximo →
@@ -4199,7 +4241,7 @@ export default function AnaliseAprovacaoProjeto() {
             );
           })}
 
-          <button onClick={() => { void salvar(undefined, undefined, undefined, true); router.push(`/logradouro/${encodeURIComponent(codigo)}?voltar=${encodeURIComponent(`/analise-aprovacao-projeto/${codigo}`)}&rotulo=${encodeURIComponent("Voltar ao MAC")}`); }}
+          <button onClick={() => { void salvar(true); router.push(`/logradouro/${encodeURIComponent(codigo)}?voltar=${encodeURIComponent(`/analise-aprovacao-projeto/${codigo}`)}&rotulo=${encodeURIComponent("Voltar ao MAC")}`); }}
             className="w-full py-2 rounded-lg text-sm font-bold border bg-[var(--bg-secondary)] border-[var(--border-strong)] text-[var(--text-primary)] hover:bg-[var(--bg-card-hover)] mt-1">
             🗺️ Via / Logradouro
           </button>
