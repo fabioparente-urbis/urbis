@@ -1,6 +1,6 @@
 # Manual do MAC — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.79
+**Versão:** 1.80
 **Data:** 2026-12-22
 **Módulo:** MAC — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -180,6 +180,11 @@ m²) em gatilhos campo+operador+base legal, com **três saídas por gatilho**: e
 SEM DADO (pendência nunca vira dispensa automática). Ao abrir o MAC, "dispensado pela conta" aplica
 o filtro sozinho com os números na fonte; "exigido" não marca nada, só escreve a conta na
 observação de cada item envolvido.
+
+**Vários CNAEs (22/12/2026).** Basta **um** dos CNAEs do Uso do Solo estar na lista da lei para o gatilho valer.
+Antes só o primeiro contava, e supermercado em segundo lugar saía dispensado. Ao abrir o MAC de uma análise ainda
+não emitida, item que a conta antiga marcou como "Não se aplica" volta para a análise, com aviso. Marca feita por
+você não é trocada. Análise já emitida não é alterada: confira à mão as que têm mais de um CNAE.
 
 **Painel "🧮 EIT · EIV · Carga e descarga"** (25/08/2026): no índice, recolhido, com um selo de
 veredito para cada um dos três. É onde entram os números que o LIP não tem — área de
@@ -699,6 +704,11 @@ nenhuma tabela hoje.
 > não foi salvo. Não aplica padrão de despacho: o padrão só é escolhido na janela de emissão.
 
 ### 8.1 Despacho ao Interessado — construído, em produção
+
+> **22/12/2026 — só emite com a gravação confirmada.** Se a última gravação da análise não chegar ao servidor
+> (queda, sessão vencida ou item guardado na fila offline), o despacho não é gerado e nenhum número é usado; a tela
+> avisa para tentar de novo. O mesmo vale se o checklist não puder ser lido na hora: sai erro, nunca um despacho
+> dizendo que não há exigências.
 
 > **22/12/2026 — despacho anterior citado no documento.** Na tabela Controle de Etapas, cada análise
 > anterior sai com a data **e o número** do despacho dela, por exemplo "17/03/2026 – Despacho nº 699/2026
@@ -1708,6 +1718,7 @@ em "Encerrar e apagar". Apague também a conversa no ChatGPT.
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.80 | 2026-12-22 | Seção 3.4: EIT/EIV avaliam todos os CNAEs, não só o primeiro. Seção 8.1: despacho só sai com a gravação confirmada no servidor. Conferido contra o LIP (seção 18): as vias não somem mais ao salvar a ficha |
 | 1.79 | 2026-12-22 | Nenhuma mudança no MAC — conferido contra o LIP da mesma data (seção 34): ART/RRT da caixa separada em projeto e execução. Laudo e filtros seguem usando os campos antigos |
 | 1.78 | 2026-12-22 | Seção 3: avisos dos filtros e "Enviou no SEI?" no máximo uma vez a cada 15 minutos por processo; o do SEI sempre aparece após emitir e só vem 10 s depois de fechar o dos filtros |
 | 1.77 | 2026-12-22 | Seção 37: contra-análise guiada com o ChatGPT (kit com tarjas, rodadas conferidas, tira-teima). Os botões antigos de contra-conferência continuam. Seção 3.6: largura da calçada no item da calçada (recebia a da rua) e trava de emissão até verificar vias e calçadas no Cadastro Imobiliário |

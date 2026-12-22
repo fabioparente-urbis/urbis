@@ -9,6 +9,7 @@ import { autenticar, renovarCookieAuth, verificarOwnership } from "@/lib/auth";
 import { extrairMetricasProcesso } from "@/lib/mrp";
 import { recalcularOutorgaOnerosa } from "@/lib/mac-motor/slot5/outorgaOnerosa";
 import { SLUG_APROVACAO_PROJETO } from "@/lib/aprovacaoProjeto/identidade";
+import { preservarForaDaFicha } from "@/lib/aprovacaoProjeto/preservarForaDaFicha";
 import { sincronizarProfissionaisDoLip, precisaResincronizarProfissionais } from "@/lib/profissionais/sincronizar";
 
 /**
@@ -114,7 +115,8 @@ export async function POST(req: NextRequest) {
       };
       // Só sobrescreve `dados` quando o cliente envia (a Home cria o
       // processo só com tipo + id; o LIP envia depois com `dados`).
-      if (dados !== undefined) update.dados = dados;
+      // O que outras telas guardam em `dados` (vias) não é da ficha e não pode sumir.
+      if (dados !== undefined) update.dados = preservarForaDaFicha(existente.dados, dados);
       // Espelha data_protocolo (preenchida manualmente no LIP) na coluna
       // estruturada. Só sobrescreve quando o analista de fato preencheu
       // um valor válido — nunca apaga um valor já gravado com um save

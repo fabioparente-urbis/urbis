@@ -25,6 +25,7 @@ import type { VeredictoMarcoTemporal } from "@/lib/marcoTemporal"; // só o tipo
 import { juntarArquivosComoFile } from "@/lib/documentosSei/juntarArquivosLeitura";
 import { AJUDA_CAMPOS } from "@/lib/aprovacaoProjeto/lip/lipAjuda";
 import { SLUG_APROVACAO_PROJETO } from "@/lib/aprovacaoProjeto/identidade";
+import { REFEITOS_NA_LEITURA } from "@/lib/aprovacaoProjeto/preservarForaDaFicha";
 import { avisoModeloArquivoGrande, LIMITE_BYTES_PLATAFORMA } from "@/lib/modeloGemini";
 import { hashCompletoBytes } from "@/lib/documentosSei/hashOrigem";
 import { utmToLatLng, pareceUTM, formatarLatLng } from "@/lib/utm";
@@ -1417,6 +1418,10 @@ export default function LipAprovacaoProjeto() {
           origem: (item.resultado === "INFERIDO" ? "inferido" : "urbis") as Origem,
           fonte: item.fonte,
         };
+      }
+      // Leitura nova sem divergência: a da leitura anterior foi resolvida e não pode continuar valendo.
+      for (const chave of REFEITOS_NA_LEITURA) {
+        if (!p.campos?.[chave]?.valor) novo[chave] = { valor: "", origem: "urbis" };
       }
       const linhas = montarLogLeitura(p);
       /* HISTÓRICO, não substituição: cada leitura EMPILHA POR CIMA e empurra as anteriores para

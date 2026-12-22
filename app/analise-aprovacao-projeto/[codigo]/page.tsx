@@ -1834,7 +1834,10 @@ export default function AnaliseAprovacaoProjeto() {
     if (!analise || !numeroDespacho.trim()) return;
     setEmitindoDespacho(true);
     try {
-      await salvar(true);
+      // O documento sai do que está NO SERVIDOR: sem gravação confirmada, faltariam as últimas marcações.
+      if (!(await salvar(true))) {
+        throw new Error("não consegui gravar suas últimas marcações no servidor. O despacho não foi gerado e nenhum número foi usado. Tente de novo.");
+      }
 
       const r = await fetch("/api/mac/slot-05/despacho", {
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
@@ -1937,7 +1940,9 @@ export default function AnaliseAprovacaoProjeto() {
   }
 
   /** Grava o que está em `estadoRef` — quem muda algo chama `aplicarEstado` ANTES. */
-  const salvar = useCallback(async (silencioso = false) => {
+  /** Devolve `true` só quando o SERVIDOR confirmou. Guardado na fila offline é `false`: quem emite
+   * documento lê do servidor e não pode seguir com a versão antiga. */
+  const salvar = useCallback(async (silencioso = false): Promise<boolean> => {
     setSalvando(true);
     let alvoId: string | null = analiseRef.current?.id ? String(analiseRef.current.id) : null;
     const corpoPut = () => ({ id: alvoId, ...paraEnvio(), base: sincRef.current[String(alvoId)] });
@@ -1948,7 +1953,7 @@ export default function AnaliseAprovacaoProjeto() {
       const { r, d } = await enviarAnalise(alvoId);
       if (!d?.ok && ehQueda(r.status) && await guardarNaFila(corpoPut(), baseItens())) {
         if (!silencioso) notificar("🟡 Servidor sem resposta: guardei neste computador e envio sozinho quando voltar.");
-        return;
+        return false;
       }
       if (!d?.ok) throw new Error(d?.erro ?? "falha ao salvar");
       // Só o salvamento explícito vira evento: o silencioso dispara a cada clique de item e
@@ -1962,6 +1967,7 @@ export default function AnaliseAprovacaoProjeto() {
       // Recarrega a trilha: o PUT acabou de registrar as mudanças de status.
       carregarHistorico(a.id);
       if (!silencioso) notificar("✅ Salvo.");
+      return true;
     } catch (e: any) {
       // sem conexão (fetch lançou): só dá para guardar se a análise já existe no banco
       if (alvoId && await guardarNaFila(corpoPut(), baseItens())) {
@@ -1969,6 +1975,7 @@ export default function AnaliseAprovacaoProjeto() {
       } else {
         notificar(`Erro ao salvar: ${e?.message ?? e}`);
       }
+      return false;
     } finally {
       setSalvando(false);
     }
@@ -2288,13 +2295,15 @@ export default function AnaliseAprovacaoProjeto() {
         const outro = id === "eit" ? FILTROS_TEMA.find((x) => x.id === "eiv") : FILTROS_TEMA.find((x) => x.id === "eit");
         const doOutro = new Set((outro ? itensDoTema(itensChecklist, outro, manualFiltro) : []).map((i) => i.id));
         const vOutro = id === "eit" ? eiv : eit;
-        const meus = itensDoTema(itensChecklist, f, manualFiltro)
+        const todos = itensDoTema(itensChecklist, f, manualFiltro);
+        const meus = todos
           .filter((it) => !doOutro.has(it.id) || vOutro.veredito === "dispensado");
         if (!meus.length) continue;
 
         if (v.veredito === "dispensado") {
           await aplicarFiltroTema(f, `LIP: ${v.porQue}`, meus);
         } else if (v.veredito === "exigido") {
+          await devolverDispensaDoLip(todos);
           await escreverNosItens(`${f.rotulo.replace(/^\S+\s/, "")} EXIGIDO`, meus, v.porQue);
         }
       }
@@ -2329,6 +2338,27 @@ export default function AnaliseAprovacaoProjeto() {
     notificar(`⚠ Acesso vertical: ${v.porQue}. Marquei NÃO CONFORME no item da NBR 9050 (6.3) — confira.`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [carregando, lipAcesso, itensChecklist]);
+
+  /** O estudo passou a ser exigido: tira o "Não se aplica" que a própria conta do LIP tinha posto (até
+   * 22/12/2026 ela só olhava o primeiro CNAE). Marca do analista e análise já emitida não são tocadas. */
+  async function devolverDispensaDoLip(itens: Item[]) {
+    if (analise?.numero_despacho || (analise as any)?.numero_parecer) return;
+    const marcas = { ...estadoRef.current.marcas };
+    const fontes = { ...estadoRef.current.fontes };
+    let n = 0;
+    for (const it of itens) {
+      const fonte = fontes[it.id] ?? "";
+      if (marcas[it.id] !== "nao_aplica" || !/^Filtro "[^"]*Sem EI[TV]"/.test(fonte) || !fonte.includes("(LIP: ")) continue;
+      const antes = extrairRestauracao(fonte);
+      if (antes) { marcas[it.id] = antes.status; fontes[it.id] = antes.fonte; }
+      else { delete marcas[it.id]; delete fontes[it.id]; }
+      n++;
+    }
+    if (!n) return;
+    aplicarEstado({ marcas, fontes });
+    await salvar(true);
+    notificar(`⚠ ${n} item(ns) de EIT/EIV voltaram para a análise: o estudo é exigido por um dos CNAEs.`);
+  }
 
   /** Escreve a conta na observação de cada item, sem marcar status nenhum. */
   async function escreverNosItens(titulo: string, itens: Item[], porQue: string) {
