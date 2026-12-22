@@ -12,6 +12,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { dadosDoLip } from "@/lib/mac-motor/slot5/estudosExigencias";
+import { dadosDeAcesso } from "@/lib/mac-motor/slot5/acessoVertical";
 import { resolverProcessoSlot5, usuarioDaRequisicao } from "@/lib/mac-motor/slot5/autorizacao";
 
 export const runtime = "nodejs";
@@ -54,7 +55,7 @@ export async function GET(req: NextRequest) {
       };
     }
 
-    return NextResponse.json({ ok: true, codigo, lip: dadosDoLip(dados), campos });
+    return NextResponse.json({ ok: true, codigo, lip: dadosDoLip(dados), acesso: dadosDeAcesso(dados), campos });
   } catch (e: any) {
     console.error("[MAC/slot-05/estudos] erro:", e?.message);
     return NextResponse.json({ ok: false, erro: e?.message || "erro interno" }, { status: 500 });

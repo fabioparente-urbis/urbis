@@ -1,6 +1,6 @@
 # Manual do MAC — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.75
+**Versão:** 1.76
 **Data:** 2026-12-22
 **Módulo:** MAC — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -1649,10 +1649,31 @@ unpkg.com (seção 23.1 do `MANUAL_SLOT5_LIP.md`). O MAC não usa esse leitor; s
   abrir o MAC, os filtros rodam primeiro e a sugestão preenche só o que continuar em branco. Não entra
   em análise já emitida, indeferida ou arquivada: espera a próxima. É aplicada uma vez.
 
+## 36. Acesso vertical em comercial com 2 ou mais pavimentos (22/12/2026)
+
+Ao abrir o MAC, o URBIS olha três dados do LIP: uso comercial, nº de pavimentos e acesso vertical.
+- **2 ou mais pavimentos e uma só forma de subir** (por exemplo, só escada): o item da NBR 9050 "no mínimo
+  duas formas de deslocamento vertical (item 6.3)" vai direto para **Não Conforme**, com a observação pronta.
+- **Acesso vertical em branco no LIP:** só avisa, não marca.
+- **Escada e elevador, plataforma ou rampa:** não faz nada.
+- Troca a marca da leitura da pasta (IA) e a de filtro. **Nunca** troca marca feita por você, item que já tem
+  observação, nem análise com despacho ou parecer emitido.
+- Mezanino conta como pavimento. Se o interessado alegar uso restrito, a área passa a ser depósito e entra na
+  conta de carga e descarga (a partir de 180,00 m²).
+
+**Filtro "🪜 Sem rampa" corrigido.** Ele retirava 7 itens que citam "rampa" mas valem sem ela: duas formas de
+deslocamento vertical, inclinação do piso, circulação e manobra livres, tamanho das vagas P, M e G e vaga
+acessível. Esses itens continuam na análise. Análises que já usaram o filtro não mudam sozinhas.
+
+Código: `lib/mac-motor/slot5/acessoVertical.ts`; teste `scripts/testar_acesso_vertical_slot5.mts`.
+
+---
+
 ## Histórico de versões
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.76 | 2026-12-22 | Seção 36: comercial com 2+ pavimentos e só uma forma de subir vai direto para Não Conforme; filtro "Sem rampa" deixa de retirar 7 itens que valem sem rampa |
 | 1.75 | 2026-12-22 | Seção 8.1: Controle de Etapas cita o nº do despacho das análises anteriores; linha "Obs. Ao analista" não é mais impressa |
 | 1.74 | 2026-12-22 | Seção 3.4: títulos de grupo, itens do checklist, filtro e modelo Word do despacho citam a IN 2/2025 no lugar da IN 8/2023 |
 | 1.73 | 2026-12-22 | Seção 3.4: carga e descarga pelas normas vigentes (IN 2/2025 e IN Conjunta 3/2026); conta por inciso do art. 16 da Lei 10.845, campo de área administrativa e fim do piso de 25 m² |
