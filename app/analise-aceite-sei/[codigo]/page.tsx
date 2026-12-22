@@ -19,6 +19,7 @@ import { avisoModeloArquivoGrande, LIMITE_BYTES_PLATAFORMA } from "@/lib/modeloG
 import { usePularAnalise } from "@/components/mac/usePularAnalise";
 import ModalPularAnalise from "@/components/mac/ModalPularAnalise";
 import TextoItem from "@/components/mac/TextoItem";
+import ContraAnaliseAceiteSei, { type DecisaoContraAnalise } from "@/components/aceiteSei/ContraAnaliseAceiteSei";
 
 type StatusItem = "conforme" | "nao_conforme" | "nao_aplica" | null;
 
@@ -105,6 +106,7 @@ export default function MacPage() {
   const [modalCopiarAnalise, setModalCopiarAnalise] = useState<number | null>(null);
   const [modalExportar, setModalExportar] = useState(false);
   const [modalImportar, setModalImportar] = useState(false);
+  const [contraGptAberta, setContraGptAberta] = useState(false);
   const [progressoP2, setProgressoP2] = useState(0);
   const progressoP2Ref = useRef<ReturnType<typeof setInterval> | null>(null);
   const [timerP2, setTimerP2] = useState(0);
@@ -324,6 +326,45 @@ export default function MacPage() {
       setImportando(false);
       if (inputImportRef.current) inputImportRef.current.value = "";
     }
+  }
+
+  /** Gravação da contra-análise: diferente do salvamento automático, só devolve `true` quando o
+   * servidor confirma. A tela muda depois disso, nunca antes. */
+  async function gravarContraAnalise(novo: { itens: typeof itens; fontes: typeof fontes; aceites: typeof aceites }): Promise<boolean> {
+    if (!analiseAtual?.id) return false;
+    try {
+      const res = await fetch("/api/analise-aceite-sei", {
+        method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: analiseAtual.id, ...novo, observacoes, observacoes_por_aba: observacoesPorAba,
+          status: analiseAtual.status || "em_andamento", numero_revisao: numeroRevisao, historico_analises: historicoAnalises,
+        }),
+      });
+      const j = await res.json().catch(() => null);
+      return res.ok && j?.ok === true;
+    } catch { return false; }
+  }
+
+  async function aceitarContraAnalise(d: DecisaoContraAnalise): Promise<boolean> {
+    if (documentoDaAnalise()) return false;
+    const novosAceites = { ...aceites };
+    // Sem chave em `aceites`: "Recusar todas IA" apaga o que tem `false`, e `true` contaria como
+    // acerto da leitura automática no Monitor IA.
+    delete novosAceites[d.itemId];
+    const novo = { itens: { ...itens, [d.itemId]: d.status as StatusItem }, fontes: { ...fontes, [d.itemId]: "manual" as const }, aceites: novosAceites };
+    if (!(await gravarContraAnalise(novo))) return false;
+    setItens(novo.itens); setFontes(novo.fontes); setAceites(novo.aceites);
+    registrar({ modulo: "MAC", acao: "MAC_ITEM_MARCADO", processo_codigo: codigo, detalhe: { item_id: d.itemId, status: d.status, origem: "contra-análise ChatGPT", prova: d.prova } });
+    mostrarToast(`Item gravado: ${d.status === "conforme" ? "Conforme" : d.status === "nao_conforme" ? "Não Conforme" : "Não se Aplica"}.`);
+    return true;
+  }
+
+  /** Documento já emitido nesta análise. O laudo não grava número nela: só a tag prova que saiu. */
+  function documentoDaAnalise(): string | null {
+    if (!analiseAtual) return null;
+    if (analiseAtual.numero_despacho || analiseAtual.numero_parecer) return String(analiseAtual.numero_despacho || analiseAtual.numero_parecer);
+    const tag = (tagsProcesso ?? []).find((t: any) => t && typeof t === "object" && t.tipo === "laudo" && Number(t.numero_analise) === Number(analiseAtual.numero_analise));
+    return tag ? "laudo" : null;
   }
 
   /**
@@ -2675,6 +2716,12 @@ export default function MacPage() {
             {salvando ? "Salvando..." : "💾 Salvar"}
           </button>
 
+          <button onClick={() => setContraGptAberta(true)} disabled={!analiseAtual?.id || novaAnalise || checklistItens.length === 0}
+            title={!analiseAtual?.id || novaAnalise ? "Salve a análise antes" : "Confere a análise com o seu ChatGPT, passo a passo"}
+            className="w-full bg-[#F5F3FF] hover:bg-[#7C3AED] hover:text-white disabled:opacity-40 disabled:cursor-not-allowed border border-[#7C3AED] text-[#6D28D9] font-bold py-2.5 rounded-lg text-sm transition-colors">
+            🤖 Contra-análise com o ChatGPT
+          </button>
+
           <button onClick={() => deferirTudo()} disabled={salvando}
             className="w-full bg-[#ECFDF5] hover:bg-[#059669] hover:text-white disabled:opacity-40 disabled:cursor-not-allowed border border-[#059669] text-[#059669] font-bold py-2.5 rounded-lg text-sm transition-colors">
             ✅ Deferir
@@ -3124,6 +3171,13 @@ export default function MacPage() {
             <button onClick={() => setModalExportar(false)} className="w-full mt-3 text-[var(--text-muted)] text-xs hover:underline">Cancelar</button>
           </div>
         </div>
+      )}
+
+      {contraGptAberta && analiseAtual?.id && (
+        <ContraAnaliseAceiteSei key={analiseAtual.id} codigo={codigo} rotaFicha="/api/aceite-sei/processo/carregar" rotulos={rotulosLip}
+          analise={{ id: String(analiseAtual.id), numero: Number(analiseAtual.numero_analise), documento: documentoDaAnalise() }}
+          itens={checklistItens} marcas={itens} salvarAntes={() => (documentoDaAnalise() ? Promise.resolve(true) : gravarContraAnalise({ itens, fontes, aceites }))}
+          aoAceitar={aceitarContraAnalise} aoFechar={() => setContraGptAberta(false)} />
       )}
 
       {/* Modal Importar Excel */}
