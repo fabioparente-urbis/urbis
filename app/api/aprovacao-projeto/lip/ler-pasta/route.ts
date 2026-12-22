@@ -92,6 +92,12 @@ async function processar(
   try {
     const arquivos = form.getAll("arquivos").filter((f): f is File => f instanceof File);
     const caminhos = form.getAll("caminhos").map(String);
+    /* Data REAL de cada arquivo, mandada pela tela: o multipart não a transporta, e no servidor
+     * `File.lastModified` é a hora do envio. Sem ela o critério "data do arquivo" fica de fora. */
+    const modificados = form.getAll("modificados").map((v) => Number(v) || 0);
+    const escolhas: Record<string, string> = (() => {
+      try { return JSON.parse(String(form.get("escolhas") ?? "{}")); } catch { return {}; }
+    })();
     const processoCodigo = String(form.get("processo_codigo") ?? "");
     // Assunto SEMPRE o do Slot 5, resolvido no servidor.
     const assuntoId = (await assuntoIdDoSlot5()) ?? String(form.get("assunto_id") ?? "");
@@ -128,8 +134,7 @@ async function processar(
       arquivos.map((f) => ({
         caminhoRelativo: (f as File & { webkitRelativePath?: string }).name,
         nome: f.name,
-        modificadoEm: f.lastModified || 0,
-      })).map((a, i) => ({ ...a, caminhoRelativo: caminhos[i] ?? a.nome })),
+      })).map((a, i) => ({ ...a, caminhoRelativo: caminhos[i] ?? a.nome, modificadoEm: modificados[i] ?? 0 })),
     );
 
     const entradas: ArquivoEntrada[] = [];
@@ -141,7 +146,7 @@ async function processar(
       if (f.name.startsWith(".")) continue; // .DS_Store e afins
       const buffer = new Uint8Array(await f.arrayBuffer());
       const hash = crypto.createHash("sha256").update(buffer).digest("hex");
-      if (f.lastModified) datasArquivo.set(hash, new Date(f.lastModified).toISOString());
+      if (modificados[i]) datasArquivo.set(hash, new Date(modificados[i]).toISOString());
       entradas.push({
         nome: f.name,
         rodada: rodadaDoArquivo(caminhos[i] ?? "", f.name).rodada,
@@ -181,7 +186,7 @@ async function processar(
      * se espera: segurar a leitura para escrever a barra seria trocar velocidade por enfeite. */
     const resultado = await lerPastaSlot5(entradas, conhecidos, (a) => {
       void enviar({ tipo: "progresso", ...a });
-    });
+    }, escolhas);
 
     /**
      * O MHD recebe UM registro por arquivo distinto, com apenas os papéis em que aquele arquivo

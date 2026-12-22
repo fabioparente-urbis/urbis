@@ -1,6 +1,6 @@
 # Manual do MAC — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.69
+**Versão:** 1.70
 **Data:** 2026-12-22
 **Módulo:** MAC — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -1592,10 +1592,22 @@ Leitor de PDF (mesma data): o worker do pdfjs passou a ser servido pelo próprio
 unpkg.com (seção 23.1 do `MANUAL_SLOT5_LIP.md`). O MAC não usa esse leitor; sem mudança.
 ---
 
+## 35. Versão vigente e sugestão vinda do LIP (22/12/2026)
+
+- **LER PASTA do MAC** ordena as subpastas pela mesma regra do LIP (antes usava a profundidade, e
+  "Correção 01" e "Correção 02" empatavam). Arquivo dentro de .zip/.rar também passa a ser lido. Se a
+  ordem das subpastas for incerta, o registro na OBS avisa.
+- O resultado é gravado pela mesma junção com o banco da seção 14.11.1.
+- Cada chamada ao Gemini desta rota passa a registrar o consumo em Rastreabilidade → IA / Custos.
+- **Sugestão da leitura do LIP** (interruptor, desligado por padrão; ver seção 33 do manual do LIP): ao
+  abrir o MAC, os filtros rodam primeiro e a sugestão preenche só o que continuar em branco. Não entra
+  em análise já emitida, indeferida ou arquivada: espera a próxima. É aplicada uma vez.
+
 ## Histórico de versões
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.70 | 2026-12-22 | Seção 35: ordem das subpastas igual à do LIP, compactados, custo registrado e sugestão da leitura única |
 | 1.69 | 2026-12-22 | Seção 14.11.1: tela desatualizada não apaga mais marcações/observações; releitura do banco no LER PASTA, na troca de análise e no conflito offline corrigida |
 | 1.68 | 2026-12-17 | Seção 34: conferido que o leitor de PDF passou a usar worker local (Fase S); MAC sem mudança |
 | 1.67 | 2026-12-17 | Seção 34: conferido que legenda de foto, registro de evento e coordenadas passaram a exigir login (Fase S, grupo 4) |

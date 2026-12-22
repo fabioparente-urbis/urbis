@@ -21,7 +21,11 @@
 import { NextRequest } from "next/server";
 import { createHash } from "crypto";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { lerPastaSlot5, type ArquivoEntrada } from "@/lib/lerPastaSlot5";
+import { expandirCompactados, lerPastaSlot5, type ArquivoEntrada } from "@/lib/lerPastaSlot5";
+import { mapaDeRodadas } from "@/lib/rodadas";
+import { registrarChamadaIA } from "@/lib/iaUso";
+import { FILTROS_TEMA } from "@/lib/mac-motor/slot5/temas";
+import { chaveDaSugestao, leituraUnicaSlot5Ativa, TABELA_SUGESTAO_SLOT5 } from "@/lib/mac-motor/slot5/leituraUnica";
 import { resolverProcessoSlot5, usuarioDaRequisicao } from "@/lib/mac-motor/slot5/autorizacao";
 import { contextoNbrAcessibilidade } from "@/lib/mac-motor/slot5/contextoAcessibilidade";
 import { modeloDoSlot5 } from "@/lib/mac-motor/slot5/modeloChecklist";
@@ -38,12 +42,6 @@ const STATUS_OK = new Set(["conforme", "nao_conforme", "nao_aplica"]);
  * "atendimento" (print do sistema Alvará Mais Fácil) é opcional — só entra quando o analista
  * anexa; alimenta principalmente o item 1 do checklist, mas fica visível pro modelo todo. */
 const PAPEIS_UTEIS = ["projeto", "uso_solo", "certidao_matricula", "art_projeto", "art_caixa", "art_execucao", "atendimento"];
-
-/** A rodada vem do caminho: raiz = 1ª análise, cada subpasta a seguinte (mesma regra do LIP). */
-function rodadaDoCaminho(caminho: string): number {
-  const partes = caminho.split("/").filter(Boolean);
-  return Math.max(1, partes.length - 1);
-}
 
 /** Header HTTP só aceita ByteString (0-255) — nome de arquivo em português ("Certidão",
  * "Execução...") tem acento fora dessa faixa e quebra a chamada. Achado testando esta rota pela
@@ -102,7 +100,8 @@ async function processar(
   form: FormData,
   escritor: WritableStreamDefaultWriter<Uint8Array>,
 ) {
-  const enviar = (o: unknown) => escritor.write(linha(o));
+  // a aba pode ser fechada no meio: na sugestão o trabalho segue e fica gravado
+  const enviar = (o: unknown) => escritor.write(linha(o)).catch(() => {});
   try {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) return enviar({ tipo: "erro", ok: false, erro: "GEMINI_API_KEY não configurada" });
@@ -118,15 +117,34 @@ async function processar(
       return enviar({ tipo: "erro", ok: false, erro: resolucao.erro });
     }
 
+    /* LEITURA ÚNICA: chamada pelo LIP depois do aceite. Usa os arquivos que o analista conferiu
+     * (`vigentes` = papel → hash) e guarda o resultado; não toca na análise. */
+    const sugestao = String(form.get("modo") ?? "") === "sugestao";
+    if (sugestao && !(await leituraUnicaSlot5Ativa())) {
+      return enviar({ tipo: "erro", ok: false, erro: "leitura única do Slot 5 está desligada" });
+    }
+
     // ── 1. Monta a pasta: todos os arquivos, com a rodada tirada do caminho ──────────────
-    const arquivos: ArquivoEntrada[] = [];
+    let arquivos: ArquivoEntrada[] = [];
+    const brutos: { nome: string; caminho: string; modificadoEm: number; valor: File }[] = [];
     for (const [chave, valor] of form.entries()) {
-      if (!chave.startsWith("arquivo_") || !(valor instanceof File)) continue;
-      const caminho = String(form.get(`caminho_${chave.slice(8)}`) ?? valor.name);
+      if (!chave.startsWith("arquivo_") || !(valor instanceof File) || valor.name.startsWith(".")) continue;
+      const i = chave.slice(8);
+      brutos.push({
+        nome: valor.name, valor,
+        caminho: String(form.get(`caminho_${i}`) ?? valor.name),
+        modificadoEm: Number(form.get(`modificado_${i}`)) || 0,
+      });
+    }
+    // mesma ordem de pastas do LIP (lib/rodadas), nunca a profundidade do caminho
+    const { rodadaDoArquivo, ambigua } = mapaDeRodadas(
+      brutos.map((b) => ({ caminhoRelativo: b.caminho, nome: b.nome, modificadoEm: b.modificadoEm })),
+    );
+    for (const { valor, caminho } of brutos) {
       const buffer = new Uint8Array(await valor.arrayBuffer());
       arquivos.push({
         nome: valor.name,
-        rodada: rodadaDoCaminho(caminho),
+        rodada: rodadaDoArquivo(caminho, valor.name).rodada,
         hash: createHash("sha256").update(buffer).digest("hex"),
         buffer,
       });
@@ -137,25 +155,30 @@ async function processar(
     await enviar({ tipo: "progresso", fase: "catalogando", atual: 0, total: arquivos.length, documento: `catalogando ${arquivos.length} arquivo(s)...` });
 
     // ── 2. Catalogação: identifica papel, rodada e elege o VENCEDOR de cada papel ────────
+    // o que está dentro de .zip/.rar também pode ser o vigente: sem abrir aqui, sumia em silêncio
+    arquivos = await expandirCompactados(arquivos);
     // pdfjs (usado dentro de lerPastaSlot5) DETACHA o ArrayBuffer que recebe — sem clonar antes,
     // o passo 4 (subir o PDF vencedor pro Gemini) quebrava com "Cannot perform slice on a
     // detached ArrayBuffer". Achado testando esta rota pela primeira vez, nunca executada antes
     // (mesma armadilha documentada em urbis-mac-slot5-iccap-recorte-proposta).
     const paraCatalogar = arquivos.map((a) => ({ ...a, buffer: a.buffer.slice() }));
     const leitura = await lerPastaSlot5(paraCatalogar);
-    const vencedorPorPapel = leitura.vigentesPorPapel ?? {};
+    let vencedorPorPapel: Record<string, string> = leitura.vigentesPorPapel ?? {};
+    if (sugestao) {
+      try { vencedorPorPapel = JSON.parse(String(form.get("vigentes") ?? "{}")); }
+      catch { return enviar({ tipo: "erro", ok: false, erro: "lista de arquivos vigentes inválida" }); }
+    }
     const porHash = new Map(arquivos.map((a) => [a.hash, a]));
 
-    const escolhidos: { papel: string; nome: string; bytes: Uint8Array }[] = [];
+    const escolhidos: { papel: string; nome: string; hash: string; bytes: Uint8Array }[] = [];
     for (const papel of PAPEIS_UTEIS) {
       const hash = vencedorPorPapel[papel];
       if (!hash) continue;
       const arq = porHash.get(hash);
-      // Só PDF vai para o Gemini: o que veio de .rar/.zip já foi expandido pela catalogação,
-      // mas imagem solta e CAD não servem para esta leitura.
+      // Só PDF vai para o Gemini: imagem solta e CAD não servem para esta leitura.
       if (!arq || !arq.nome.toLowerCase().endsWith(".pdf")) continue;
       if (escolhidos.some((e) => e.nome === arq.nome)) continue; // mesma folha em dois papéis
-      escolhidos.push({ papel, nome: arq.nome, bytes: arq.buffer });
+      escolhidos.push({ papel, nome: arq.nome, hash, bytes: arq.buffer });
     }
 
     if (!escolhidos.length) {
@@ -174,7 +197,7 @@ async function processar(
     // de maior número: quem estivesse revisando a Análise 1 mandava para o Gemini a lista de
     // pendências da 3 — e pagava a leitura para responder o item errado.
     const analiseId = String(form.get("analiseId") ?? "").trim();
-    let qAnalise = supabaseAdmin.from("analises_mac").select("id, itens")
+    let qAnalise = supabaseAdmin.from("analises_mac").select("id, itens, status, numero_despacho, numero_parecer")
       .eq("processo_codigo", codigo).eq("tipo_processo", TIPO_PROCESSO_SLOT5)
       .is("excluido_em", null);
     if (analiseId) qAnalise = qAnalise.eq("id", analiseId);
@@ -183,15 +206,33 @@ async function processar(
         .eq("modelo_id", modeloId).eq("ativo", true).order("ordem").limit(2000),
       qAnalise.order("numero_analise", { ascending: false }).limit(1),
     ]);
-    const respondidos = ((analises?.[0] as any)?.itens ?? {}) as Record<string, string>;
+    let respondidos = ((analises?.[0] as any)?.itens ?? {}) as Record<string, string>;
+    const ultima = analises?.[0] as any;
+    if (sugestao && ultima && (ultima.numero_despacho || ultima.numero_parecer
+        || ["indeferido", "arquivado"].includes(String(ultima.status ?? "")))) {
+      // análise encerrada: a sugestão é para a próxima, que nasce só com os "não se aplica"
+      respondidos = Object.fromEntries(Object.entries(respondidos).filter(([, s]) => s === "nao_aplica"));
+    }
     const pendentes = (itensTodos ?? []).filter((i: any) => !respondidos[i.id]);
     if (!pendentes.length) {
       return enviar({ tipo: "erro", ok: false, erro: "nenhum item pendente no MAC" });
     }
 
-    const temas: string[] = (() => {
+    const temas: string[] = sugestao ? FILTROS_TEMA.map((f) => f.tema) : (() => {
       try { return JSON.parse(String(form.get("temas") ?? "[]")); } catch { return []; }
     })();
+
+    const chaveDocs = chaveDaSugestao(escolhidos, VERSAO_PROMPT_P3_SLOT5, MODELO);
+    if (sugestao) {
+      const { data: igual, error } = await supabaseAdmin.from(TABELA_SUGESTAO_SLOT5)
+        .select("processo_codigo").eq("processo_codigo", codigo).eq("documentos_chave", chaveDocs).maybeSingle();
+      // sem a tabela não há onde guardar: parar ANTES de gastar
+      if (error) return enviar({ tipo: "erro", ok: false, erro: `tabela de sugestões indisponível: ${error.message}` });
+      if (igual) {
+        await supabaseAdmin.from(TABELA_SUGESTAO_SLOT5).update({ aplicado: false }).eq("processo_codigo", codigo);
+        return enviar({ tipo: "resultado", ok: true, reaproveitada: true });
+      }
+    }
 
     // ── 4. Uma chamada ao Gemini com TODOS os documentos vencedores ─────────────────────
     const partes: any[] = [];
@@ -223,6 +264,9 @@ async function processar(
      * enviada e o analista tinha que subir tudo de novo — foi o que impediu a primeira leitura
      * real desta rota de terminar. Três tentativas, com espera crescente. */
     const RECUPERAVEIS = new Set([429, 500, 502, 503, 504]);
+    const inicioIA = Date.now();
+    const uso = { modulo: "MAC" as const, slot: TIPO_PROCESSO_SLOT5, operacao: sugestao ? "ler_pasta_leitura_unica" : "ler_pasta",
+      processoCodigo: codigo, modelo: MODELO, tamanhoBytes: escolhidos.reduce((s, e) => s + e.bytes.length, 0) };
     let resp: Response | null = null;
     let ultimoErro = "";
     for (let tentativa = 1; tentativa <= 3; tentativa++) {
@@ -267,6 +311,10 @@ async function processar(
     if (!resp) return enviar({ tipo: "erro", ok: false, erro: "Gemini não respondeu" });
 
     const respJson = await resp.json();
+    await registrarChamadaIA({ ...uso, status: "ok", duracaoMs: Date.now() - inicioIA,
+      tokensEntrada: respJson?.usageMetadata?.promptTokenCount,
+      // o "pensamento" do modelo é cobrado como saída
+      tokensSaida: (respJson?.usageMetadata?.candidatesTokenCount ?? 0) + (respJson?.usageMetadata?.thoughtsTokenCount ?? 0) });
     const candidato = respJson?.candidates?.[0];
     const bruto = candidato?.content?.parts?.[0]?.text ?? "";
     if (!bruto) {
@@ -307,9 +355,8 @@ async function processar(
     const unidadeTerritorial = /^[A-Z]{2,6}$/.test(utBruta) ? utBruta : null;
     const usoDoSoloLido = escolhidos.some((e) => e.papel === "uso_solo");
 
-    return enviar({
-      tipo: "resultado",
-      ok: true,
+    const resultado = {
+      rodadaAmbigua: ambigua,
       unidadeTerritorial,
       usoDoSoloLido,
       nbrAcessibilidadeUsada: !!nbrAcessibilidade,
@@ -323,7 +370,15 @@ async function processar(
       itens, fontes,
       temas: json?.temas ?? {},
       incompatibilidades: Array.isArray(json?.incompatibilidades) ? json.incompatibilidades : [],
-    });
+    };
+    if (sugestao) {
+      const { error } = await supabaseAdmin.from(TABELA_SUGESTAO_SLOT5).upsert({
+        processo_codigo: codigo, sugestao: resultado, documentos_chave: chaveDocs,
+        aplicado: false, criado_em: new Date().toISOString(),
+      });
+      if (error) return enviar({ tipo: "erro", ok: false, erro: `não consegui guardar a sugestão: ${error.message}` });
+    }
+    return enviar({ tipo: "resultado", ok: true, ...resultado });
   } catch (e: any) {
     console.error("[MAC/slot-05/ler-pasta]", e?.message);
     return enviar({ tipo: "erro", ok: false, erro: e?.message || "erro interno" });

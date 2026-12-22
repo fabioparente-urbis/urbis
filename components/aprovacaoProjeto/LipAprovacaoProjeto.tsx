@@ -311,6 +311,15 @@ export default function LipAprovacaoProjeto() {
   const [lendoPasta, setLendoPasta] = useState(false);
   // proposta da leitura da pasta (slot 5): fica na tela até o analista aceitar em bloco
   const [propostaPasta, setPropostaPasta] = useState<any>(null);
+  /* LEITURA ÚNICA LIP+MAC (interruptor do Slot 5, desligado por padrão). Os arquivos ficam na
+   * memória da aba para irem ao MAC no aceite; `escolhas` = vigente trocado pelo analista. */
+  const [leituraUnica, setLeituraUnica] = useState(false);
+  const arquivosPastaRef = useRef<File[]>([]);
+  const escolhasRef = useRef<Record<string, string>>({});
+  useEffect(() => {
+    fetch("/api/mac/slot-05/sugestao", { credentials: "include" })
+      .then((r) => r.json()).then((j) => setLeituraUnica(j?.ativo === true)).catch(() => {});
+  }, []);
   // obrigatórios que faltavam na pasta e o analista apontou de fora dela — papel → resultado da leitura
   const [docsLocalizados, setDocsLocalizados] = useState<Record<string, any>>({});
   const [localizandoPapel, setLocalizandoPapel] = useState<string | null>(null);
@@ -1031,7 +1040,9 @@ export default function LipAprovacaoProjeto() {
    *
    * Ver docs/PROMPT_LEITURA_PASTA_SLOT5.md
    * ───────────────────────────────────────────────────────────────────────── */
-  async function lerPasta(todos: File[]) {
+  async function lerPasta(todos: File[], escolhas: Record<string, string> = {}) {
+    arquivosPastaRef.current = todos;
+    escolhasRef.current = escolhas;
     const arquivos = todos.filter((f) => !f.name.startsWith("."));
     if (!arquivos.length) { mostrarToast("Nenhum arquivo na pasta.", "erro"); return; }
 
@@ -1052,9 +1063,11 @@ export default function LipAprovacaoProjeto() {
       // o MHD precisa saber de qual processo e assunto e esta leitura para montar o historico
       fd.append("processo_codigo", idUrl);
       if (assuntoIdRef.current) fd.append("assunto_id", assuntoIdRef.current);
+      fd.append("escolhas", JSON.stringify(escolhas));
       for (const f of arquivos) {
         fd.append("arquivos", f, f.name);
         fd.append("caminhos", (f as any).webkitRelativePath || f.name);
+        fd.append("modificados", String(f.lastModified || 0));
       }
 
       const r = await fetch("/api/aprovacao-projeto/lip/ler-pasta", { method: "POST", body: fd, signal: abortLeituraRef.current?.signal });
@@ -1365,6 +1378,32 @@ export default function LipAprovacaoProjeto() {
     }
   }
 
+  /** Manda ao MAC, no mesmo aceite, os arquivos que o analista acabou de conferir. A resposta fica
+   * guardada no servidor; a tela do MAC aplica depois dos filtros, só no que estiver em branco. */
+  async function enviarParaMac(vigentesPorPapel: Record<string, string>) {
+    try {
+      const fd = new FormData();
+      fd.append("codigo", idUrl);
+      fd.append("modo", "sugestao");
+      fd.append("vigentes", JSON.stringify(vigentesPorPapel));
+      arquivosPastaRef.current.filter((f) => !f.name.startsWith(".")).forEach((f, i) => {
+        fd.append(`arquivo_${i}`, f);
+        fd.append(`caminho_${i}`, (f as any).webkitRelativePath || f.name);
+        fd.append(`modificado_${i}`, String(f.lastModified || 0));
+      });
+      mostrarToast("🤖 Enviando os documentos conferidos ao MAC — não feche esta aba por 1 a 3 minutos.", "info");
+      const r = await fetch("/api/mac/slot-05/ler-pasta", { method: "POST", credentials: "include", body: fd });
+      const ultima = (await r.text()).trim().split("\n").pop() ?? "";
+      const d = JSON.parse(ultima);
+      if (d.tipo !== "resultado") throw new Error(d.erro ?? "falha na leitura do MAC");
+      mostrarToast(d.reaproveitada
+        ? "✅ Estes documentos já tinham sido lidos para o MAC — sem custo novo."
+        : `✅ MAC: ${d.classificados} item(ns) sugeridos. Entram quando você abrir o MAC.`, "sucesso");
+    } catch (e: any) {
+      mostrarToast(`O LIP foi aceito, mas o MAC não foi lido: ${e?.message ?? e}. Use LER PASTA no MAC.`, "erro");
+    }
+  }
+
   function aceitarPropostaPasta() {
     const p = propostaPasta;
     if (!p) return;
@@ -1401,6 +1440,7 @@ export default function LipAprovacaoProjeto() {
     mostrarToast(`✅ ${Object.keys(p.campos).length} campos aceitos`, "sucesso");
     setPropostaPasta(null);
     setDocsLocalizados({});
+    if (leituraUnica) void enviarParaMac(p.vigentesPorPapel ?? {});
   }
 
   /**
@@ -2700,6 +2740,42 @@ export default function LipAprovacaoProjeto() {
                         </div>
                       );
                     })}
+                  </div>
+                </div>
+              )}
+
+              {leituraUnica && (
+                <div>
+                  <p className="text-sm font-bold text-[var(--text-primary)] mb-1">Arquivos que vão valer — confira antes de aceitar</p>
+                  <p className="text-xs text-[var(--text-muted)] mb-1">
+                    Ao aceitar, estes arquivos vão para o LIP e para a IA do MAC. Trocar um deles relê a pasta (sem IA no texto).
+                  </p>
+                  <div className="space-y-1">
+                    {([["projeto", "Projeto"], ["art_projeto", "ART/RRT de projeto"], ["art_execucao", "ART/RRT de execução"],
+                       ["art_caixa", "ART de caixa de recarga"], ["uso_solo", "Uso do Solo"],
+                       ["certidao_matricula", "Certidão de Matrícula"], ["atendimento", "Tela do Alvará Fácil"]] as const)
+                      .map(([papel, nome]) => (
+                        <label key={papel} className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+                          <span className="w-44 shrink-0">{nome}</span>
+                          <select
+                            className="flex-1 min-w-0 bg-[var(--bg-card)] border border-[var(--border)] rounded px-1 py-0.5"
+                            value={propostaPasta.vigentesPorPapel?.[papel] ?? ""}
+                            disabled={lendoPasta}
+                            onChange={(e) => {
+                              if (!e.target.value) return;
+                              const escolhas = { ...escolhasRef.current, [papel]: e.target.value };
+                              setPropostaPasta(null);
+                              void lerPasta(arquivosPastaRef.current, escolhas);
+                            }}>
+                            <option value="">— nenhum —</option>
+                            {propostaPasta.catalogo
+                              .filter((it: any) => !it.soPresenca && it.nome.toLowerCase().endsWith(".pdf"))
+                              .map((it: any, i: number) => (
+                                <option key={it.hash + i} value={it.hash}>r{it.rodada} · {it.nome}</option>
+                              ))}
+                          </select>
+                        </label>
+                      ))}
                   </div>
                 </div>
               )}

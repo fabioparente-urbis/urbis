@@ -2238,7 +2238,7 @@ function conferir(vig: Record<string, ItemCatalogo>): Conferencia[] {
  * existe: o que sai daqui é uma lista de arquivos comum, cada um com hash do PRÓPRIO conteúdo — é
  * isso que faz o MHD reconhecer depois a mesma folha solta na pasta.
  */
-async function expandirCompactados(arquivos: ArquivoEntrada[]): Promise<ArquivoEntrada[]> {
+export async function expandirCompactados(arquivos: ArquivoEntrada[]): Promise<ArquivoEntrada[]> {
   const out: ArquivoEntrada[] = [];
 
   for (const a of arquivos) {
@@ -2271,6 +2271,8 @@ export async function lerPastaSlot5(
   arquivos: ArquivoEntrada[],
   conhecidos?: Map<string, Conhecido>,
   aoAndar?: AoAndar,
+  /** papel → hash que o ANALISTA apontou como vigente na tela; vence a eleição automática. */
+  escolhas?: Record<string, string>,
 ): Promise<ResultadoLeitura> {
   aoAndar?.({ fase: "abrindo", atual: 0, total: arquivos.length });
   const expandidos = await expandirCompactados(arquivos);
@@ -2279,6 +2281,15 @@ export async function lerPastaSlot5(
 
   aoAndar?.({ fase: "conferindo", atual: expandidos.length, total: expandidos.length });
   const vig = vigentes(catalogo);
+  for (const [papel, hash] of Object.entries(escolhas ?? {})) {
+    const it = catalogo.find((c) => c.hash === hash);
+    if (!it || it.soPresenca) continue;
+    if (!it.papeis.includes(papel)) it.papeis = [...it.papeis.filter((p) => p !== "outros"), papel];
+    /* Arquivo que não era desse papel não passou pelo extrator dele: os campos podem ficar em
+     * branco, mas nunca saem do arquivo que o analista recusou. */
+    it.alertaRetrocesso = `escolhido pelo analista como "${papel}" vigente`;
+    vig[papel] = it;
+  }
   const campos = preencherLip(vig);
   const conferencias = conferir(vig);
 
