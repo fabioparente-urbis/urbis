@@ -14,6 +14,7 @@
  * A série é a mesma de todos os slots, com `documento=despacho_interno` como discriminante.
  */
 
+import { dataBR } from "@/lib/mac-motor/slot5/dataGoiania";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { resolverProcessoSlot5, usuarioDaRequisicao } from "@/lib/mac-motor/slot5/autorizacao";
@@ -53,7 +54,7 @@ export async function POST(req: NextRequest) {
     // alimenta a busca. Sem nome real, fica nulo.
     const interessadoMdp = interessado === codigo ? null : interessado;
     const dataFinal = String(data ?? "").match(/^\d{2}\/\d{2}\/\d{4}$/)
-      ? String(data) : new Date().toLocaleDateString("pt-BR");
+      ? String(data) : dataBR();
 
     // Assina quem EMITE (usuário logado), não o dono do processo.
     const { data: membro } = await supabaseAdmin

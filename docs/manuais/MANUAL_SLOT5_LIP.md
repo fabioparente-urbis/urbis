@@ -1,6 +1,6 @@
 # Manual do LIP — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.79
+**Versão:** 1.80
 **Data:** 2026-12-22
 **Módulo:** LIP — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -1094,6 +1094,14 @@ de pavimentos ou as vagas exigidas, o campo interno calculado deles cai; ao acei
 divergência, a divergência antiga sai; e "Limpar LIP" zera a ficha, mas **mantém as vias**. O que já tinha sido
 apagado antes não volta sozinho: salve as vias de novo ou releia a pasta.
 
+**Outros ajustes da ficha (22/12/2026).**
+- "LIP finalizado", "LIP não concluído", o aviso de laudo emitido e os campos escondidos do laudo continuam na tela
+  ao reabrir a ficha. Antes estavam no banco, mas a ficha não os recebia.
+- **Importar Excel** só vale para o dono do processo (ou Administrador/Diretora) e só preenche campos da ficha do Slot 5.
+- **X num campo** marca Não Conforme no item do MAC ligado a ele, quando o item ainda está sem resposta e a análise
+  não foi emitida. Vale a cada gravação da ficha: se a análise for criada depois do X, ele chega ao MAC na próxima
+  vez que o LIP for salvo. Campo em branco não marca nada.
+
 ---
 
 ## 19. Térreo e vagas — 2 campos internos novos + deep link do Mapa Fácil (26/08/2026)
@@ -1464,6 +1472,7 @@ Processo já lido só recebe os novos campos quando a pasta for lida de novo ou 
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.80 | 2026-12-22 | Seção 18: estados da ficha não somem ao reabrir; Importar Excel confere o dono e só usa campos do Slot 5; X no LIP chega à análise aberta do MAC. Conferido contra o MAC (filtros, aviso de número e data dos documentos) |
 | 1.79 | 2026-12-22 | Seção 18: salvar ou restaurar a ficha não apaga mais as vias nem os campos internos da leitura. Conferido contra o MAC (EIT/EIV com vários CNAEs; despacho só com gravação confirmada) |
 | 1.78 | 2026-12-22 | Seção 34: aba ART com número e volume da ART/RRT da caixa separados em projeto e execução, preenchidos pela leitura da pasta |
 | 1.77 | 2026-12-22 | Nenhuma mudança na ficha — conferido contra o MAC da mesma data (seção 3): avisos limitados a 15 minutos. A faixa "NÃO ENVIADO AO SEI" do LIP continua fixa |

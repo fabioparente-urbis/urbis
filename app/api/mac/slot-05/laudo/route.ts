@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
     }
 
     const { data: analises } = await supabaseAdmin
-      .from("analises_mac").select("id, aceites")
+      .from("analises_mac").select("id, aceites, numero_analise")
       .eq("processo_codigo", codigo).eq("tipo_processo", TIPO_PROCESSO_SLOT5)
       .is("excluido_em", null).order("numero_analise", { ascending: false }).limit(10);
     const daVez = (analises ?? []).find((a: any) => a.id === analiseId) ?? analises?.[0];
@@ -68,15 +68,11 @@ export async function POST(req: NextRequest) {
     // CLAUDE.md; achado no teste de 02/10/2026 — este slot nunca gravava). Falha silenciosa: o laudo não
     // quebra se o MDP estiver fora. Reemissão da mesma análise atualiza a linha, não duplica.
     try {
-      const { data: ultima } = await supabaseAdmin
-        .from("analises_mac").select("numero_analise")
-        .eq("processo_codigo", codigo).eq("tipo_processo", TIPO_PROCESSO_SLOT5)
-        .order("numero_analise", { ascending: false }).limit(1).maybeSingle();
       const { gravarRegistroMDPLaudo } = await import("@/lib/mdpGravar");
       const r = await gravarRegistroMDPLaudo({
         processo_codigo: codigo,
         assunto_id: ASSUNTO_ID_SLOT5,
-        numero_analise: (ultima as any)?.numero_analise ?? null,
+        numero_analise: (daVez as any)?.numero_analise ?? null,
         interessado: valorPainel(dados, 10) ?? null,
         cookie_header: req.headers.get("cookie") ?? "",
       });

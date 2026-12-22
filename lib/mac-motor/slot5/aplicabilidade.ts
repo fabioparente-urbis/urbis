@@ -56,14 +56,13 @@ function ausente(lip: DadosLip, chave: string): boolean | null {
 
 /** Todas as chaves precisam estar declaradas ausentes. Uma sem dado derruba a regra inteira. */
 function todosAusentes(lip: DadosLip, chaves: string[]): boolean | null {
-  let algumDado = false;
+  let faltaDado = chaves.length === 0;
   for (const c of chaves) {
     const a = ausente(lip, c);
-    if (a === null) continue;
-    algumDado = true;
     if (a === false) return false;
+    if (a === null) faltaDado = true;
   }
-  return algumDado ? true : null;
+  return faltaDado ? null : true;
 }
 
 // ── busca textual nos documentos da pasta ────────────────────────────────────
@@ -145,7 +144,7 @@ export function avaliarCondicao(
       const v = todosAusentes(lip, c.camposLip);
       const detalhe = c.camposLip.map((k) => `${k} = "${bruto(lip, k) ?? "—"}"`).join(" · ");
       if (v === null) {
-        return { veredicto: null, justificativa: `sem dado no LIP para: ${c.camposLip.join(", ")}` };
+        return { veredicto: null, justificativa: `sem dado no LIP para: ${c.camposLip.filter((k) => bruto(lip, k) === null).join(", ")}` };
       }
       return {
         veredicto: v,

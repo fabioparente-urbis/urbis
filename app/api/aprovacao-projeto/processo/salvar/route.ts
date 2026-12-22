@@ -9,14 +9,10 @@ import { autenticar, renovarCookieAuth, verificarOwnership } from "@/lib/auth";
 import { extrairMetricasProcesso } from "@/lib/mrp";
 import { recalcularOutorgaOnerosa } from "@/lib/mac-motor/slot5/outorgaOnerosa";
 import { SLUG_APROVACAO_PROJETO } from "@/lib/aprovacaoProjeto/identidade";
+import { modeloDoSlot5 } from "@/lib/mac-motor/slot5/modeloChecklist";
 import { preservarForaDaFicha } from "@/lib/aprovacaoProjeto/preservarForaDaFicha";
 import { sincronizarProfissionaisDoLip, precisaResincronizarProfissionais } from "@/lib/profissionais/sincronizar";
 
-/**
- * Retorna as chaves do objeto `dados` cujos campos estão marcados como
- * "CONFERIR" (origem padrão + valor vazio) ou têm valor literal "X".
- * Essas chaves disparam pré-marcação dos itens do MAC como naoConforme.
- */
 /**
  * Extrai data_protocolo de dados.data_protocolo.valor (campo do LIP,
  * preenchido manualmente pelo analista) para espelhar na coluna
@@ -35,19 +31,51 @@ function extrairDataProtocolo(dados: any): string | null {
   return isNaN(Date.parse(dataFormatada)) ? null : dataFormatada;
 }
 
-function chavesVaziasOuX(dados: any): string[] {
-  if (!dados || typeof dados !== "object") return [];
-  const out: string[] = [];
-  for (const chave of Object.keys(dados)) {
-    const c = dados[chave];
-    if (!c || typeof c !== "object") continue;
-    const valor = String(c.valor ?? "").trim();
-    const origem = c.origem;
-    const ehConferir = origem === "padrao" && valor === "";
-    const ehX = valor.toUpperCase() === "X";
-    if (ehConferir || ehX) out.push(chave);
+function chavesComX(dados: any): string[] {
+  return Object.keys(dados ?? {}).filter((k) => String(dados[k]?.valor ?? "").trim().toUpperCase() === "X");
+}
+
+async function marcarXNoMac(codigo: string, chaves: string[], usuarioId: string) {
+  const modeloId = await modeloDoSlot5(); // a análise do Slot 5 não guarda modelo_id
+  if (!modeloId) return;
+  const { data: ligados, error } = await supabaseAdmin
+    .from("mac_checklist_itens").select("id, chave_lip, grupo, texto, ref")
+    .eq("modelo_id", modeloId).eq("ativo", true).in("chave_lip", chaves);
+  if (error) throw new Error(error.message);
+  if (!ligados?.length) return;
+
+  // Só grava se ninguém gravou no meio (a tela do MAC pode estar aberta); senão relê e refaz.
+  for (let tentativa = 0; tentativa < 3; tentativa++) {
+    const { data: a } = await supabaseAdmin
+      .from("analises_mac").select("id, itens, fontes, status, numero_despacho, numero_parecer, atualizado_em")
+      .eq("processo_codigo", codigo).eq("tipo_processo", SLUG_APROVACAO_PROJETO).is("excluido_em", null)
+      .order("numero_analise", { ascending: false }).limit(1).maybeSingle();
+    const analise = a as any;
+    // Análise que já virou documento é histórico: não muda mais.
+    if (!analise || analise.numero_despacho || analise.numero_parecer
+      || ["deferido", "indeferido", "arquivado"].includes(analise.status)) return;
+
+    const itens = { ...(analise.itens ?? {}) };
+    const fontes = { ...(analise.fontes ?? {}) };
+    const novos = (ligados as any[]).filter((it) => !itens[it.id] || itens[it.id] === "nao_respondido");
+    if (!novos.length) return;
+    for (const it of novos) { itens[it.id] = "nao_conforme"; fontes[it.id] = `X no LIP (${it.chave_lip})`; }
+
+    let q = supabaseAdmin.from("analises_mac")
+      .update({ itens, fontes, atualizado_em: new Date().toISOString() }).eq("id", analise.id);
+    q = analise.atualizado_em ? q.eq("atualizado_em", analise.atualizado_em) : q.is("atualizado_em", null);
+    const { data: gravadas, error: erroGravar } = await q.select("id");
+    if (erroGravar) throw new Error(erroGravar.message);
+    if (!gravadas?.length) continue;
+
+    await supabaseAdmin.from("mac_historico").insert(novos.map((it) => ({
+      analise_id: analise.id, processo_codigo: codigo, tipo_processo: SLUG_APROVACAO_PROJETO, analista_id: usuarioId,
+      checklist_item_id: it.id, aba: it.grupo ?? null, item_texto: it.texto ?? null, referencia_legal: it.ref ?? null,
+      status_anterior: null, status_novo: "nao_conforme",
+    })));
+    return;
   }
-  return out;
+  throw new Error("a análise estava sendo gravada por outra tela");
 }
 
 export async function POST(req: NextRequest) {
@@ -199,87 +227,13 @@ export async function POST(req: NextRequest) {
         }]);
     }
 
-    // Propaga campos CONFERIR/X do LIP para a análise MAC ativa
-    // (status != 'deferido' && status != 'indeferido') como itens
-    // 'nao_conforme'. NÃO cria análise se não existir e NÃO sobrescreve
-    // marcações manuais do analista — apenas itens nulos ou
-    // 'nao_respondido' são alterados.
-    //
-    // O equivalente conceitual do "UPSERT em analise_itens com
-    // ON CONFLICT (analise_id, checklist_item_id) DO UPDATE SET
-    // status = 'nao_conforme'" é implementado sobre o jsonb
-    // `analises_mac.itens` (mapa item_id → status), já que essa é a
-    // estrutura efetiva no banco. Filtra por tipo_processo via
-    // modelo_id da análise + colunas explícitas.
+    // X no LIP = pendência do analista: o item do MAC ligado ao campo vira Não Conforme na análise ABERTA.
+    // Nunca passa por cima de resposta existente. Só o X: campo em branco não é problema apontado.
     try {
-      const chavesProblema = dados ? chavesVaziasOuX(dados) : [];
-
-      // Slot 5: sem as dispensas da caixa (Slot 1) e do Aceite (Slot 2) — na rota comum as duas
-      // já devolviam lista vazia para o Slot 5.
-
-      if (chavesProblema.length > 0) {
-        // 3. Buscar a análise MAC ativa (não deferida e não indeferida).
-        const { data: ultima } = await supabaseAdmin
-          .from("analises_mac")
-          .select("id, itens, modelo_id, status")
-          .eq("processo_codigo", id)
-          .eq("tipo_processo", tipoProcesso)
-          .order("numero_analise", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-
-        const ativa =
-          ultima?.id &&
-          ultima.modelo_id &&
-          ultima.status !== "deferido" &&
-          ultima.status !== "indeferido";
-
-        if (ativa) {
-          // 2. Itens do MAC cuja `chave_lip` cai na lista de campos
-          //    vazios/X, restritos ao modelo da análise ativa
-          //    (que, por sua vez, está vinculado ao tipo_processo).
-          const { data: itensMap } = await supabaseAdmin
-            .from("mac_checklist_itens")
-            .select("id, chave_lip")
-            .eq("modelo_id", ultima!.modelo_id)
-            .eq("ativo", true)
-            .in("chave_lip", chavesProblema);
-
-          if (itensMap && itensMap.length > 0) {
-            const itensAtuais: Record<string, string | null> =
-              (ultima!.itens as any) || {};
-            let alterou = false;
-            for (const it of itensMap) {
-              if (!it?.id) continue;
-              const atual = itensAtuais[it.id];
-              // 4. UPSERT lógico: só pré-marca se status atual for
-              //    null/undefined, vazio ou 'nao_respondido'. Marcações
-              //    manuais ('conforme', 'nao_conforme', 'nao_aplica')
-              //    NÃO são sobrescritas.
-              const livreParaPreMarcar =
-                atual === null ||
-                atual === undefined ||
-                atual === "" ||
-                atual === "nao_respondido";
-              if (livreParaPreMarcar) {
-                itensAtuais[it.id] = "nao_conforme";
-                alterou = true;
-              }
-            }
-            if (alterou) {
-              await supabaseAdmin
-                .from("analises_mac")
-                .update({
-                  itens: itensAtuais,
-                  atualizado_em: new Date().toISOString(),
-                })
-                .eq("id", ultima!.id);
-            }
-          }
-        }
-      }
-    } catch {
-      // Falha silenciosa: coluna chave_lip/tipo_processo pode não existir ainda.
+      const chavesX = dados ? chavesComX(dados) : [];
+      if (chavesX.length > 0) await marcarXNoMac(String(id), chavesX, usuarioId);
+    } catch (erroX: any) {
+      console.error("[aprovacao-projeto/salvar] X do LIP não chegou ao MAC:", erroX?.message);
     }
 
     // Sincronização ao vivo do módulo Profissionais (achado 08/09/2026: a tabela só tinha a

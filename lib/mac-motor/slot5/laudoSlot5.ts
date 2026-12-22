@@ -14,6 +14,7 @@
  * Excel, referência a célula vazia vira 0 — e 0 num "A ÁREA CONFERE?" parece resposta.
  */
 
+import { dataISO } from "./dataGoiania";
 import { parseNumeroBR } from "./util";
 
 /** Linha do Painel → chave do LIP. Conferido contra `lip_campos.label` em 24/09/2026. */
@@ -234,7 +235,7 @@ export function calcularLaudo(
   c.F152 = c.M135;
   c.H152 = c.M136;
 
-  c.M144 = opts.dataEmissao.toISOString().slice(0, 10);   // o gerador converte para data
+  c.M144 = dataISO(opts.dataEmissao);   // o gerador converte para data
 
   // B1 era a faixa vermelha "PENDENCIA" do modelo. Não sai mais no laudo (pedido do Fábio, 02/10/2026):
   // as pendências voltam só no cabeçalho X-Avisos e aparecem na tela do MAC.
