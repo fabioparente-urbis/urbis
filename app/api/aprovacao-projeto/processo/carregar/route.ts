@@ -51,6 +51,11 @@ export async function GET(req: NextRequest) {
       dados: data.dados,
       tipo_processo: data.tipo_processo,
       assunto_id: data.assunto_id,
+      // A ficha mostra estes estados; sem eles, sumiam ao reabrir (22/12/2026).
+      tags: data.tags,
+      lip_incompleto: data.lip_incompleto,
+      lip_finalizado: data.lip_finalizado,
+      laudo_campos_ocultos: data.laudo_campos_ocultos,
     },
   })
 }

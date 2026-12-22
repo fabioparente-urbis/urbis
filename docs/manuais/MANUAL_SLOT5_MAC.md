@@ -1,6 +1,6 @@
 # Manual do MAC — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.80
+**Versão:** 1.81
 **Data:** 2026-12-22
 **Módulo:** MAC — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -180,6 +180,13 @@ m²) em gatilhos campo+operador+base legal, com **três saídas por gatilho**: e
 SEM DADO (pendência nunca vira dispensa automática). Ao abrir o MAC, "dispensado pela conta" aplica
 o filtro sozinho com os números na fonte; "exigido" não marca nada, só escreve a conta na
 observação de cada item envolvido.
+
+**Filtro com campo vazio (22/12/2026).** Filtro que depende de vários campos do LIP só tira itens quando **todos**
+valem NP ou NÃO. Se faltar um, fica "sem dado" e mostra qual campo falta. Antes bastava um campo preenchido: só
+"habitacional = NP" já tirava todo o uso habitacional.
+
+**X do LIP (22/12/2026).** O item ligado a um campo com X vira Não Conforme na análise aberta, com a fonte "X no LIP"
+e registro no histórico. Não troca resposta existente nem mexe em análise emitida, indeferida ou apagada.
 
 **Vários CNAEs (22/12/2026).** Basta **um** dos CNAEs do Uso do Solo estar na lista da lei para o gatilho valer.
 Antes só o primeiro contava, e supermercado em segundo lugar saía dispensado. Ao abrir o MAC de uma análise ainda
@@ -709,6 +716,10 @@ nenhuma tabela hoje.
 > (queda, sessão vencida ou item guardado na fila offline), o despacho não é gerado e nenhum número é usado; a tela
 > avisa para tentar de novo. O mesmo vale se o checklist não puder ser lido na hora: sai erro, nunca um despacho
 > dizendo que não há exigências.
+>
+> **Aviso de número e data (22/12/2026).** Com padrão de despacho aplicado, o aviso de que o número **não foi
+> registrado** volta a aparecer. A data de laudo, despacho, despacho interno e indeferimento segue o horário de
+> Goiânia: o laudo emitido depois das 21h saía com a data do dia seguinte.
 
 > **22/12/2026 — despacho anterior citado no documento.** Na tabela Controle de Etapas, cada análise
 > anterior sai com a data **e o número** do despacho dela, por exemplo "17/03/2026 – Despacho nº 699/2026
@@ -1718,6 +1729,7 @@ em "Encerrar e apagar". Apague também a conversa no ChatGPT.
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.81 | 2026-12-22 | Seção 3.4: filtro com campo vazio fica sem dado; X do LIP marca Não Conforme na análise aberta. Seção 8.1: aviso de número não registrado com padrão aplicado e data no horário de Goiânia. Conferido contra o LIP (seção 18) |
 | 1.80 | 2026-12-22 | Seção 3.4: EIT/EIV avaliam todos os CNAEs, não só o primeiro. Seção 8.1: despacho só sai com a gravação confirmada no servidor. Conferido contra o LIP (seção 18): as vias não somem mais ao salvar a ficha |
 | 1.79 | 2026-12-22 | Nenhuma mudança no MAC — conferido contra o LIP da mesma data (seção 34): ART/RRT da caixa separada em projeto e execução. Laudo e filtros seguem usando os campos antigos |
 | 1.78 | 2026-12-22 | Seção 3: avisos dos filtros e "Enviou no SEI?" no máximo uma vez a cada 15 minutos por processo; o do SEI sempre aparece após emitir e só vem 10 s depois de fechar o dos filtros |

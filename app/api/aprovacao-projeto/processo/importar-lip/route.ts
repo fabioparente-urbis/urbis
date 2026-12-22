@@ -4,7 +4,8 @@
 // independentes"). Diferença: só importa para processo do Slot 5.
 // ============================================================
 import { NextRequest, NextResponse } from "next/server";
-import { autenticar } from "@/lib/auth";
+import { autenticar, verificarOwnership } from "@/lib/auth";
+import { ASSUNTO_ID_SLOT5 } from "@/lib/mac-motor/slot5/constantes";
 import { createClient } from "@supabase/supabase-js";
 import * as XLSX from "xlsx";
 
@@ -65,6 +66,7 @@ export async function POST(req: NextRequest) {
     const { data: abas, error: errAbas } = await supabase
       .from("lip_abas")
       .select("nome, ordem, lip_campos(chave, label, ordem)")
+      .eq("assunto_id", ASSUNTO_ID_SLOT5) // só a ficha do Slot 5: rótulo igual em outro slot trocava o campo
       .order("ordem");
 
     if (errAbas) {
@@ -90,7 +92,7 @@ export async function POST(req: NextRequest) {
     // Carrega processo atual para merge não-destrutivo
     const { data: proc, error: errProc } = await supabase
       .from("processos")
-      .select("dados")
+      .select("dados, analista_id")
       .eq("codigo", codigo)
       .eq("tipo_processo", tipo)
       .maybeSingle();
@@ -101,6 +103,10 @@ export async function POST(req: NextRequest) {
     if (!proc) {
       return NextResponse.json({ ok: false, erro: "processo não encontrado" }, { status: 404 });
     }
+
+    // Mesma regra do salvar: só o dono do processo (ou perfil irrestrito) altera a ficha.
+    const semPermissao = verificarOwnership(ctxAut, (proc as any).analista_id);
+    if (semPermissao) return semPermissao;
 
     const dadosAtuais: Record<string, Campo> = (proc.dados as any) || {};
     const dadosMesclados: Record<string, Campo> = { ...dadosAtuais };

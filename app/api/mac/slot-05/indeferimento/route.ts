@@ -21,12 +21,12 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { resolverProcessoSlot5, usuarioDaRequisicao } from "@/lib/mac-motor/slot5/autorizacao";
 import { ERRO_VIAS, viasForamVerificadas } from "@/lib/mac-motor/slot5/viasVerificadas";
 import { TIPO_PROCESSO_SLOT5 } from "@/lib/mac-motor/slot5/constantes";
+import { dataBR } from "@/lib/mac-motor/slot5/dataGoiania";
 import { valorPainel } from "@/lib/mac-motor/slot5/laudoSlot5";
 import { gerarIndeferimentoSlot5, type Assinante } from "@/lib/mac-motor/slot5/gerarIndeferimento";
 
 export const runtime = "nodejs";
 
-const HOJE_BR = () => new Date().toLocaleDateString("pt-BR");
 
 const pessoa = (u: any): Assinante | undefined =>
   u?.nome ? { nome: u.nome, cargo: u.cargo || undefined, registro: u.cau_crea || undefined } : undefined;
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
       const v = dados?.[chave]?.valor;
       return v === null || v === undefined ? "" : String(v).trim();
     };
-    const data = String(dataEmissao ?? "").match(/^\d{2}\/\d{2}\/\d{4}$/) ? String(dataEmissao) : HOJE_BR();
+    const data = String(dataEmissao ?? "").match(/^\d{2}\/\d{2}\/\d{4}$/) ? String(dataEmissao) : dataBR();
 
     // Análises até a atual, com a data e o nº do despacho de cada uma. A que está sendo indeferida agora
     // ainda não tem data gravada: usa a data de emissão do parecer.

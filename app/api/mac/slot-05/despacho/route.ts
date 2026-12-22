@@ -26,12 +26,12 @@ import { resolverProcessoSlot5, usuarioDaRequisicao } from "@/lib/mac-motor/slot
 import { ERRO_VIAS, viasForamVerificadas } from "@/lib/mac-motor/slot5/viasVerificadas";
 import { modeloDoSlot5 } from "@/lib/mac-motor/slot5/modeloChecklist";
 import { TIPO_PROCESSO_SLOT5 } from "@/lib/mac-motor/slot5/constantes";
+import { dataBR } from "@/lib/mac-motor/slot5/dataGoiania";
 import { mesclarAnalise, normalizarEstado } from "@/lib/mac-motor/slot5/mesclarAnalise";
 import { gerarDespachoAprovacaoProjeto, type ItemNaoConforme } from "@/lib/mac-motor/slot5/gerarDespacho";
 
 export const runtime = "nodejs";
 
-const HOJE_BR = () => new Date().toLocaleDateString("pt-BR");
 
 export async function POST(req: NextRequest) {
   try {
@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
     if (!previa && !viasForamVerificadas((alvo as any).aceites, dados.vias)) {
       return NextResponse.json({ ok: false, erro: ERRO_VIAS }, { status: 409 });
     }
-    const data = String(dataEmissao ?? "").match(/^\d{2}\/\d{2}\/\d{4}$/) ? String(dataEmissao) : HOJE_BR();
+    const data = String(dataEmissao ?? "").match(/^\d{2}\/\d{2}\/\d{4}$/) ? String(dataEmissao) : dataBR();
 
     // Controle de Etapas: uma data por análise. A da análise sendo emitida agora usa a data
     // escolhida no modal (ela só vai para o banco quando a numeração comita).

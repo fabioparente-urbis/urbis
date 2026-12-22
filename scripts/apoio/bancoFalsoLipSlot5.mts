@@ -27,7 +27,8 @@ export const createClient = () => supabaseAdmin;
 // login e dono do processo: sempre liberados no teste
 export const autenticar = async () => ({ userId: "u1", perfis: ["Administrador"] });
 export const renovarCookieAuth = (r: any) => r;
-export const verificarOwnership = () => null;
+export const verificarOwnership = (_: any, dono: string) =>
+  dono === "outro" ? new Response(JSON.stringify({ ok: false }), { status: 403 }) : null;
 export const usuarioDaRequisicao = async () => ({ id: "u1" });
 export const resolverProcessoSlot5 = async () => ({ ok: true, processo: banco.processos[0] });
 export const modeloDoSlot5 = async () => "m";

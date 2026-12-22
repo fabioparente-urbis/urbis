@@ -1926,9 +1926,10 @@ export default function AnaliseAprovacaoProjeto() {
       await registrarNosSatelites(numeroDespacho.trim(), dataDespacho, analise);
       setModalDespacho(false);
       notificar(
-        padraoAplicado
+        // Os parênteses importam: sem eles, com padrão aplicado o aviso de número NÃO registrado sumia.
+        (padraoAplicado
           ? `Despacho nº ${numeroDespacho.trim()} baixado com o padrão "${padraoAplicado}" — itens do checklist não entraram no documento.`
-          : `Despacho nº ${numeroDespacho.trim()} baixado com ${exigencias} exigência(s).`
+          : `Despacho nº ${numeroDespacho.trim()} baixado com ${exigencias} exigência(s).`)
         + (perdidas ? ` ⚠ ${perdidas} não conforme ficou de fora (item desativado no checklist).` : "")
         + (dc && !dc.ok ? ` ⚠ O número NÃO foi registrado: ${dc.detalhe ?? dc.motivo ?? "falha na numeração"}.` : ""),
       );

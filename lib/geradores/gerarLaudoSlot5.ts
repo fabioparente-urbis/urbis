@@ -33,7 +33,7 @@ export async function gerarLaudoSlot5(entrada: EntradaLaudoSlot5): Promise<{ buf
 
   for (const [coord, valor] of Object.entries(celulas)) {
     // "" apaga a célula — nunca deixa dado de outro processo nem um 0 que pareça resposta.
-    ws.getCell(coord).value = coord === "M144" ? dataEmissao : valor === "" ? null : valor;
+    ws.getCell(coord).value = coord === "M144" ? new Date(`${valor}T00:00:00Z`) : valor === "" ? null : valor;
   }
   // Assinatura no mesmo destaque do laudo original: nome em negrito sublinhado, resto normal.
   if (entrada.assinatura) {
