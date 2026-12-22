@@ -1,6 +1,6 @@
 # Manual do MAC — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.72
+**Versão:** 1.73
 **Data:** 2026-12-22
 **Módulo:** MAC — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -677,6 +677,11 @@ nenhuma tabela hoje.
 ---
 
 ## 8. Geração de documentos a partir da análise MAC
+
+> **22/12/2026 — 📝 PRÉVIA DO DESPACHO.** Botão logo abaixo de "Gerar Despacho", igual ao do Slot 1. Baixa o Word como sairia
+> agora (`PREVIA_despacho_<processo>.docx`), com "PRÉVIA" no lugar do número. Não usa número da faixa,
+> não grava a análise e não registra nada no MDP, MRP ou auditoria. Inclui o que está na tela e ainda
+> não foi salvo. Não aplica padrão de despacho: o padrão só é escolhido na janela de emissão.
 
 ### 8.1 Despacho ao Interessado — construído, em produção
 
@@ -1638,7 +1643,8 @@ unpkg.com (seção 23.1 do `MANUAL_SLOT5_LIP.md`). O MAC não usa esse leitor; s
 
 | Versão | Data | Mudança |
 |---|---|---|
-| 1.72 | 2026-12-22 | Seção 3.4: carga e descarga pelas normas vigentes (IN 2/2025 e IN Conjunta 3/2026); conta por inciso do art. 16 da Lei 10.845, campo de área administrativa e fim do piso de 25 m² |
+| 1.73 | 2026-12-22 | Seção 3.4: carga e descarga pelas normas vigentes (IN 2/2025 e IN Conjunta 3/2026); conta por inciso do art. 16 da Lei 10.845, campo de área administrativa e fim do piso de 25 m² |
+| 1.72 | 2026-12-22 | Seção 8: botão "Prévia do Despacho", sem consumir número e sem registrar nada |
 | 1.71 | 2026-12-22 | Seção 3: aviso central "Agora devemos configurar os filtros" a cada chegada ao MAC, com botão obrigatório para fechar |
 | 1.70 | 2026-12-22 | Seção 35: ordem das subpastas igual à do LIP, compactados, custo registrado e sugestão da leitura única |
 | 1.69 | 2026-12-22 | Seção 14.11.1: tela desatualizada não apaga mais marcações/observações; releitura do banco no LER PASTA, na troca de análise e no conflito offline corrigida |

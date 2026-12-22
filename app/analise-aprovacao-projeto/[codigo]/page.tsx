@@ -1779,6 +1779,41 @@ export default function AnaliseAprovacaoProjeto() {
     }
   }
 
+  /** PRÉVIA DO DESPACHO (pedido do Fábio, 22/12/2026): baixa o despacho como sairia agora, com "PRÉVIA"
+   * no lugar do número. Não consulta nem consome a numeração, não grava a análise e não registra nada. */
+  const [gerandoPrevia, setGerandoPrevia] = useState(false);
+  async function gerarPreviaDespacho() {
+    if (!analise) return;
+    setGerandoPrevia(true);
+    try {
+      const r = await fetch("/api/mac/slot-05/despacho", {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          previa: true, codigo, analiseId: analise.id,
+          tela: paraEnvio(), base: sincRef.current[String(analise.id)],
+        }),
+      });
+      if (!r.ok) {
+        const erro = await r.json().catch(() => ({}));
+        throw new Error(erro?.erro ?? `falha ao gerar (HTTP ${r.status})`);
+      }
+      const exigencias = r.headers.get("X-Exigencias") ?? "?";
+      const perdidas = Number(r.headers.get("X-Exigencias-Perdidas") ?? 0);
+      const url = URL.createObjectURL(await r.blob());
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `PREVIA_despacho_${codigo}.docx`;
+      a.click();
+      URL.revokeObjectURL(url);
+      notificar(`📝 Prévia baixada com ${exigencias} exigência(s). Nenhum número foi usado.`
+        + (perdidas ? ` ⚠ ${perdidas} não conforme ficou de fora (item desativado no checklist).` : ""));
+    } catch (e: any) {
+      notificar(`Erro ao gerar a prévia: ${e?.message ?? e}`);
+    } finally {
+      setGerandoPrevia(false);
+    }
+  }
+
   /**
    * Gera o .docx PRIMEIRO e só depois consome o número da faixa. Se a geração falhar, nenhum
    * número é queimado — a faixa é finita e um buraco nela não tem como ser recuperado.
@@ -4221,6 +4256,12 @@ export default function AnaliseAprovacaoProjeto() {
               : analise?.numero_despacho ? `🔄 Reemitir Despacho nº ${analise.numero_despacho}` : "📄 Gerar Despacho"}
           </button>
 
+          <button onClick={() => void gerarPreviaDespacho()} disabled={gerandoPrevia || !analise}
+            title="Baixa o despacho como está na tela. Não consome número, não salva, não confere pendências e não registra nada."
+            className="w-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-card-hover)] disabled:opacity-50 border border-dashed border-[var(--border-strong)] text-[var(--text-secondary)] font-bold py-2 rounded-lg text-sm transition-colors">
+            {gerandoPrevia ? "⏳ Gerando prévia..." : "📝 PRÉVIA DO DESPACHO"}
+          </button>
+
           <button onClick={abrirModalDI} disabled={gerandoDI}
             title="Comunicação interna a outra gerência, com o número da mesma série de despachos"
             className="w-full bg-[#EFF6FF] hover:bg-[#2563EB] hover:text-white disabled:opacity-50 border border-[#2563EB] text-[#2563EB] font-bold py-2.5 rounded-lg text-sm transition-colors">
@@ -4254,7 +4295,7 @@ export default function AnaliseAprovacaoProjeto() {
           </button>
 
           <p className="text-[10px] text-[var(--text-muted)] leading-snug mt-1">
-            Tracejado = ainda não gera documento. Cada um é rota própria do Slot 5,
+            Tracejado = prévia, não usa número nem registra nada. Cada um é rota própria do Slot 5,
             independente do Slot 1.
           </p>
 

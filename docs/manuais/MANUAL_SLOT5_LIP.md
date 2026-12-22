@@ -1,6 +1,6 @@
 # Manual do LIP — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.71
+**Versão:** 1.72
 **Data:** 2026-12-22
 **Módulo:** LIP — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -1432,7 +1432,8 @@ Ligar: rodar `supabase/migrations/2026_12_22_slot05_leitura_unica.sql` e depois
 
 | Versão | Data | Mudança |
 |---|---|---|
-| 1.71 | 2026-12-22 | Seção 17: citações da IN 8/2023 (revogada) trocadas pela Lei 10.845/2022; contas iguais. MAC da mesma data: carga e descarga usa a área ocupada pela atividade do LIP |
+| 1.72 | 2026-12-22 | Seção 17: citações da IN 8/2023 (revogada) trocadas pela Lei 10.845/2022; contas iguais. MAC da mesma data: carga e descarga usa a área ocupada pela atividade do LIP |
+| 1.71 | 2026-12-22 | Nenhuma mudança no LIP — conferido contra o MAC da mesma data (seção 8): botão "Prévia do Despacho" |
 | 1.70 | 2026-12-22 | Nenhuma mudança no LIP — conferido contra o MAC da mesma data (seção 3): aviso central para configurar os filtros ao chegar ao MAC |
 | 1.69 | 2026-12-22 | Seção 33: data real dos arquivos na ordem das subpastas; leitura única LIP+MAC com escolha do arquivo vigente (interruptor desligado) |
 | 1.68 | 2026-12-22 | Nenhuma mudança no LIP — conferido contra o MAC da mesma data (seção 14.11.1): tela desatualizada não apaga mais marcações |
