@@ -1,7 +1,7 @@
 # Manual do MAC — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.68
-**Data:** 2026-12-17
+**Versão:** 1.69
+**Data:** 2026-12-22
 **Módulo:** MAC — Slot 5
 **Autor:** Claude (sessão Cantus)
 
@@ -1221,6 +1221,34 @@ diferença de que lá o debounce é de 2s e vale para qualquer campo, não só a
 
 ---
 
+#### 14.11.1 Tela desatualizada não apaga mais o que está no banco (22/12/2026)
+
+**O caso:** no 48618, 12 itens e 12 observações gravados por fora sumiram 39 segundos depois. A tela, aberta
+desde antes, mandava o mapa inteiro da memória a cada gravação e escreveu a versão velha por cima.
+
+**Como ficou:**
+- A tela manda o estado **e a base** (a última versão que recebeu do servidor). O servidor aplica só o que
+  difere da base e mantém o resto como está no banco (`lib/mac-motor/slot5/mesclarAnalise.ts`).
+- A resposta traz a análise já junta, e a tela passa a mostrá-la. Se algo tinha mudado fora dela, aparece
+  "🔄 N item(ns) tinham sido alterados fora desta tela. Nada foi apagado".
+- **O mesmo item mudado nos dois lados:** vale o clique manual do analista. Filtro, IA e "desfazer" não
+  passam por cima. **Observação mudada nos dois lados:** ficam os dois textos.
+- Duas telas gravando no mesmo instante: `atualizado_em` é a trava; a segunda refaz a junção.
+- Uma gravação por vez em cada tela: cliques rápidos não chegam fora de ordem.
+- Zerar e copiar a análise anterior continuam trocando tudo (`substituir: true`).
+- Aba aberta com a versão anterior do programa (sem base) só acrescenta; para desmarcar, apertar F5.
+- Análise apagada em outra tela: a gravação é recusada com aviso, em vez de ir para uma linha excluída.
+
+**Defeitos ligados, corrigidos junto:** o LER PASTA e a troca de análise releem o banco antes de agir, mas
+procuravam `data` e a rota devolvia só `analises`: a releitura nunca funcionou. O aviso de conflito da fila
+offline do MAC (seção 32) tinha a mesma falha. A rota agora devolve os dois nomes.
+
+**Limite:** uma mudança feita por fora só aparece na tela no próximo salvamento dela ou com F5.
+
+Prova: `scripts/testar_mac_slot5_tela_desatualizada.mts` (banco simulado, não toca produção).
+
+---
+
 ### 14.12 Quatro filtros de aplicabilidade revisados (26/08/2026)
 
 Rodada pedida pelo Fábio olhando o 48533 na tela. Tudo em `mac_slot5_filtros` — **nenhuma linha de
@@ -1568,6 +1596,7 @@ unpkg.com (seção 23.1 do `MANUAL_SLOT5_LIP.md`). O MAC não usa esse leitor; s
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.69 | 2026-12-22 | Seção 14.11.1: tela desatualizada não apaga mais marcações/observações; releitura do banco no LER PASTA, na troca de análise e no conflito offline corrigida |
 | 1.68 | 2026-12-17 | Seção 34: conferido que o leitor de PDF passou a usar worker local (Fase S); MAC sem mudança |
 | 1.67 | 2026-12-17 | Seção 34: conferido que legenda de foto, registro de evento e coordenadas passaram a exigir login (Fase S, grupo 4) |
 | 1.66 | 2026-12-17 | Seção 34: conferido que o importar LIP do Slot 5 passou a exigir login (Fase S, grupo 3); MAC sem mudança |
