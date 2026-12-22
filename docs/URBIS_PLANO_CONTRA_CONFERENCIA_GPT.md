@@ -1,6 +1,6 @@
 # Plano: contra-conferência com o ChatGPT nos Slots 1, 2 e 5 (depois 3 e 4)
 
-**Versão:** 0.2 · **Data:** 22/12/2026 · **Status:** APROVADO pelo Fábio em 22/12/2026, começando pela etapa 0 (teste real no 48618). Nada foi implementado.
+**Versão:** 0.3 · **Data:** 22/12/2026 · **Status:** APROVADO pelo Fábio em 22/12/2026, e etapa 1 (ajustes do Slot 5) implementada no PR 117. Falta a etapa 0, o teste real no 48618.
 
 **Pedido:** "CRIA UMA NOVA CONVERSA PRA FAZERMOS A CONTRA CONFERENCIA COM O CHAT GPT PRA TODOS OS SLOTS... VAI
 SUBSTITUIR A QUE EXISTE HOJE..... ESTUDE UM PLANO PRO SLOT 1, 2 E 5.... AI A GENTE COPIA DO 1 PRO 3 E DO 2 PRO 4".
@@ -323,3 +323,4 @@ a tela saber o que cobrir. ✅
 |---|---|---|
 | 0.1 | 22/12/2026 | Estudo inicial |
 | 0.2 | 22/12/2026 | Plano aprovado como recomendado (seção 10). O Slot 1 continua dependendo de autorização própria |
+| 0.3 | 22/12/2026 | O Fábio mandou começar a implementar antes do teste: etapa 1 feita no PR 117. A antiga (etapa 2) só sai depois do teste no 48618 |
