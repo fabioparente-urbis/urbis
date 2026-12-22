@@ -53,6 +53,7 @@ const cz = cruzar(s, dados, textos), de = (id: string) => cz.find((x) => x.id ==
 t("áreas diferentes entre prancha e vistoria são acusadas", de("Área do Aceite").alertas.join() === "Os documentos não batem entre si.", de("Área do Aceite"));
 t("valor igual ao do LIP não gera alerta, mesmo escrito de outro jeito", !de("Área do Aceite").alertas.some((a) => a.includes("No LIP")));
 t("embargo lido contra ficha NÃO: dois alertas", de("embargo").alertas.length === 2, de("embargo"));
+t("ficha com nº do SEI ou data no lugar de sim/não não vira divergência", ["7654321", "10/02/2020"].every((v) => cruzar(s, { ...dados, embargo: { valor: v } }, textos).find((x) => x.id === "embargo")!.alertas.length === 1));
 t("comprovação de 1978 passa; a de 1996 não", de("data_comprovacao").alertas.length === 0 && (() => { const x = { ...s, respostas: { 1: { data_comprovacao: { ...l.respostas.data_comprovacao, correto: "02/01/1996" } } } }; return cruzar(x, dados, textos).find((c) => c.id === "data_comprovacao")!.alertas.length === 1; })());
 t("mesmo número de ART com texto em volta é igual", de("Número da ART/RRT do levantamento").alertas.length === 0);
 t("os que têm alerta vêm primeiro", cz[0].alertas.length > 0 && cz.at(-1)!.alertas.length === 0);

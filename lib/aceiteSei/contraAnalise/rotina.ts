@@ -110,7 +110,8 @@ export function nomesParaOcultar(dados: Record<string, any>): string[] {
 /** Fora: dado de pessoa, anotação do analista e número de SEI (a IA não teria onde conferir). */
 const CAMPOS_FORA = /^(proprietario|nome|obs|coordenadas|processo|telefone|email|cpf|responsavel|requerente|interessado|procurador|despacho)|sei/i;
 export const campoVaiParaIA = (chave: string) => !CAMPOS_FORA.test(chave);
-const semConteudo = (v: any) => !limpar(v?.valor) || v?.origem === "padrao";
+/** Sem valor a conferir: vazio, valor de fábrica ou só o número do documento no SEI. */
+const semConteudo = (v: any) => !limpar(v?.valor) || v?.origem === "padrao" || /^\d{6,8}$/.test(limpar(v.valor));
 
 /** Campos que a rotina NÃO pergunta: X é pendência do próprio analista; NP não tem valor a conferir. */
 export function camposNaoPerguntados(dados: Record<string, any>): { x: string[]; np: string[] } {
@@ -471,6 +472,8 @@ export type Comparacao = {
 function mesmoValor(f: Fato, a: string, b: string): boolean {
   if (f.tipo === "numero") { const x = numero(a), y = numero(b); return x !== null && y !== null && Math.abs(x - y) < 0.005; }
   if (f.tipo === "data") { const x = dataBR(a), y = dataBR(b); return x !== null && y !== null ? x === y : normalizar(a) === normalizar(b); }
+  // Ficha com outra coisa no lugar de sim ou não (uma data, um texto): não há o que comparar.
+  if (f.tipo === "sim_nao" && !/^[sn]/i.test(b.trim())) return true;
   if (f.tipo === "sim_nao") return normalizar(a).trim()[0] === normalizar(b).trim()[0];
   const x = normalizar(a).replace(/ /g, ""), y = normalizar(b).replace(/ /g, "");
   return x === y || (Math.min(x.length, y.length) >= 6 && (x.includes(y) || y.includes(x))); // "ART nº 1020…" = "1020…"
