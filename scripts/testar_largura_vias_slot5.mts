@@ -1,6 +1,7 @@
 /** Larguras de rua e calçada nos itens certos (Slot 5).  npx tsx scripts/testar_largura_vias_slot5.mts [checklist.json] */
 import fs from "node:fs";
 import { medidaPedida, observacaoDeLargura as o } from "../lib/mac-motor/slot5/larguraDeVias";
+import { viasForamVerificadas as v } from "../lib/mac-motor/slot5/viasVerificadas";
 let f = 0; const t = (n: string, ok: boolean, x?: unknown) => { console.log(`${ok ? "✅" : "❌"} ${n}${ok ? "" : ` → ${JSON.stringify(x)}`}`); if (!ok) f++; };
 const vias = [{ nome_logradouro: "AV DONA TEREZINHA DE MORAIS", largura_via: 25, larg_calcada: 5 }, { nome_logradouro: "R  MANAUS", largura_via: 18, larg_calcada: 3 }];
 const rua = "Rever largura da rua na planta de situação, de acordo com consulta ao Cadastro de Logradouros: _____m;";
@@ -20,4 +21,8 @@ if (process.argv[2]) {
   const m = it.map((i) => medidaPedida(i.texto)).filter(Boolean);
   t("no checklist real: um item de rua e um de calçada", m.sort().join() === "calcada,via", m);
 }
+t("trava: sem clique nem confirmação, não emite", !v({}, vias) && !v(null, vias) && !v({ filtros: {} }, []));
+t("trava: abriu a tela e salvou as vias, emite", v({ vias: { como: "cadastro", em: "" } }, vias));
+t("trava: abriu a tela e não salvou nada, não emite", !v({ vias: { como: "cadastro", em: "" } }, []) && !v({ vias: { como: "cadastro", em: "" } }, undefined));
+t("trava: 'Já verifiquei' libera", v({ vias: { como: "confirmado", em: "" } }, []));
 process.exit(f ? 1 : 0);

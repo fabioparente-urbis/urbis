@@ -19,6 +19,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { puladasComDados } from "@/lib/macAnalisesPuladas";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { resolverProcessoSlot5, usuarioDaRequisicao } from "@/lib/mac-motor/slot5/autorizacao";
+import { ERRO_VIAS, viasForamVerificadas } from "@/lib/mac-motor/slot5/viasVerificadas";
 import { TIPO_PROCESSO_SLOT5 } from "@/lib/mac-motor/slot5/constantes";
 import { valorPainel } from "@/lib/mac-motor/slot5/laudoSlot5";
 import { gerarIndeferimentoSlot5, type Assinante } from "@/lib/mac-motor/slot5/gerarIndeferimento";
@@ -54,13 +55,18 @@ export async function POST(req: NextRequest) {
     // ainda não tem data gravada: usa a data de emissão do parecer.
     const { data: analises } = await supabaseAdmin
       .from("analises_mac")
-      .select("id, numero_analise, numero_despacho, data_despacho")
+      .select("id, numero_analise, numero_despacho, data_despacho, numero_parecer, aceites")
       .eq("processo_codigo", codigo).eq("tipo_processo", TIPO_PROCESSO_SLOT5)
       .is("excluido_em", null).order("numero_analise", { ascending: true }).limit(10);
     if (!analises?.length) {
       return NextResponse.json({ ok: false, erro: "este processo ainda não tem análise gravada" }, { status: 400 });
     }
     const alvo = (analiseId ? analises.find((a: any) => a.id === analiseId) : null) ?? analises[analises.length - 1];
+    // Reimprimir o parecer que já saiu não passa pela trava.
+    const jaEmitido = Number((alvo as any).numero_parecer) === Number(numeroParecer);
+    if (!jaEmitido && !viasForamVerificadas((alvo as any).aceites, dados.vias)) {
+      return NextResponse.json({ ok: false, erro: ERRO_VIAS }, { status: 409 });
+    }
     const listaAnalises = (analises as any[])
       .filter((a) => a.numero_analise <= (alvo as any).numero_analise)
       .map((a) => ({
