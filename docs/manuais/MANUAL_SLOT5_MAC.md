@@ -1,6 +1,6 @@
 # Manual do MAC — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.70
+**Versão:** 1.71
 **Data:** 2026-12-22
 **Módulo:** MAC — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -67,6 +67,11 @@ reconferidas depois, porque a reconciliação desativou itens sem recalcular cla
 ---
 
 ## 3. A tela própria do MAC do Slot 5
+
+> **22/12/2026 — Aviso "Agora devemos configurar os filtros".** Toda vez que se chega ao MAC, este
+> aviso aparece no meio da tela, com o fundo escurecido, e só sai no botão **Fechar e ir para os
+> filtros** (Esc e clique fora não fecham). O botão leva à barra "🚫 Não se aplica a este processo".
+> Trocar de análise dentro da tela não repete o aviso. É só um lembrete: não grava nem marca nada.
 
 > **16/10/2026 — LIP próprio do Slot 5.** Os botões "← LIP", "🔍 Ver LIP ↗" e os atalhos dos campos
 > do LIP em rascunho passaram a abrir a ficha própria (`/lip-aprovacao-projeto/<processo>`), e a
@@ -1607,6 +1612,7 @@ unpkg.com (seção 23.1 do `MANUAL_SLOT5_LIP.md`). O MAC não usa esse leitor; s
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.71 | 2026-12-22 | Seção 3: aviso central "Agora devemos configurar os filtros" a cada chegada ao MAC, com botão obrigatório para fechar |
 | 1.70 | 2026-12-22 | Seção 35: ordem das subpastas igual à do LIP, compactados, custo registrado e sugestão da leitura única |
 | 1.69 | 2026-12-22 | Seção 14.11.1: tela desatualizada não apaga mais marcações/observações; releitura do banco no LER PASTA, na troca de análise e no conflito offline corrigida |
 | 1.68 | 2026-12-17 | Seção 34: conferido que o leitor de PDF passou a usar worker local (Fase S); MAC sem mudança |
