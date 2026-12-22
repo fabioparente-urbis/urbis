@@ -8,7 +8,7 @@
  *   · confiabilidade: prancha A0 num PDF chega à IA encolhida e ilegível. Aqui a folha grande vai
  *     inteira E em 6 partes ampliadas, cada imagem com um código que prova que foi vista.
  */
-import { codigoAleatorio, trechosPessoais, type DocKit, type PaginaKit, type TextoDasFolhas } from "./contraAnaliseGpt";
+import { codigoAleatorio, letrasUteis, trechosPessoais, type DocKit, type PaginaKit, type TextoDasFolhas } from "./contraAnaliseGpt";
 
 export type Classe = { tipo: string; situacao: "enviar" | "opcional" | "bloqueado"; porque: string };
 
@@ -18,21 +18,48 @@ export function classificarArquivo(nome: string): Classe {
   if (/\bcnh\b|identidade|\brg\b|\bcpf\b|pessoa fisica|contrato|estatuto|\balt\b|alteracao|procura|relatorio.*ass|requerimento|declaracao|casamento|obito|comprovante|cnpj/.test(n)) {
     return { tipo: "Documento pessoal ou societário", situacao: "bloqueado", porque: "tem dado pessoal e o checklist não precisa dele" };
   }
-  if (/matricula|certidao.*(imovel|registro)/.test(n)) {
+  // Sem o número e a extensão: "CERTIDAO 4167740.pdf" é como a matrícula costuma vir nomeada.
+  const so = n.replace(/\.[a-z]+$/, "").replace(/[^a-z]+/g, " ").trim();
+  if (/matricula|certidao.*(imovel|registro|inteiro teor|onus|vintenaria)/.test(n) || so === "certidao") {
     return { tipo: "Certidão de matrícula", situacao: "bloqueado", porque: "traz CPF e nome de antigos donos. Digite só as medidas do lote, no campo abaixo" };
   }
   if (/despacho|cheadv|parecer/.test(n)) return { tipo: "Despacho", situacao: "opcional", porque: "só se fizer diferença" };
-  if (/uso.{0,4}(do|de).{0,2}solo|\buds\b/.test(n)) return { tipo: "Uso do Solo", situacao: "enviar", porque: "" };
+  if (/uso.{0,4}(do|de).{0,2}solo|\buds\b/.test(n) || so === "uso") return { tipo: "Uso do Solo", situacao: "enviar", porque: "" };
   if (/atendimento|alvara mais facil/.test(n)) return { tipo: "Tela do Atendimento", situacao: "enviar", porque: "" };
   if (/\brrt\b/.test(n)) return { tipo: "RRT", situacao: "enviar", porque: "" };
   if (/\bart\b/.test(n)) return { tipo: "ART", situacao: "enviar", porque: "" };
   if (/corredor|comaer|aeronaut/.test(n)) return { tipo: "Certidão ou parecer de órgão", situacao: "enviar", porque: "" };
   if (/prancha|projeto|\barq\b|_arq|\bpap\b|pap-|planta/.test(n)) return { tipo: "Projeto arquitetônico (pranchas)", situacao: "enviar", porque: "" };
+  if (/certidao/.test(n)) return { tipo: "Outra certidão", situacao: "opcional", porque: "pode ser a matrícula: abra e veja antes de incluir" };
   return { tipo: "Outro documento", situacao: "opcional", porque: "veja se tem dado pessoal antes de incluir" };
 }
 
 export type Imagem = { nome: string; blob: Blob; largura: number; altura: number };
-export type Kit = { docs: DocKit[]; paginas: PaginaKit[]; textos: TextoDasFolhas; imagens: Imagem[]; tarjas: number; semTexto: string[] };
+export type Kit = { docs: DocKit[]; paginas: PaginaKit[]; textos: TextoDasFolhas; imagens: Imagem[]; tarjas: number;
+  /** Folhas em que o URBIS não consegue achar o que cobrir. */
+  semTexto: { doc: string; folhas: number[] }[] };
+
+export const ehImagem = (nome: string) => /\.(png|jpe?g)$/i.test(nome);
+
+/** Quanto da folha é coberto por imagens (0 a 1). Folha escaneada com assinatura digital por cima
+ * tem texto, mas o documento inteiro está na imagem. */
+export function parteCobertaPorImagem(lista: { fnArray: number[]; argsArray: any[] }, OPS: Record<string, number>, areaFolha: number): number {
+  let m = [1, 0, 0, 1, 0, 0], soma = 0;
+  const pilha: number[][] = [];
+  const vezes = (a: number[], b: ArrayLike<number>) => [
+    a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], 0, 0];
+  const pinta = new Set([OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject]);
+  lista.fnArray.forEach((fn, i) => {
+    const a = lista.argsArray[i];
+    if (fn === OPS.save) pilha.push(m);
+    else if (fn === OPS.restore) m = pilha.pop() ?? m;
+    else if (fn === OPS.transform) m = vezes(m, a);
+    else if (fn === OPS.paintFormXObjectBegin) { pilha.push(m); if (a?.[0]) m = vezes(m, a[0]); }
+    else if (fn === OPS.paintFormXObjectEnd) m = pilha.pop() ?? m;
+    else if (pinta.has(fn)) soma += Math.min(areaFolha, Math.abs(m[0] * m[3] - m[1] * m[2]));
+  });
+  return Math.min(1, soma / areaFolha);
+}
 
 const FAIXA = 90;
 
@@ -109,11 +136,31 @@ export async function prepararKit(
   for (let i = 0; i < arquivos.length; i++) {
     const { arquivo, tipo } = arquivos[i];
     const id = `D${i + 1}`;
+    const escaneadas: number[] = [];
+    if (ehImagem(arquivo.name)) {
+      progresso(tipo);
+      const foto = await createImageBitmap(arquivo);
+      const escala = Math.min(1, 2400 / Math.max(foto.width, foto.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(foto.width * escala); c.height = Math.round(foto.height * escala);
+      const g = c.getContext("2d")!;
+      g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+      g.imageSmoothingQuality = "high"; g.drawImage(foto, 0, 0, c.width, c.height);
+      foto.close();
+      const codigo = novoCodigo();
+      const im = await recortar(c, { x: 0, y: 0, w: c.width, h: c.height }, 2400, `${id} · folha 1`, codigo);
+      c.width = 0;
+      kit.docs.push({ id, tipo, folhas: 1, nome: arquivo.name });
+      kit.textos[id] = [""];
+      kit.paginas.push({ doc: id, folha: 1, parte: 0, partes: 0, codigo, digitalizada: true });
+      kit.imagens.push({ nome: `${id}_folha1_0.jpg`, blob: im.blob, largura: im.w, altura: im.h });
+      kit.semTexto.push({ doc: id, folhas: [1] });
+      continue;
+    }
     const pdf = await pdfjs.getDocument({ data: new Uint8Array(await arquivo.arrayBuffer()), isEvalSupported: false }).promise;
     try {
       kit.docs.push({ id, tipo, folhas: pdf.numPages, nome: arquivo.name });
       kit.textos[id] = [];
-      let letras = 0;
       for (let f = 1; f <= pdf.numPages; f++) {
         progresso(`${tipo} — folha ${f} de ${pdf.numPages}`);
         const pag = await pdf.getPage(f);
@@ -128,7 +175,12 @@ export async function prepararKit(
         await pag.render({ canvas: c, canvasContext: g, viewport: vp }).promise;
         const conteudo = await pag.getTextContent();
         const texto = conteudo.items.map((t: any) => t.str ?? "").join(" ");
-        kit.textos[id].push(texto); letras += texto.replace(/\s/g, "").length;
+        kit.textos[id].push(texto);
+        const letras = letrasUteis(texto);
+        // Folha com muito texto não passa pela conta das imagens: em prancha pesada ela demora.
+        const digitalizada = letras < 40 || (letras < 1500
+          && parteCobertaPorImagem(await pag.getOperatorList(), pdfjs.OPS as any, base.width * base.height) > 0.4);
+        if (digitalizada) escaneadas.push(f);
         kit.tarjas += tarjar(g, conteudo.items, (m) => pdfjs.Util.transform(vp.transform, m), escala, termos);
 
         const cortes = [{ x: 0, y: 0, w: c.width, h: c.height }];
@@ -144,13 +196,12 @@ export async function prepararKit(
           const codigo = novoCodigo();
           const parte = grande ? (p === 0 ? " · folha inteira" : ` · ampliação ${p} de ${cortes.length - 1}`) : "";
           const im = await recortar(c, cortes[p], 2400, `${id} · folha ${f}${parte}`, codigo);
-          kit.paginas.push({ doc: id, folha: f, parte: p, partes: cortes.length - 1, codigo });
+          kit.paginas.push({ doc: id, folha: f, parte: p, partes: cortes.length - 1, codigo, ...(digitalizada ? { digitalizada } : {}) });
           kit.imagens.push({ nome: `${id}_folha${f}_${p}.jpg`, blob: im.blob, largura: im.w, altura: im.h });
         }
         c.width = 0; pag.cleanup();
       }
-      // Folha digitalizada não tem texto: o URBIS não consegue achar o que tarjar nela.
-      if (letras < 40 * pdf.numPages) kit.semTexto.push(id);
+      if (escaneadas.length) kit.semTexto.push({ doc: id, folhas: escaneadas });
     } finally { await pdf.loadingTask.destroy(); }
   }
   return kit;
@@ -163,6 +214,7 @@ export async function relerTextos(arquivos: File[], docs: DocKit[]): Promise<{ t
   for (const d of docs) {
     let achou = false;
     for (const arq of arquivos.filter((a) => a.name === d.nome)) {
+      if (ehImagem(arq.name)) { textos[d.id] = [""]; achou = true; break; }
       const pdf = await pdfjs.getDocument({ data: new Uint8Array(await arq.arrayBuffer()), isEvalSupported: false }).promise;
       try {
         if (pdf.numPages !== d.folhas) continue;
@@ -182,11 +234,11 @@ export async function relerTextos(arquivos: File[], docs: DocKit[]): Promise<{ t
 
 export type Candidato = { arquivo: File; caminho: string; classe: Classe; marcado: boolean };
 
-/** Lista os PDFs da pasta e já marca os prováveis: a subpasta "LER NO URBIS" manda; sem ela, o mais
+/** Lista os PDFs e imagens da pasta e já marca os prováveis: a subpasta "LER NO URBIS" manda; sem ela, o mais
  * novo de cada tipo. A escolha final é sempre do analista. */
 export function escolherArquivos(arquivos: File[]): Candidato[] {
   const lista = arquivos
-    .filter((a) => /\.pdf$/i.test(a.name) && !a.name.startsWith("._"))
+    .filter((a) => (/\.pdf$/i.test(a.name) || ehImagem(a.name)) && !a.name.startsWith("._"))
     .map((arquivo): Candidato => ({
       arquivo, caminho: (arquivo as any).webkitRelativePath || arquivo.name, classe: classificarArquivo(arquivo.name), marcado: false,
     }));

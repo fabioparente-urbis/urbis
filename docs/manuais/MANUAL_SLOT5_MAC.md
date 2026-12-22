@@ -1,6 +1,6 @@
 # Manual do MAC — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.81
+**Versão:** 1.82
 **Data:** 2026-12-22
 **Módulo:** MAC — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -1722,13 +1722,32 @@ documento. Você usa o seu ChatGPT, no site; o URBIS diz o que fazer em cada pas
 
 **Limites.** Trecho encontrado prova que o texto existe, não que a conclusão está certa: a decisão é sua. Nada é
 marcado sozinho. Filtro ou valor de ficha apontado como errado só avisa; você corrige no MAC ou no LIP. Análise com
-despacho ou parecer emitido abre só para consulta. As respostas ficam 7 dias neste computador e saem ao deslogar ou
+despacho ou parecer emitido abre só para consulta. Os filtros e valores que você já olhou saem da lista em "Já vi,
+tirar da lista". As respostas ficam 7 dias neste computador e saem ao deslogar ou
 em "Encerrar e apagar". Apague também a conversa no ChatGPT.
+
+**Folha que é imagem.** Antes de liberar o kit, o URBIS lista, folha por folha, as que são imagem (escaneadas, prints,
+fotos): nelas ele não lê nem cobre nada, e você precisa olhar e marcar. O rodapé do SEI e a assinatura digital não
+contam como texto. Na decisão, trecho citado dessas folhas aparece como "só você consegue conferir".
+
+**Arquivos.** Além de PDF, aceita imagem PNG ou JPG, como o print do Atendimento. Certidão sem outro nome (por exemplo
+`CERTIDAO 4167740.pdf`) é tratada como matrícula e fica 🔒. Outra certidão entra desmarcada, com aviso para abrir antes.
+
+**O que está faltando.** O URBIS avisa quando não estão marcados documentos que a ficha pede: Atendimento, Uso do Solo,
+ART ou RRT e, conforme o caso, certidão de corredor, COMAER e CHEADV. É só aviso: pode seguir sem eles. Mostra também
+os campos do LIP com **X** (pendência sua) ou NP, que não são perguntados ao ChatGPT.
+
+**Gravação.** Ao aceitar uma mudança, ela só conta como aceita quando o servidor confirma. Se não confirmar, aparece um
+aviso vermelho com o item e o botão **Gravar de novo**. Não gere o documento antes de ele sumir.
+
+**⬇️ Baixar o resumo.** Salva no seu computador um texto com as folhas vistas, cada divergência, a prova e a sua
+decisão. Baixe antes de "Encerrar e apagar". CPF, contatos e os nomes que você listou saem cobertos.
 
 ## Histórico de versões
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.82 | 2026-12-22 | Seção 37 (contra-análise): aviso de imagem folha por folha, sem se enganar com rodapé do SEI ou assinatura digital; certidão sem nome bloqueada como matrícula; aceita PNG e JPG; aviso de documento que a ficha pede; X e NP listados; aceite só conta com gravação confirmada; "Já vi"; resumo para baixar. Conferido contra o LIP: a ficha não mudou |
 | 1.81 | 2026-12-22 | Seção 3.4: filtro com campo vazio fica sem dado; X do LIP marca Não Conforme na análise aberta. Seção 8.1: aviso de número não registrado com padrão aplicado e data no horário de Goiânia. Conferido contra o LIP (seção 18) |
 | 1.80 | 2026-12-22 | Seção 3.4: EIT/EIV avaliam todos os CNAEs, não só o primeiro. Seção 8.1: despacho só sai com a gravação confirmada no servidor. Conferido contra o LIP (seção 18): as vias não somem mais ao salvar a ficha |
 | 1.79 | 2026-12-22 | Nenhuma mudança no MAC — conferido contra o LIP da mesma data (seção 34): ART/RRT da caixa separada em projeto e execução. Laudo e filtros seguem usando os campos antigos |

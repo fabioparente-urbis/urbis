@@ -8,8 +8,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { guardarCopia, lerCopia } from "@/lib/offline/armazem";
 import {
-  codigoAleatorio, comparar, lerResposta, mensagemDaRodada, montarDesempate, montarRodadas, nomesParaOcultar,
-  VERSAO_ROTINA, type Achado, type Leitura, type Prova, type Rodada, type Sessao, type TextoDasFolhas,
+  camposNaoPerguntados, codigoAleatorio, comparar, documentosQueFaltam, lerResposta, mensagemDaRodada, montarDesempate, montarRodadas, nomesParaOcultar,
+  resumoEmTexto, VERSAO_ROTINA, type Achado, type Leitura, type Prova, type Rodada, type Sessao, type TextoDasFolhas,
 } from "@/lib/mac-motor/slot5/contraAnaliseGpt";
 import {
   escolherArquivos, kitEmImagens, kitEmPdf, prepararKit, relerTextos, type Candidato, type Kit,
@@ -25,8 +25,9 @@ type Props = {
   analise: { id: string; numero: number; documento: string | null };
   itens: Item[]; marcas: Record<string, string>; fontes: Record<string, string>; observacoesPorItem: Record<string, string>;
   /** Grava o que estiver pendente na tela antes de montar as perguntas. */
-  salvarAntes: () => Promise<unknown>;
-  aoAceitar: (d: DecisaoContraAnalise) => Promise<void>;
+  salvarAntes: () => Promise<boolean>;
+  /** `true` só quando o servidor confirmou a gravação. */
+  aoAceitar: (d: DecisaoContraAnalise) => Promise<boolean>;
   aoFechar: () => void;
 };
 
@@ -169,9 +170,9 @@ export default function ContraAnaliseGpt(p: Props) {
               <Perguntar sessao={sessao} inicio={abrirEm} mudar={mudar} kit={kit} aoDecidir={() => setPasso(3)} />
             ) : sessao ? (
               <Decidir sessao={sessao} mudar={mudar} textos={textos} setTextos={setTextos} termos={termos} itens={itens} marcas={marcas}
-                observacoesPorItem={observacoesPorItem} encerrada={encerrada} aoAceitar={p.aoAceitar} setErro={setErro}
+                observacoesPorItem={observacoesPorItem} encerrada={encerrada} aoAceitar={p.aoAceitar} salvar={p.salvarAntes} setErro={setErro}
                 aoPerguntar={(n) => { setAbrirEm(n); setPasso(2); }}
-                aoEncerrar={() => { if (recomecar("Encerrar e apagar deste computador as respostas do ChatGPT? As marcas que você aceitou ficam no MAC.")) p.aoFechar(); }} />
+                aoEncerrar={() => { if (recomecar("Encerrar e apagar deste computador as respostas do ChatGPT? Se quiser guardar, baixe o resumo antes. As marcas que você aceitou ficam no MAC.")) p.aoFechar(); }} />
             ) : null}
         </div>
       </div>
@@ -211,6 +212,8 @@ function Preparar(p: Props & {
   useEffect(() => { pasta.current?.setAttribute("webkitdirectory", ""); });
 
   const escolhidos = lista.filter((c) => c.marcado);
+  const faltam = ficha && lista.length ? documentosQueFaltam(ficha, escolhidos.map((c) => ({ tipo: c.classe.tipo, nome: c.arquivo.name }))) : [];
+  const fora = ficha ? camposNaoPerguntados(ficha) : { x: [], np: [] };
   const temProjeto = escolhidos.some((c) => c.classe.tipo.startsWith("Projeto"));
 
   async function montar() {
@@ -245,7 +248,7 @@ function Preparar(p: Props & {
   }
 
   if (p.kit && p.sessao) {
-    const kit = p.kit, semOlhar = kit.semTexto.filter((d) => !olhados[d]);
+    const kit = p.kit, semOlhar = kit.semTexto.filter((d) => !olhados[d.doc]);
     return (
       <div className="flex flex-col gap-4 text-sm">
         <div className={caixa}>
@@ -258,10 +261,10 @@ function Preparar(p: Props & {
           try { baixar(await kitEmPdf(kit), `kit_${codigo}_${p.sessao!.pacote}.pdf`); setBaixou(true); } catch (e: any) { setErro(`Não consegui gerar o PDF: ${e?.message ?? e}`); }
         }}>⬇️ Baixar o kit</button></div>
         <p>Abra o arquivo baixado e olhe folha por folha. O URBIS cobre CPF, e-mail, telefone e os nomes que você listou, mas <b>não enxerga o que está dentro de carimbo, foto ou assinatura</b>.</p>
-        {kit.semTexto.map((d) => (
+        {kit.semTexto.map(({ doc: d, folhas }) => (
           <div key={d} className="rounded-lg bg-[#FEF3C7] p-3 text-[#92400E]">
             <Marcar valor={!!olhados[d]} trocar={(v) => setOlhados((o) => ({ ...o, [d]: v }))}>
-              <b>{d} é digitalizado</b> ({kit.docs.find((x) => x.id === d)?.tipo}): o URBIS não consegue ler nem cobrir nada nele. Olhei e não tem dado pessoal.
+              <b>{d}, folha{folhas.length > 1 ? "s" : ""} {folhas.join(", ")}: imagem</b> ({kit.docs.find((x) => x.id === d)?.tipo}). O URBIS não consegue ler nem cobrir o que está dentro dela. Olhei e não tem dado pessoal.
             </Marcar>
           </div>
         ))}
@@ -301,6 +304,20 @@ function Preparar(p: Props & {
             ))}
           </ul>
         </div>
+      )}
+      {faltam.length > 0 && (
+        <div className="rounded-lg bg-[#FEF3C7] p-3 text-[#92400E]">
+          <p className="font-bold">Não estão marcados, e esta ficha pede:</p>
+          <ul className="mt-1 list-disc pl-5">{faltam.map((d) => <li key={d.nome}><b>{d.nome}</b>: {d.porque}</li>)}</ul>
+          <p className="mt-1 text-xs">Se não existir no processo, siga assim mesmo: ele vai dizer que não conseguiu verificar.</p>
+        </div>
+      )}
+      {(fora.x.length > 0 || fora.np.length > 0) && (
+        <details className={caixa}>
+          <summary className="cursor-pointer">Da ficha, não serão perguntados: {fora.x.length} campo(s) com X (pendência sua) e {fora.np.length} com NP</summary>
+          {fora.x.length > 0 && <p className="mt-2 text-xs"><b>X:</b> {fora.x.join(", ")}</p>}
+          {fora.np.length > 0 && <p className="mt-1 text-xs"><b>NP:</b> {fora.np.join(", ")}</p>}
+        </details>
       )}
       <label className="block">
         <span className="font-bold">Medidas do lote na matrícula</span>
@@ -515,15 +532,33 @@ function CartaoAchado({ a, observacaoAtual, encerrada, aceitar, recusar }: {
   );
 }
 
-function Decidir({ sessao, mudar, textos, setTextos, termos, itens, marcas, observacoesPorItem, encerrada, aoAceitar, aoPerguntar, aoEncerrar, setErro }: {
+function Decidir({ sessao, mudar, textos, setTextos, termos, itens, marcas, observacoesPorItem, encerrada, aoAceitar, salvar, aoPerguntar, aoEncerrar, setErro }: {
   sessao: Sessao; mudar: (s: Sessao) => void; textos: TextoDasFolhas | null; setTextos: (t: TextoDasFolhas) => void; termos: string[];
   itens: Item[]; marcas: Record<string, string>; observacoesPorItem: Record<string, string>; encerrada: boolean;
-  aoAceitar: Props["aoAceitar"]; aoPerguntar: (rodada?: number) => void; aoEncerrar: () => void; setErro: (e: string) => void;
+  aoAceitar: Props["aoAceitar"]; salvar: Props["salvarAntes"]; aoPerguntar: (rodada?: number) => void; aoEncerrar: () => void; setErro: (e: string) => void;
 }) {
   const pasta = useRef<HTMLInputElement>(null);
   const [lendo, setLendo] = useState(false);
   const c = useMemo(() => comparar(sessao, marcas, textos), [sessao, marcas, textos]);
   const abertos = c.achados.filter((a) => !sessao.decisoes[a.ref]);
+  const premissas = c.premissas.filter((x) => !sessao.decisoes[x.ref]);
+  const ficha = c.ficha.filter((x) => !sessao.decisoes[x.campo]);
+  // Depois de recarregar, a marca que não gravou volta a aparecer como divergência: aí sai daqui.
+  const naoGravados = (sessao.naoGravados ?? []).filter((r) => !abertos.some((a) => a.ref === r));
+  const [regravando, setRegravando] = useState(false);
+  // Duas gravações ao mesmo tempo: a segunda não pode partir da sessão de antes da primeira.
+  const atual = useRef(sessao);
+  useEffect(() => { atual.current = sessao; }, [sessao]);
+  const trocar = (f: (s: Sessao) => Sessao) => { atual.current = f(atual.current); mudar(atual.current); };
+  const decidir = (ref: string, d: Sessao["decisoes"][string]) => trocar((s) => ({ ...s, decisoes: { ...s.decisoes, [ref]: d } }));
+  async function gravarDeNovo() {
+    setRegravando(true);
+    try {
+      if (await salvar()) trocar((s) => ({
+        ...s, naoGravados: [], decisoes: { ...s.decisoes, ...Object.fromEntries(naoGravados.map((r) => [r, "aceito" as const])) },
+      }));
+    } finally { setRegravando(false); }
+  }
   const semTira = abertos.filter((a) => !a.desempate);
   useEffect(() => { pasta.current?.setAttribute("webkitdirectory", ""); });
 
@@ -542,6 +577,12 @@ function Decidir({ sessao, mudar, textos, setTextos, termos, itens, marcas, obse
           Ele respondeu {c.respondidos} de {c.total}: concordou com você em {c.concorda} e não conseguiu verificar {c.naoVerificou.length}.
         </p>
       </div>
+      {naoGravados.length > 0 && !encerrada && (
+        <div role="alert" className="rounded-lg bg-[#FEF2F2] p-3 text-[#B91C1C]">
+          <p><b>Ainda não confirmado pelo servidor:</b> {naoGravados.join(", ")}. A marca mudou na tela, mas pode não estar gravada. Não feche a página nem gere o documento antes de confirmar.</p>
+          <button className={`${btnLeve} mt-2`} disabled={regravando} onClick={gravarDeNovo}>{regravando ? "Gravando…" : "Gravar de novo"}</button>
+        </div>
+      )}
       {!textos && (
         <div className={caixa}>
           <p className="mb-2">Você recarregou a página. Escolha a pasta de novo para eu procurar os trechos no PDF.</p>
@@ -568,32 +609,33 @@ function Decidir({ sessao, mudar, textos, setTextos, termos, itens, marcas, obse
         <ul className="flex flex-col gap-3">
           {abertos.map((a) => (
             <CartaoAchado key={`${a.ref}-${a.proposta}`} a={a} observacaoAtual={observacoesPorItem[a.itemId] ?? ""} encerrada={encerrada}
-              recusar={() => mudar({ ...sessao, decisoes: { ...sessao.decisoes, [a.ref]: "recusado" } })}
+              recusar={() => decidir(a.ref, "recusado")}
               aceitar={async (obs) => {
-                await aoAceitar({
+                const gravou = await aoAceitar({
                   itemId: a.itemId, ref: a.ref, status: a.proposta, observacao: obs,
                   fonte: `Contra-conferência · ChatGPT · ${a.resposta.motivo} (${a.resposta.doc}${a.resposta.folha ? `, folha ${a.resposta.folha}` : ""})`.slice(0, 400),
                 });
-                mudar({ ...sessao, decisoes: { ...sessao.decisoes, [a.ref]: "aceito" } });
+                if (gravou) decidir(a.ref, "aceito");
+                else trocar((s) => ({ ...s, naoGravados: [...new Set([...(s.naoGravados ?? []), a.ref])] }));
               }} />
           ))}
         </ul>
       )}
-      {c.premissas.length > 0 && (
+      {premissas.length > 0 && (
         <div>
           <h3 className="mb-1 font-bold">Filtros que ele acha errados</h3>
           <p className="mb-2 text-xs text-[var(--text-muted)]">Se ele tiver razão, desligue o filtro no MAC. Os itens voltam para a análise.</p>
-          <ul className="flex flex-col gap-2">{c.premissas.map((x) => (
-            <li key={x.ref} className={caixa}><p>{x.texto}</p><p className="mt-1"><b>{x.resposta.motivo}</b></p><LinhaProva prova={x.prova} r={x.resposta} /></li>
+          <ul className="flex flex-col gap-2">{premissas.map((x) => (
+            <li key={x.ref} className={caixa}><p>{x.texto}</p><p className="mt-1"><b>{x.resposta.motivo}</b></p><LinhaProva prova={x.prova} r={x.resposta} /><button className="mt-1 text-xs underline" onClick={() => decidir(x.ref, "visto")}>Já vi, tirar da lista</button></li>
           ))}</ul>
         </div>
       )}
-      {c.ficha.length > 0 && (
+      {ficha.length > 0 && (
         <div>
           <h3 className="mb-1 font-bold">Valores da ficha que ele leu diferente</h3>
           <p className="mb-2 text-xs text-[var(--text-muted)]">Se ele tiver razão, corrija no LIP. Nada muda por aqui.</p>
-          <ul className="flex flex-col gap-2">{c.ficha.map((x) => (
-            <li key={x.campo} className={caixa}><p><b>{x.campo}</b>: no LIP “{x.anotado}”, ele leu “{x.resposta.correto}”</p><LinhaProva prova={x.prova} r={x.resposta} /></li>
+          <ul className="flex flex-col gap-2">{ficha.map((x) => (
+            <li key={x.campo} className={caixa}><p><b>{x.campo}</b>: no LIP “{x.anotado}”, ele leu “{x.resposta.correto}”</p><LinhaProva prova={x.prova} r={x.resposta} /><button className="mt-1 text-xs underline" onClick={() => decidir(x.campo, "visto")}>Já vi, tirar da lista</button></li>
           ))}</ul>
         </div>
       )}
@@ -605,6 +647,7 @@ function Decidir({ sessao, mudar, textos, setTextos, termos, itens, marcas, obse
       )}
       <div className="flex flex-wrap gap-2 border-t border-[var(--border)] pt-4">
         <button className={btnLeve} onClick={() => aoPerguntar()}>Voltar às perguntas</button>
+        <button className={btnLeve} onClick={() => baixar(new Blob(["\ufeff", resumoEmTexto(sessao, textos, termos)], { type: "text/plain;charset=utf-8" }), `contra-analise_${sessao.codigo}_${sessao.pacote}.txt`)}>⬇️ Baixar o resumo</button>
         <button className={btnLeve} onClick={aoEncerrar}>Encerrar e apagar deste computador</button>
       </div>
       <p className="text-xs text-[var(--text-muted)]">Ao encerrar, apague também a conversa no ChatGPT.</p>
