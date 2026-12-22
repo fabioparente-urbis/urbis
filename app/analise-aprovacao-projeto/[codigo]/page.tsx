@@ -388,6 +388,11 @@ export default function AnaliseAprovacaoProjeto() {
    * `peek` só espia, `commit` consome — o commit só acontece depois do documento ficar pronto,
    * pra um erro na geração não queimar um número da faixa. */
   const [modalDespacho, setModalDespacho] = useState(false);
+  /* Aviso "configurar os filtros" (pedido do Fábio, 22/12/2026): aparece TODA vez que se chega ao MAC
+   * e só sai no botão — sem fechar por clique fora nem Esc. É só da tela: não grava nada. */
+  const [avisoFiltros, setAvisoFiltros] = useState(true);
+  useEffect(() => { setAvisoFiltros(true); }, [codigo]);
+  const barraFiltrosRef = useRef<HTMLDivElement | null>(null);
   const [numeroDespacho, setNumeroDespacho] = useState("");
   const [dataDespacho, setDataDespacho] = useState(() => new Date().toLocaleDateString("pt-BR"));
   const [numeracaoBloqueio, setNumeracaoBloqueio] = useState<string | null>(null);
@@ -2906,6 +2911,25 @@ export default function AnaliseAprovacaoProjeto() {
   return (
     <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)]">
       <AvisoEnviadoSei codigo={codigo} modo="popup" />
+      {avisoFiltros && (
+        <div role="alertdialog" aria-modal="true" aria-labelledby="aviso-filtros-titulo"
+          className="fixed inset-0 bg-black/60 flex items-center justify-center p-4" style={{ zIndex: 5000 }}>
+          <div className="bg-[var(--bg-card)] border-2 border-[#2563EB] rounded-2xl p-8 w-full max-w-lg shadow-2xl text-center">
+            <p className="text-4xl mb-3" aria-hidden="true">🎛️</p>
+            <h2 id="aviso-filtros-titulo" className="text-[var(--text-primary)] font-bold text-2xl mb-6">
+              Agora devemos configurar os filtros
+            </h2>
+            <button autoFocus
+              onClick={() => {
+                setAvisoFiltros(false);
+                barraFiltrosRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+              }}
+              className="w-full bg-[#2563EB] hover:opacity-90 text-white font-bold py-3 rounded-lg text-base">
+              Fechar e ir para os filtros
+            </button>
+          </div>
+        </div>
+      )}
       {/* ─── Barra de pendências LIP/MAC — mesmo padrão do Slot 1 ─────── */}
       {(pendenciasLip.length > 0 || naoRespondidos.length > 0) && (
         <div style={{ position: "sticky", top: 0, zIndex: 100 }}>
@@ -3573,7 +3597,7 @@ export default function AnaliseAprovacaoProjeto() {
                 </span>
               </div>
               {/* FILTROS DE TEMA — marcar = o tema não existe neste processo, e o que fala dele sai */}
-              <div className="mb-3 rounded-lg border border-[var(--border)] bg-[var(--bg-card)] px-3 py-2 flex flex-wrap items-center gap-2">
+              <div ref={barraFiltrosRef} className="mb-3 rounded-lg border border-[var(--border)] bg-[var(--bg-card)] px-3 py-2 flex flex-wrap items-center gap-2">
                 <span className="text-xs font-bold uppercase tracking-wide">🚫 Não se aplica a este processo</span>
                 {FILTROS_TEMA.map((f) => {
                   const a = alcanceTemas[f.id] ?? { itens: [], pendentes: 0, aplicado: false };

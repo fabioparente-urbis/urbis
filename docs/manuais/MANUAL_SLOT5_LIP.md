@@ -1,6 +1,6 @@
 # Manual do LIP — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.69
+**Versão:** 1.70
 **Data:** 2026-12-22
 **Módulo:** LIP — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -1427,6 +1427,7 @@ Ligar: rodar `supabase/migrations/2026_12_22_slot05_leitura_unica.sql` e depois
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.70 | 2026-12-22 | Nenhuma mudança no LIP — conferido contra o MAC da mesma data (seção 3): aviso central para configurar os filtros ao chegar ao MAC |
 | 1.69 | 2026-12-22 | Seção 33: data real dos arquivos na ordem das subpastas; leitura única LIP+MAC com escolha do arquivo vigente (interruptor desligado) |
 | 1.68 | 2026-12-22 | Nenhuma mudança no LIP — conferido contra o MAC da mesma data (seção 14.11.1): tela desatualizada não apaga mais marcações |
 | 1.67 | 2026-12-17 | Seção 23.1: leitor de PDF do Organizador passa a usar o worker servido pelo próprio URBIS, não mais unpkg.com (Fase S) |
