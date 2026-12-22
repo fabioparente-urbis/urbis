@@ -1,6 +1,6 @@
 # Manual do LIP — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.71
+**Versão:** 1.73
 **Data:** 2026-12-22
 **Módulo:** LIP — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -1013,6 +1013,11 @@ Continuação da sessão do 48533. O Fábio colou o texto de três normas (Lei 1
 008/2023 Anexo VI, e pediu conferência na NBR 9050 via BIP) para fechar a cadeia inteira de
 vagas — hoje toda calculada, nenhum elo mais lido/declarado sem cálculo por trás.
 
+**Norma atualizada (22/12/2026):** a IN 8/2023 foi revogada pela IN 2/2025 (art. 19, I). As contas
+desta seção não mudaram: apoiam-se nos arts. 9º, 11 e 12 da própria Lei 10.845/2022, que passam a ser
+a citação. O campo `areaOcupadaPelaAtividade` agora também entra na conta de carga e descarga do MAC
+(seção 3.4 do `MANUAL_SLOT5_MAC.md`).
+
 **Rótulo corrigido**: `totalASerDescontadoNoCalculo` era "TOTAL A SER DESCONTADO NO CÁLCULO DA
 ÁREA OCUPADA PELA ATIVIDADE" — renomeado para "...CÁLCULO DAS VAGAS", que é o que o campo
 representa de fato (ver abaixo).
@@ -1427,6 +1432,8 @@ Ligar: rodar `supabase/migrations/2026_12_22_slot05_leitura_unica.sql` e depois
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.73 | 2026-12-22 | Nenhuma mudança no LIP — conferido contra o MAC da mesma data (seção 3.4): checklist e despacho citam a IN 2/2025 |
+| 1.72 | 2026-12-22 | Seção 17: citações da IN 8/2023 (revogada) trocadas pela Lei 10.845/2022; contas iguais. MAC da mesma data: carga e descarga usa a área ocupada pela atividade do LIP |
 | 1.71 | 2026-12-22 | Nenhuma mudança no LIP — conferido contra o MAC da mesma data (seção 8): botão "Prévia do Despacho" |
 | 1.70 | 2026-12-22 | Nenhuma mudança no LIP — conferido contra o MAC da mesma data (seção 3): aviso central para configurar os filtros ao chegar ao MAC |
 | 1.69 | 2026-12-22 | Seção 33: data real dos arquivos na ordem das subpastas; leitura única LIP+MAC com escolha do arquivo vigente (interruptor desligado) |

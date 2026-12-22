@@ -614,8 +614,8 @@ function lerPrancha(doc: DocTexto) {
   d.previsaoElevadorSemInstalar = /PROJE[ÇC][ÃA]O\s+ESPA[ÇC]O\s+ELEVADOR|PREVIS[ÃA]O[\s\S]{0,20}ELEVADOR/i.test(t);
 
   /* Categorias descontáveis do quadro de áreas/vagas — Lei 10.845/2022 (Art. 9º = base da Área
-   * Ocupada pela Atividade; Art. 11 = descontos extras específicos do cálculo de vagas) + IN
-   * 008/2023 Anexo VI. Aqui só EXTRAI o valor bruto de cada categoria, se o rótulo aparecer no
+   * Ocupada pela Atividade; Art. 11 = descontos extras específicos do cálculo de vagas) e IN 2/2025
+   * (que revogou a IN 8/2023). Aqui só EXTRAI o valor bruto de cada categoria, se o rótulo aparecer no
    * quadro — a SOMA (com as exceções de atividade) acontece lá embaixo, onde `uds`/`rq` já estão
    * disponíveis. Primeira versão — as variantes de rótulo cobrem o vocabulário mais comum, mas
    * cada projetista escreve diferente; nunca assume 0 por não achar o rótulo esperado. */
@@ -1541,7 +1541,7 @@ export function preencherLip(vig: Record<string, ItemCatalogo>) {
     { valor: pr.vagasPcd, fonte: "tabela de vagas da prancha", doc: vig.projeto, oficial: true },
     { valor: at.vagasAtendidas?.pcd, fonte: "declarado no ATENDIMENTO", doc: vig.atendimento },
   ]);
-  /* ÁREA OCUPADA PELA ATIVIDADE (AOA) — Lei 10.845/2022 Art. 9º + IN 008/2023 Anexo VI. Regra do
+  /* ÁREA OCUPADA PELA ATIVIDADE (AOA) — Lei 10.845/2022 Art. 9º. Regra do
    * Fábio (26/08/2026, colou o texto da lei): AOA = área construída total (+ áreas descobertas de
    * uso efetivo — leitor ainda não distingue isso no quadro, fica de fora por ora) MENOS as
    * categorias técnicas/comuns do quadro de áreas. EXCEÇÃO: se a própria atividade do
@@ -1645,7 +1645,7 @@ export function preencherLip(vig: Record<string, ItemCatalogo>) {
    * específica, e prefiro não chutar isso sem um caso real na mão. */
   if (pr.areaDepositoProducao != null && pr.areaDepositoProducao >= 180) {
     set("totalASerDescontadoNoCalculo", fmt(pr.areaDepositoProducao), "CALCULADO",
-        "depósito/produção ≥180m² no quadro de áreas (Art. 11, IN 008/2023 Anexo VI)", undefined, vig.projeto ?? null);
+        "depósito/produção ≥180m² no quadro de áreas (Art. 11, I, Lei 10.845/2022)", undefined, vig.projeto ?? null);
   }
   set("pav", pr.pavimentos, "ENCONTRADO", "carimbo da prancha", undefined, vig.projeto ?? null);
   /* Campo interno (não é lip_campos, não aparece na tela) para o motor de filtros do MAC — mesmo

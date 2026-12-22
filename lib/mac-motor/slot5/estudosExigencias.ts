@@ -26,12 +26,15 @@ export type DadosEstudos = {
   vagas?: number | null;
   /** Uso habitacional (qualquer tipologia). */
   habitacional?: boolean | null;
-  /** Somatória das áreas de produção e/ou depósito (m²) — IN 008/2023. */
+  /** Somatória das áreas de produção e/ou depósito (m²) — Lei 10.845/2022, art. 16, I e § 1º. */
   areaDepositoProducao?: number | null;
   /** Pátio de carga e descarga desenhado no projeto (m²). */
   areaPatioProjetada?: number | null;
-  /** Atividade listada no Anexo I da IN 008/2023 (exige pátio independente de depósito). */
+  /** Atividade com exigência de carga e descarga no Anexo I da Lei 10.845/2022 (hoje na tabela
+   * unificada da IN Conjunta 3/2026) — exige pátio independente de depósito. */
   atividadeAnexoI?: boolean | null;
+  /** Área administrativa do estabelecimento (m²) — descontada no cálculo do art. 16, § 2º. */
+  areaAdministrativa?: number | null;
   /** Capacidade de reunião simultânea (pessoas) — o LIP não tem, entra à mão. */
   capacidadeReuniao?: number | null;
   /** Alunos por turno — o LIP não tem, entra à mão. */
@@ -239,10 +242,17 @@ export function vereditoDoEstudo(gatilhos: Gatilho[], estudo: "EIT" | "EIV"): {
   return { veredito: "dispensado", porQue: meus.map((g) => g.conta).join(" · "), gatilhos: meus };
 }
 
-/* ── Carga e descarga — IN 008/2023 ────────────────────────────────────────────────────────── */
+/* ── Carga e descarga — Lei 10.845/2022, art. 16 + IN 2/2025, Anexo III ───────────────────────
+ * A IN 8/2023 foi revogada pelo art. 19, I, da IN 2/2025; o piso de 25 m² para atividade do Anexo I
+ * com pouco ou nenhum depósito (art. 3º da IN 8) não foi repetido. Regra decidida pelo Fábio em
+ * 22/12/2026, uma conta por inciso do art. 16:
+ *   • I   — depósito/produção ≥ 180 m²: conta sobre depósito/produção (§ 1º);
+ *   • II  — atividade do Anexo I: área ocupada pela atividade − área administrativa (§ 2º), também
+ *           quando se enquadra no I ao mesmo tempo (IN 2/2025, arts. 5º e 6º);
+ *   • III — macroprojeto ou sujeito a EIT/EIV: o órgão de trânsito define, mínimo de 50 m² (§ 3º). */
 
-/** Anexo V: faixa da área de depósito/produção → pátio mínimo. A faixa de cima é aberta e cai em
- * estudo específico, com piso de 50 m². */
+/** Anexo III da IN 2/2025: faixa da área de cálculo → pátio mínimo. Abaixo de 180 m² é isento; a
+ * faixa de cima é aberta e cai em estudo específico, com piso de 50 m². */
 export const FAIXAS_PATIO: { ate: number; minimo: number; rotulo: string }[] = [
   { ate: 360, minimo: 25, rotulo: "180,00 a 360,00 m²" },
   { ate: 540, minimo: 50, rotulo: "360,01 a 540,00 m²" },
@@ -258,52 +268,85 @@ export type ExigenciaCarga = {
   /** Se o pátio desenhado atende — null quando não há área projetada informada. */
   atende: boolean | null;
   porQue: string;
-  /** Acima de 5.000 m² o dimensionamento sai de estudo específico, não da tabela. */
+  /** Acima de 5.000 m², ou sujeito a EIT/EIV, o dimensionamento sai de estudo específico. */
   estudoEspecifico: boolean;
 };
 
-export function avaliarCargaDescarga(d: DadosEstudos): ExigenciaCarga {
-  const dep = numero(d.areaDepositoProducao);
-  const patio = numero(d.areaPatioProjetada);
-  const anexoI = d.atividadeAnexoI === true;
+type ContaPatio = Omit<ExigenciaCarga, "atende">;
 
-  if (dep === null && !anexoI) {
-    return {
-      veredito: "sem_dado", minimo: null, atende: null, estudoEspecifico: false,
-      porQue: "falta a somatória das áreas de produção e/ou depósito (IN 008/2023) — ou marque a atividade como Anexo I",
-    };
+/** Aplica o Anexo III da IN 2/2025 a uma área já calculada. `conta` descreve de onde ela saiu. */
+function patioPelaFaixa(area: number, conta: string): ContaPatio {
+  if (area < 180) {
+    return { veredito: "dispensado", minimo: null, estudoEspecifico: false,
+      porQue: `${conta} < 180,00 m² — isento (Anexo III da IN 2/2025)` };
   }
-
-  // Anexo I obriga o pátio mesmo sem depósito; aí o mínimo é 25 m² quando o depósito não chega a 180.
-  if (anexoI && (dep === null || dep < 180)) {
-    return {
-      veredito: "exigido", minimo: 25, estudoEspecifico: false,
-      atende: patio === null ? null : patio >= 25,
-      porQue: `atividade do Anexo I da IN 008/2023${dep === null ? "" : ` com depósito/produção de ${fmt(dep)} m² (< 180 m²)`} — pátio mínimo de 25,00 m²`,
-    };
-  }
-
-  if (dep !== null && dep < 180) {
-    return {
-      veredito: "dispensado", minimo: null, atende: null, estudoEspecifico: false,
-      porQue: `depósito/produção de ${fmt(dep)} m² < 180,00 m² e a atividade não é do Anexo I`,
-    };
-  }
-
-  const area = dep as number;
   if (area > 5000) {
+    return { veredito: "exigido", minimo: 50, estudoEspecifico: true,
+      porQue: `${conta}, acima de 5.000,00 m² — dimensionamento por estudo específico, respeitado o mínimo de 50,00 m² (Anexo III da IN 2/2025)` };
+  }
+  const faixa = FAIXAS_PATIO.find((f) => area <= f.ate)!;
+  return { veredito: "exigido", minimo: faixa.minimo, estudoEspecifico: false,
+    porQue: `${conta} (faixa ${faixa.rotulo}) — pátio mínimo de ${fmt(faixa.minimo)},00 m² (Anexo III da IN 2/2025)` };
+}
+
+/** Incisos I e II do art. 16: os que se resolvem pela tabela. */
+function patioPelaAtividade(d: DadosEstudos): ContaPatio {
+  const semDado = (porQue: string): ContaPatio =>
+    ({ veredito: "sem_dado", minimo: null, estudoEspecifico: false, porQue });
+  const dep = numero(d.areaDepositoProducao);
+
+  if (d.atividadeAnexoI !== true) {
+    if (dep === null) {
+      return semDado("falta a somatória das áreas de produção e/ou depósito (Lei 10.845/2022, art. 16, I) — ou marque que a atividade exige carga e descarga");
+    }
+    return patioPelaFaixa(dep, `depósito/produção de ${fmt(dep)} m²`);
+  }
+
+  const lei = "Lei 10.845/2022, art. 16, § 2º";
+  const ocupada = numero(d.areaAtividade);
+  const adm = numero(d.areaAdministrativa);
+  if (ocupada === null) return semDado(`falta no LIP a área ocupada pela atividade (${lei})`);
+  // Sem a administrativa só dá para concluir quando a área cheia já é isenta: descontar não a aumenta.
+  if (adm === null) {
+    if (ocupada < 180) return patioPelaFaixa(ocupada, `área ocupada pela atividade de ${fmt(ocupada)} m² (${lei})`);
+    return semDado(`falta a área administrativa, descontada da área ocupada pela atividade (${lei}) — informe 0 se não houver`);
+  }
+  if (adm < 0 || adm > ocupada) {
+    return semDado(`a área administrativa (${fmt(adm)} m²) não cabe na área ocupada pela atividade (${fmt(ocupada)} m²) — confira os números`);
+  }
+  return patioPelaFaixa(ocupada - adm,
+    `área ocupada ${fmt(ocupada)} m² − administrativa ${fmt(adm)} m² = ${fmt(ocupada - adm)} m² (${lei})`);
+}
+
+export function avaliarCargaDescarga(d: DadosEstudos): ExigenciaCarga {
+  const patio = numero(d.areaPatioProjetada);
+  const base = patioPelaAtividade(d);
+
+  const gatilhos = avaliarEstudos(d);
+  const estudos = (["EIT", "EIV"] as const).map((e) => ({ e, v: vereditoDoEstudo(gatilhos, e).veredito }));
+  const motivos: string[] = estudos.filter((x) => x.v === "exigido").map((x) => x.e);
+  const ocupada = numero(d.areaAtividade);
+  // Macroprojeto (Plano Diretor, glossário 1.51) é de atividade econômica: não vale para habitação.
+  if (ocupada !== null && ocupada > 5000 && d.habitacional !== true) motivos.unshift("macroprojeto");
+
+  if (motivos.length) {
+    // O órgão de trânsito define; o piso é 50 m², ou o da tabela quando ela já pede mais.
+    const minimo = Math.max(50, base.minimo ?? 0);
     return {
-      veredito: "exigido", minimo: 50, estudoEspecifico: true,
-      atende: patio === null ? null : patio >= 50,
-      porQue: `depósito/produção de ${fmt(area)} m² acima de 5.000,00 m² — dimensionamento por estudo específico, respeitado o mínimo de 50,00 m²`,
+      veredito: "exigido", minimo, estudoEspecifico: true,
+      atende: patio === null ? null : patio >= minimo,
+      porQue: `${motivos.join(" + ")} — pátio definido pelo órgão de trânsito, mínimo de 50,00 m² (Lei 10.845/2022, art. 16, III e § 3º)`
+        + (base.veredito === "dispensado" ? "" : ` · pela atividade: ${base.porQue}`),
     };
   }
 
-  const faixa = FAIXAS_PATIO.find((f) => area <= f.ate)!;
+  const pendentes = estudos.filter((x) => x.v === "sem_dado").map((x) => x.e);
   return {
-    veredito: "exigido", minimo: faixa.minimo, estudoEspecifico: false,
-    atende: patio === null ? null : patio >= faixa.minimo,
-    porQue: `depósito/produção de ${fmt(area)} m² (faixa ${faixa.rotulo}) — pátio mínimo de ${fmt(faixa.minimo)},00 m² (Anexo V da IN 008/2023)`,
+    ...base,
+    atende: base.minimo === null || patio === null ? null : patio >= base.minimo,
+    // A isenção pela área não alcança o inciso III: enquanto EIT/EIV estiver em aberto, avisa.
+    porQue: base.porQue + (base.veredito === "dispensado" && pendentes.length
+      ? ` · atenção: ${pendentes.join(" e ")} ainda sem dado — se for exigido, o pátio mínimo é de 50,00 m²` : ""),
   };
 }
 

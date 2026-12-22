@@ -3986,7 +3986,7 @@ export const ITENS_MAC_SLOT5: ItemRastreado[] = [
     usaIA: false, versao: 1, alteradoEm: HOJE, testes: T_RASTREIO,
   },
   {
-    codigo: "07e9116e-a0db-45bf-ac2c-94ab800b5f3c", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº8 01/10/2023",
+    codigo: "07e9116e-a0db-45bf-ac2c-94ab800b5f3c", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº 2 DE 22/05/2025",
     declaracao: "MANUAL", implementado: true,
     metodos: ["ANALISTA"], fontePrincipal: "ANALISTA",
     regras: [{ regra: "MARCAR_SEM_DADO", descricao: "julgamento do analista na tela de análise do MAC" }],
@@ -3995,7 +3995,7 @@ export const ITENS_MAC_SLOT5: ItemRastreado[] = [
     usaIA: false, versao: 1, alteradoEm: HOJE, testes: T_RASTREIO,
   },
   {
-    codigo: "c57a3f51-10d7-4a4f-8759-cb47eadd5791", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº8 01/10/2023",
+    codigo: "c57a3f51-10d7-4a4f-8759-cb47eadd5791", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº 2 DE 22/05/2025",
     declaracao: "MANUAL", implementado: true,
     metodos: ["ANALISTA"], fontePrincipal: "ANALISTA",
     regras: [{ regra: "MARCAR_SEM_DADO", descricao: "julgamento do analista na tela de análise do MAC" }],
@@ -4005,7 +4005,7 @@ export const ITENS_MAC_SLOT5: ItemRastreado[] = [
     usaIA: false, versao: 1, alteradoEm: HOJE, testes: T_RASTREIO,
   },
   {
-    codigo: "0dcf00f6-c3a4-4884-8109-77621b71e465", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº8 01/10/2023",
+    codigo: "0dcf00f6-c3a4-4884-8109-77621b71e465", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº 2 DE 22/05/2025",
     declaracao: "MANUAL", implementado: true,
     metodos: ["ANALISTA"], fontePrincipal: "ANALISTA",
     regras: [{ regra: "MARCAR_SEM_DADO", descricao: "julgamento do analista na tela de análise do MAC" }],
@@ -4015,7 +4015,7 @@ export const ITENS_MAC_SLOT5: ItemRastreado[] = [
     usaIA: false, versao: 1, alteradoEm: HOJE, testes: T_RASTREIO,
   },
   {
-    codigo: "18b33e90-c93d-4627-9219-3cb00a5c6678", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº8 01/10/2023",
+    codigo: "18b33e90-c93d-4627-9219-3cb00a5c6678", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº 2 DE 22/05/2025",
     declaracao: "MANUAL", implementado: true,
     metodos: ["ANALISTA"], fontePrincipal: "ANALISTA",
     regras: [{ regra: "MARCAR_SEM_DADO", descricao: "julgamento do analista na tela de análise do MAC" }],
@@ -4025,7 +4025,7 @@ export const ITENS_MAC_SLOT5: ItemRastreado[] = [
     usaIA: false, versao: 1, alteradoEm: HOJE, testes: T_RASTREIO,
   },
   {
-    codigo: "fdae7635-cbd6-4108-8aa6-1d4067cc98b7", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº8 01/10/2023",
+    codigo: "fdae7635-cbd6-4108-8aa6-1d4067cc98b7", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº 2 DE 22/05/2025",
     declaracao: "MANUAL", implementado: true,
     metodos: ["ANALISTA"], fontePrincipal: "ANALISTA",
     regras: [{ regra: "MARCAR_SEM_DADO", descricao: "julgamento do analista na tela de análise do MAC" }],
@@ -4035,7 +4035,7 @@ export const ITENS_MAC_SLOT5: ItemRastreado[] = [
     usaIA: false, versao: 1, alteradoEm: HOJE, testes: T_RASTREIO,
   },
   {
-    codigo: "5b30f303-6f49-4413-abc4-97fc10b15476", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº8 01/10/2023",
+    codigo: "5b30f303-6f49-4413-abc4-97fc10b15476", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº 2 DE 22/05/2025",
     declaracao: "MANUAL", implementado: true,
     metodos: ["ANALISTA"], fontePrincipal: "ANALISTA",
     regras: [{ regra: "MARCAR_SEM_DADO", descricao: "julgamento do analista na tela de análise do MAC" }],
@@ -4045,7 +4045,7 @@ export const ITENS_MAC_SLOT5: ItemRastreado[] = [
     usaIA: false, versao: 1, alteradoEm: HOJE, testes: T_RASTREIO,
   },
   {
-    codigo: "0e413ce7-cdd8-4b9c-b340-8774a08c3d71", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº8 01/10/2023",
+    codigo: "0e413ce7-cdd8-4b9c-b340-8774a08c3d71", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº 2 DE 22/05/2025",
     declaracao: "MANUAL", implementado: true,
     metodos: ["ANALISTA"], fontePrincipal: "ANALISTA",
     regras: [{ regra: "MARCAR_SEM_DADO", descricao: "julgamento do analista na tela de análise do MAC" }],
@@ -4055,7 +4055,7 @@ export const ITENS_MAC_SLOT5: ItemRastreado[] = [
     usaIA: false, versao: 1, alteradoEm: HOJE, testes: T_RASTREIO,
   },
   {
-    codigo: "f0352663-3710-40b7-885d-a2930c850b7c", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº8 01/10/2023",
+    codigo: "f0352663-3710-40b7-885d-a2930c850b7c", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº 2 DE 22/05/2025",
     declaracao: "MANUAL", implementado: true,
     metodos: ["ANALISTA"], fontePrincipal: "ANALISTA",
     regras: [{ regra: "MARCAR_SEM_DADO", descricao: "julgamento do analista na tela de análise do MAC" }],
@@ -4065,7 +4065,7 @@ export const ITENS_MAC_SLOT5: ItemRastreado[] = [
     usaIA: false, versao: 1, alteradoEm: HOJE, testes: T_RASTREIO,
   },
   {
-    codigo: "7543950c-2eb3-473b-a4d6-b70aa2171665", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº8 01/10/2023",
+    codigo: "7543950c-2eb3-473b-a4d6-b70aa2171665", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº 2 DE 22/05/2025",
     declaracao: "MANUAL", implementado: true,
     metodos: ["ANALISTA"], fontePrincipal: "ANALISTA",
     regras: [{ regra: "MARCAR_SEM_DADO", descricao: "julgamento do analista na tela de análise do MAC" }],
@@ -4075,7 +4075,7 @@ export const ITENS_MAC_SLOT5: ItemRastreado[] = [
     usaIA: false, versao: 1, alteradoEm: HOJE, testes: T_RASTREIO,
   },
   {
-    codigo: "972286b7-85b7-4a86-b8e5-69f1e206b122", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº8 01/10/2023",
+    codigo: "972286b7-85b7-4a86-b8e5-69f1e206b122", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº 2 DE 22/05/2025",
     declaracao: "MANUAL", implementado: true,
     metodos: ["ANALISTA"], fontePrincipal: "ANALISTA",
     regras: [{ regra: "MARCAR_SEM_DADO", descricao: "julgamento do analista na tela de análise do MAC" }],
@@ -4085,7 +4085,7 @@ export const ITENS_MAC_SLOT5: ItemRastreado[] = [
     usaIA: false, versao: 1, alteradoEm: HOJE, testes: T_RASTREIO,
   },
   {
-    codigo: "cc3b4a70-c3e8-4764-93a7-b9dcab0be691", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº8 01/10/2023",
+    codigo: "cc3b4a70-c3e8-4764-93a7-b9dcab0be691", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº 2 DE 22/05/2025",
     declaracao: "MANUAL", implementado: true,
     metodos: ["ANALISTA"], fontePrincipal: "ANALISTA",
     regras: [{ regra: "MARCAR_SEM_DADO", descricao: "julgamento do analista na tela de análise do MAC" }],
@@ -4094,7 +4094,7 @@ export const ITENS_MAC_SLOT5: ItemRastreado[] = [
     usaIA: false, versao: 1, alteradoEm: HOJE, testes: T_RASTREIO,
   },
   {
-    codigo: "3d09ff11-1eae-4e24-b70b-f16e0ba7f02f", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº8 01/10/2023",
+    codigo: "3d09ff11-1eae-4e24-b70b-f16e0ba7f02f", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº 2 DE 22/05/2025",
     declaracao: "MANUAL", implementado: true,
     metodos: ["ANALISTA"], fontePrincipal: "ANALISTA",
     regras: [{ regra: "MARCAR_SEM_DADO", descricao: "julgamento do analista na tela de análise do MAC" }],
@@ -4103,7 +4103,7 @@ export const ITENS_MAC_SLOT5: ItemRastreado[] = [
     usaIA: false, versao: 1, alteradoEm: HOJE, testes: T_RASTREIO,
   },
   {
-    codigo: "a3b020b2-ca18-43d8-a996-471fd4ae989b", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº8 01/10/2023",
+    codigo: "a3b020b2-ca18-43d8-a996-471fd4ae989b", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº 2 DE 22/05/2025",
     declaracao: "MANUAL", implementado: true,
     metodos: ["ANALISTA"], fontePrincipal: "ANALISTA",
     regras: [{ regra: "MARCAR_SEM_DADO", descricao: "julgamento do analista na tela de análise do MAC" }],
@@ -4112,7 +4112,7 @@ export const ITENS_MAC_SLOT5: ItemRastreado[] = [
     usaIA: false, versao: 1, alteradoEm: HOJE, testes: T_RASTREIO,
   },
   {
-    codigo: "46d38110-0525-4141-a5d3-b7ffa36fe7a1", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº8 01/10/2023",
+    codigo: "46d38110-0525-4141-a5d3-b7ffa36fe7a1", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº 2 DE 22/05/2025",
     declaracao: "MANUAL", implementado: true,
     metodos: ["ANALISTA"], fontePrincipal: "ANALISTA",
     regras: [{ regra: "MARCAR_SEM_DADO", descricao: "julgamento do analista na tela de análise do MAC" }],
@@ -4122,7 +4122,7 @@ export const ITENS_MAC_SLOT5: ItemRastreado[] = [
     usaIA: false, versao: 1, alteradoEm: HOJE, testes: T_RASTREIO,
   },
   {
-    codigo: "6cb478f1-0fe9-44b1-ac7c-c2e072661fbd", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº8 01/10/2023",
+    codigo: "6cb478f1-0fe9-44b1-ac7c-c2e072661fbd", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº 2 DE 22/05/2025",
     declaracao: "MANUAL", implementado: true,
     metodos: ["ANALISTA"], fontePrincipal: "ANALISTA",
     regras: [{ regra: "MARCAR_SEM_DADO", descricao: "julgamento do analista na tela de análise do MAC" }],
@@ -4131,7 +4131,7 @@ export const ITENS_MAC_SLOT5: ItemRastreado[] = [
     usaIA: false, versao: 1, alteradoEm: HOJE, testes: T_RASTREIO,
   },
   {
-    codigo: "3a87887f-359a-4b46-b92a-6c3932c37a2a", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº8 01/10/2023",
+    codigo: "3a87887f-359a-4b46-b92a-6c3932c37a2a", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº 2 DE 22/05/2025",
     declaracao: "MANUAL", implementado: true,
     metodos: ["ANALISTA"], fontePrincipal: "ANALISTA",
     regras: [{ regra: "MARCAR_SEM_DADO", descricao: "julgamento do analista na tela de análise do MAC" }],
@@ -4140,7 +4140,7 @@ export const ITENS_MAC_SLOT5: ItemRastreado[] = [
     usaIA: false, versao: 1, alteradoEm: HOJE, testes: T_RASTREIO,
   },
   {
-    codigo: "2636ddbf-9045-47ba-b1fc-b8513ec60db1", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº8 01/10/2023",
+    codigo: "2636ddbf-9045-47ba-b1fc-b8513ec60db1", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº 2 DE 22/05/2025",
     declaracao: "MANUAL", implementado: true,
     metodos: ["ANALISTA"], fontePrincipal: "ANALISTA",
     regras: [{ regra: "MARCAR_SEM_DADO", descricao: "julgamento do analista na tela de análise do MAC" }],
@@ -4149,7 +4149,7 @@ export const ITENS_MAC_SLOT5: ItemRastreado[] = [
     usaIA: false, versao: 1, alteradoEm: HOJE, testes: T_RASTREIO,
   },
   {
-    codigo: "2da479bb-140c-43a5-bd76-7f71e1dfc29d", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº8 01/10/2023",
+    codigo: "2da479bb-140c-43a5-bd76-7f71e1dfc29d", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº 2 DE 22/05/2025",
     declaracao: "MANUAL", implementado: true,
     metodos: ["ANALISTA"], fontePrincipal: "ANALISTA",
     regras: [{ regra: "MARCAR_SEM_DADO", descricao: "julgamento do analista na tela de análise do MAC" }],
@@ -4158,7 +4158,7 @@ export const ITENS_MAC_SLOT5: ItemRastreado[] = [
     usaIA: false, versao: 1, alteradoEm: HOJE, testes: T_RASTREIO,
   },
   {
-    codigo: "62478f82-48c0-4c8a-9421-c6ba7d9917c7", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº8 01/10/2023",
+    codigo: "62478f82-48c0-4c8a-9421-c6ba7d9917c7", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº 2 DE 22/05/2025",
     declaracao: "MANUAL", implementado: true,
     metodos: ["ANALISTA"], fontePrincipal: "ANALISTA",
     regras: [{ regra: "MARCAR_SEM_DADO", descricao: "julgamento do analista na tela de análise do MAC" }],
@@ -4167,7 +4167,7 @@ export const ITENS_MAC_SLOT5: ItemRastreado[] = [
     usaIA: false, versao: 1, alteradoEm: HOJE, testes: T_RASTREIO,
   },
   {
-    codigo: "ad309541-5d01-4eca-a34c-8642c4269d62", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº8 01/10/2023",
+    codigo: "ad309541-5d01-4eca-a34c-8642c4269d62", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº 2 DE 22/05/2025",
     declaracao: "MANUAL", implementado: true,
     metodos: ["ANALISTA"], fontePrincipal: "ANALISTA",
     regras: [{ regra: "MARCAR_SEM_DADO", descricao: "julgamento do analista na tela de análise do MAC" }],
@@ -4176,7 +4176,7 @@ export const ITENS_MAC_SLOT5: ItemRastreado[] = [
     usaIA: false, versao: 1, alteradoEm: HOJE, testes: T_RASTREIO,
   },
   {
-    codigo: "fbc9427b-fde5-42a8-9656-6b5def4285d5", grupo: "EXIGENCIA DE CARGA E DESCARGA – LEI DE ATIVI N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMATIVA Nº8 01/10/2023",
+    codigo: "fbc9427b-fde5-42a8-9656-6b5def4285d5", grupo: "EXIGENCIA DE CARGA E DESCARGA – LEI DE ATIVI N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMATIVA Nº 2 DE 22/05/2025",
     declaracao: "MANUAL", implementado: true,
     metodos: ["ANALISTA"], fontePrincipal: "ANALISTA",
     regras: [{ regra: "MARCAR_SEM_DADO", descricao: "julgamento do analista na tela de análise do MAC" }],
@@ -4185,7 +4185,7 @@ export const ITENS_MAC_SLOT5: ItemRastreado[] = [
     usaIA: false, versao: 1, alteradoEm: HOJE, testes: T_RASTREIO,
   },
   {
-    codigo: "61182650-7a3b-4a7f-984a-a911e0d7251d", grupo: "EXIGENCIA DE CARGA E DESCARGA – LEI DE ATIVI N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMATIVA Nº8 01/10/2023",
+    codigo: "61182650-7a3b-4a7f-984a-a911e0d7251d", grupo: "EXIGENCIA DE CARGA E DESCARGA – LEI DE ATIVI N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMATIVA Nº 2 DE 22/05/2025",
     declaracao: "MANUAL", implementado: true,
     metodos: ["ANALISTA"], fontePrincipal: "ANALISTA",
     regras: [{ regra: "MARCAR_SEM_DADO", descricao: "julgamento do analista na tela de análise do MAC" }],
@@ -4195,7 +4195,7 @@ export const ITENS_MAC_SLOT5: ItemRastreado[] = [
     usaIA: false, versao: 1, alteradoEm: HOJE, testes: T_RASTREIO,
   },
   {
-    codigo: "4b331dbd-1c22-494f-8d06-7c4739858699", grupo: "EXIGENCIA DE CARGA E DESCARGA – LEI DE ATIVI N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMATIVA Nº8 01/10/2023",
+    codigo: "4b331dbd-1c22-494f-8d06-7c4739858699", grupo: "EXIGENCIA DE CARGA E DESCARGA – LEI DE ATIVI N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMATIVA Nº 2 DE 22/05/2025",
     declaracao: "MANUAL", implementado: true,
     metodos: ["ANALISTA"], fontePrincipal: "ANALISTA",
     regras: [{ regra: "MARCAR_SEM_DADO", descricao: "julgamento do analista na tela de análise do MAC" }],
@@ -4204,7 +4204,7 @@ export const ITENS_MAC_SLOT5: ItemRastreado[] = [
     usaIA: false, versao: 1, alteradoEm: HOJE, testes: T_RASTREIO,
   },
   {
-    codigo: "eefa2cc6-636b-4ad1-b047-c7d0c0cd066b", grupo: "EXIGENCIA DE CARGA E DESCARGA – LEI DE ATIVI N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMATIVA Nº8 01/10/2023",
+    codigo: "eefa2cc6-636b-4ad1-b047-c7d0c0cd066b", grupo: "EXIGENCIA DE CARGA E DESCARGA – LEI DE ATIVI N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMATIVA Nº 2 DE 22/05/2025",
     declaracao: "MANUAL", implementado: true,
     metodos: ["ANALISTA"], fontePrincipal: "ANALISTA",
     regras: [{ regra: "MARCAR_SEM_DADO", descricao: "julgamento do analista na tela de análise do MAC" }],
@@ -5700,7 +5700,7 @@ export const ITENS_MAC_SLOT5: ItemRastreado[] = [
     usaIA: false, versao: 1, alteradoEm: HOJE, testes: T_RASTREIO,
   },
   {
-    codigo: "3504d0aa-c9cf-4360-8689-8d2350ac74fe", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº8 01/10/2023",
+    codigo: "3504d0aa-c9cf-4360-8689-8d2350ac74fe", grupo: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº 2 DE 22/05/2025",
     declaracao: "MANUAL", implementado: true,
     metodos: ["ANALISTA"], fontePrincipal: "ANALISTA",
     regras: [{ regra: "MARCAR_SEM_DADO", descricao: "julgamento do analista na tela de análise do MAC" }],
@@ -6023,7 +6023,7 @@ export const ITENS_MAC_SLOT5: ItemRastreado[] = [
     usaIA: false, versao: 1, alteradoEm: HOJE, testes: T_RASTREIO,
   },
   {
-    codigo: "a6ee2763-32a4-475a-ba71-d199904ca2d4", grupo: "EXIGENCIA DE CARGA E DESCARGA – LEI DE ATIVI N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMATIVA Nº8 01/10/2023",
+    codigo: "a6ee2763-32a4-475a-ba71-d199904ca2d4", grupo: "EXIGENCIA DE CARGA E DESCARGA – LEI DE ATIVI N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMATIVA Nº 2 DE 22/05/2025",
     declaracao: "MANUAL", implementado: true,
     metodos: ["ANALISTA"], fontePrincipal: "ANALISTA",
     regras: [{ regra: "MARCAR_SEM_DADO", descricao: "julgamento do analista na tela de análise do MAC" }],
@@ -7210,8 +7210,8 @@ export const GRUPOS_MAC_SLOT5: { posicao: number; nome: string; escopoCongelado?
   { posicao: 37, nome: "VAGAS PARA ATIVIDADES ECON :MOD COM ACRES – ED REG ANTEIRORES A JAN/2008 – LC nº364/2023 – Art. 118" },
   { posicao: 38, nome: "VAGAS PARA ATIVIDADES ECONOMICAS GERAIS" },
   { posicao: 39, nome: "VAGAS PARA ATIVIDADES ECON :MOD C/ ACRESCIMO – ED REG ANTEIRORES A JAN/2008 – LC nº364/2023 – Art. 118" },
-  { posicao: 40, nome: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº8 01/10/2023" },
-  { posicao: 41, nome: "EXIGENCIA DE CARGA E DESCARGA – LEI DE ATIVI N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMATIVA Nº8 01/10/2023" },
+  { posicao: 40, nome: "DA QUANTIDA DE VAGAS DE ESTACIO – LEI DE ATIV N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMAT Nº 2 DE 22/05/2025" },
+  { posicao: 41, nome: "EXIGENCIA DE CARGA E DESCARGA – LEI DE ATIVI N°10.8450 DE 04/11/22 e INSTRUÇÃO NORMATIVA Nº 2 DE 22/05/2025" },
   { posicao: 42, nome: "SOLUÇÃO ALTERNATIVA PARA CARGA E DESCARGA EM EDIFICAÇÃO REGULAR EXISTENTE – Art. 17 LC n°10.845/2022)" },
   { posicao: 43, nome: "OBSERVAÇÕES GERAIS DA LEI DE ATIVIDADE LC n°10.845/2022)" },
   { posicao: 44, nome: "CORTES" },

@@ -528,8 +528,8 @@ export const CAMPOS_LIP_SLOT5: CampoRastreado[] = [
     [{ regra: "DERIVAR_DE_CAMPO", descricao: "circulação/manobra/estacionamento, pátio C&D, caixa d'água/casa de máquinas, laje técnica, central de gás/subestação/gerador/abrigo de resíduos, escadas/elevadores de uso comum — cada uma só entra se o rótulo aparecer no quadro; estacionamento/pátio C&D têm exceção quando a própria atividade é essa" }],
     {
       depende: ["areaTotal"], fontePrincipal: "PRANCHA", versao: 2,
-      observacao: "26/08/2026, regra do Fábio (colou o texto da Lei 10.845/2022 Art. 9º + IN 008/2023 "
-        + "Anexo VI): antes era PENDENTE_VISAO puro. Não inclui áreas descobertas de uso efetivo — o "
+      observacao: "26/08/2026, regra do Fábio (Lei 10.845/2022 Art. 9º; a IN 8/2023, usada "
+        + "na época, foi revogada pela IN 2/2025 e o cálculo segue na própria lei): antes era PENDENTE_VISAO puro. Não inclui áreas descobertas de uso efetivo — o "
         + "leitor ainda não distingue isso no quadro de áreas.",
     }),
   derivado("totalASerDescontadoNoCalculo",

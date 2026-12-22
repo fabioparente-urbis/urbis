@@ -1,6 +1,6 @@
 # Manual do MAC — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.72
+**Versão:** 1.74
 **Data:** 2026-12-22
 **Módulo:** MAC — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -181,12 +181,41 @@ observação de cada item envolvido.
 
 **Painel "🧮 EIT · EIV · Carga e descarga"** (25/08/2026): no índice, recolhido, com um selo de
 veredito para cada um dos três. É onde entram os números que o LIP não tem — área de
-depósito/produção, pátio de carga desenhado, capacidade de reunião, alunos por turno e a marcação
-"atividade do Anexo I da IN 008/2023". Sem esses campos na tela, `avaliarCargaDescarga` nunca saía
+depósito/produção, área administrativa, pátio de carga desenhado, capacidade de reunião, alunos por
+turno e a marcação "atividade exige carga e descarga". Sem esses campos na tela, `avaliarCargaDescarga` nunca saía
 de "sem dado" e o resultado era calculado e jogado fora. O botão "Levar a conta para os N itens"
 aplica o mesmo tratamento do EIT/EIV: **dispensado** retira os itens de carga e descarga da análise
 com a conta na fonte; **exigido** só escreve a conta (e se o pátio desenhado atende o mínimo) na
 observação de cada item — a decisão continua sendo do analista.
+
+**Como a carga e descarga é calculada** (regra decidida pelo Fábio em 22/12/2026). A IN 8/2023 foi
+revogada pela IN 2/2025 (art. 19, I); valem a Lei 10.845/2022, art. 16, a IN 2/2025 (Anexo III) e a
+tabela de atividades da IN Conjunta 3/2026. O antigo mínimo de 25 m² para atividade com pouco ou
+nenhum depósito **não existe mais**.
+
+| Situação | Área usada na conta | Base |
+|---|---|---|
+| Atividade sem exigência de carga e descarga na tabela | só depósito/produção | art. 16, I e § 1º |
+| Atividade **com** exigência na tabela, tenha ou não depósito | área ocupada pela atividade (LIP) − área administrativa | art. 16, II e § 2º; IN 2/2025, arts. 5º e 6º |
+| Macroprojeto (atividade econômica acima de 5.000 m²) ou sujeito a EIT/EIV | definida pelo órgão de trânsito, mínimo de 50 m² (ou o da tabela, se for maior) | art. 16, III e § 3º |
+
+Faixas do Anexo III: abaixo de 180 m², isento · 180 a 360, 25 m² · 360,01 a 540, 50 m² · 540,01 a
+1.500, 100 m² · 1.500,01 a 3.000, 200 m² · 3.000,01 a 5.000, 400 m² · acima de 5.000, estudo
+específico com mínimo de 50 m².
+
+- Exemplo: loja com exigência, 1.000 m² ocupados e 100 m² de administração → 900 m² → pátio de 100 m².
+- Falta a área administrativa: fica **sem dado** (informe 0 se não houver), salvo se a área ocupada já
+  for menor que 180 m².
+- Dispensado com EIT ou EIV ainda sem dado: o painel avisa que, se o estudo for exigido, o pátio
+  mínimo é de 50 m².
+- Ponto ambíguo da norma: o título da tabela fala só em "produção ou depósito". Prevaleceu a conta do
+  § 2º porque o art. 5º da IN 2/2025 manda aplicá-la expressamente.
+- Análises já gravadas não mudam sozinhas: a conta só vai para os itens pelo botão.
+- Teste: `scripts/testar_carga_descarga_slot5.mts`.
+- Os títulos dos grupos de vagas e de carga e descarga, os dois itens do art. 16 e a lista de normas no
+  fim do despacho também passaram a citar a IN 2/2025 (e a IN Conjunta 3/2026, na tabela de atividades).
+  O título do grupo de carga e descarga existe no banco (checklist e filtro "S/ CARGA E DES") e no
+  código: quem renomear troca os dois juntos.
 
 #### 3.4.1 Classificação manual item → filtro (botão de funil, 02/10/2026)
 
@@ -1617,6 +1646,8 @@ unpkg.com (seção 23.1 do `MANUAL_SLOT5_LIP.md`). O MAC não usa esse leitor; s
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.74 | 2026-12-22 | Seção 3.4: títulos de grupo, itens do checklist, filtro e modelo Word do despacho citam a IN 2/2025 no lugar da IN 8/2023 |
+| 1.73 | 2026-12-22 | Seção 3.4: carga e descarga pelas normas vigentes (IN 2/2025 e IN Conjunta 3/2026); conta por inciso do art. 16 da Lei 10.845, campo de área administrativa e fim do piso de 25 m² |
 | 1.72 | 2026-12-22 | Seção 8: botão "Prévia do Despacho", sem consumir número e sem registrar nada |
 | 1.71 | 2026-12-22 | Seção 3: aviso central "Agora devemos configurar os filtros" a cada chegada ao MAC, com botão obrigatório para fechar |
 | 1.70 | 2026-12-22 | Seção 35: ordem das subpastas igual à do LIP, compactados, custo registrado e sugestão da leitura única |
