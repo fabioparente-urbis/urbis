@@ -11,6 +11,9 @@
  * daqui — a mesma série e as mesmas regras dos Slots 1 e 2, por decisão do Fábio. Aqui o número
  * chega pronto. Assim um erro na geração do documento não queima um número da faixa.
  *
+ * PRÉVIA (`previa: true`, pedido do Fábio em 22/12/2026): o mesmo documento, com "PRÉVIA" no lugar do
+ * número. Usa a junção do banco com o que está na tela (`tela` + `base`) sem gravar nada — esta rota só lê.
+ *
  * Isolada do Slot 1: não importa nada de app/api/despacho-regularizacao nem de lib/geradores.ts.
  */
 
@@ -21,6 +24,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { resolverProcessoSlot5, usuarioDaRequisicao } from "@/lib/mac-motor/slot5/autorizacao";
 import { modeloDoSlot5 } from "@/lib/mac-motor/slot5/modeloChecklist";
 import { TIPO_PROCESSO_SLOT5 } from "@/lib/mac-motor/slot5/constantes";
+import { mesclarAnalise, normalizarEstado } from "@/lib/mac-motor/slot5/mesclarAnalise";
 import { gerarDespachoAprovacaoProjeto, type ItemNaoConforme } from "@/lib/mac-motor/slot5/gerarDespacho";
 
 export const runtime = "nodejs";
@@ -32,7 +36,10 @@ export async function POST(req: NextRequest) {
     const usuario = await usuarioDaRequisicao(req);
     if (!usuario) return NextResponse.json({ ok: false, erro: "Sessão não encontrada" }, { status: 401 });
 
-    const { codigo, numeroDespacho, dataEmissao, analiseId, padrao_id } = await req.json().catch(() => ({}));
+    const corpo = await req.json().catch(() => ({}));
+    const { codigo, dataEmissao, analiseId, padrao_id } = corpo;
+    const previa = corpo.previa === true;
+    const numeroDespacho = previa ? "PRÉVIA" : corpo.numeroDespacho;
     if (!codigo) return NextResponse.json({ ok: false, erro: "codigo obrigatório" }, { status: 400 });
     if (!numeroDespacho) return NextResponse.json({ ok: false, erro: "número do despacho obrigatório" }, { status: 400 });
 
@@ -77,8 +84,12 @@ export async function POST(req: NextRequest) {
 
     // Exigências = itens NÃO CONFORME, na ordem do checklist. Só itens ATIVOS: uma marca presa a
     // item desativado sumiria calada do despacho, então é melhor não existir do que enganar.
-    const marcas = ((alvo as any).itens ?? {}) as Record<string, string>;
-    const obsPorItem = ((alvo as any).observacoes_por_item ?? {}) as Record<string, string>;
+    // Na prévia vale o que a emissão gravaria agora: banco + o que a tela ainda não salvou.
+    const estado = previa && corpo.tela
+      ? mesclarAnalise(normalizarEstado(alvo), normalizarEstado(corpo.tela), normalizarEstado(corpo.base ?? corpo.tela))
+      : null;
+    const marcas = (estado?.itens ?? (alvo as any).itens ?? {}) as Record<string, string>;
+    const obsPorItem = (estado?.observacoes_por_item ?? (alvo as any).observacoes_por_item ?? {}) as Record<string, string>;
     const idsNaoConformes = Object.keys(marcas).filter((k) => marcas[k] === "nao_conforme");
 
     let naoConformes: ItemNaoConforme[] = [];
@@ -155,7 +166,7 @@ export async function POST(req: NextRequest) {
     return new NextResponse(new Uint8Array(buffer), {
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "Content-Disposition": `attachment; filename="despacho_${codigo}_${numeroDespacho}.docx"`,
+        "Content-Disposition": `attachment; filename="${previa ? `PREVIA_despacho_${codigo}` : `despacho_${codigo}_${numeroDespacho}`}.docx"`,
         // A tela mostra estes números como conferência do que entrou no documento.
         // Com padrão aplicado, o documento não leva as exigências do checklist —
         // os headers refletem 0/0 e um sinalizador à parte, pra notificação da
