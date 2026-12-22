@@ -2247,16 +2247,17 @@ export default function AnaliseAprovacaoProjeto() {
   }
 
   /** Decisão do analista na contra-análise guiada: grava a marca e, na exigência, o texto dele. */
-  async function aceitarContraAnalise(d: DecisaoContraAnalise) {
-    if (analise?.numero_despacho || analise?.numero_parecer) return;
+  async function aceitarContraAnalise(d: DecisaoContraAnalise): Promise<boolean> {
+    if (analise?.numero_despacho || analise?.numero_parecer) return false;
     const est = estadoRef.current;
     aplicarEstado({
       marcas: { ...est.marcas, [d.itemId]: d.status },
       fontes: { ...est.fontes, [d.itemId]: d.fonte },
       ...(d.observacao ? { observacoesPorItem: { ...est.observacoesPorItem, [d.itemId]: d.observacao } } : {}),
     });
-    await salvar(true);
-    notificar(`Item ${d.ref} → ${ESTILO[d.status].rotulo}.`);
+    const gravou = await salvar(true);
+    if (gravou) notificar(`Item ${d.ref} → ${ESTILO[d.status].rotulo}.`); // se não gravou, `salvar` já avisou
+    return gravou;
   }
 
   function recusarAchado(a: AchadoImportado) {

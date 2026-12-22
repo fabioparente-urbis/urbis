@@ -1,9 +1,9 @@
 /** Rotina guiada com o ChatGPT (Slot 5). Puro, dados inventados.  npx tsx scripts/testar_contra_analise_gpt_slot5.mts */
 import {
-  campoVaiParaIA, comparar, conferirProva, lerResposta, mensagemDaRodada, montarDesempate, montarRodadas, nomesParaOcultar,
+  campoVaiParaIA, camposNaoPerguntados, comparar, documentosQueFaltam, letrasUteis, resumoEmTexto, conferirProva, lerResposta, mensagemDaRodada, montarDesempate, montarRodadas, nomesParaOcultar,
   ocultarPessoais, type Sessao,
 } from "../lib/mac-motor/slot5/contraAnaliseGpt";
-import { classificarArquivo, escolherArquivos } from "../lib/mac-motor/slot5/kitContraAnalise";
+import { classificarArquivo, escolherArquivos, parteCobertaPorImagem } from "../lib/mac-motor/slot5/kitContraAnalise";
 let falhas = 0;
 const t = (n: string, ok: boolean, x?: unknown) => { console.log(`${ok ? "✅" : "❌"} ${n}${ok ? "" : ` → ${JSON.stringify(x)}`}`); if (!ok) falhas++; };
 
@@ -69,10 +69,56 @@ t("mudou de ideia no tira-teima é avisado", comparar(s, marcas, textos).achados
 t("aceito some da lista", comparar(s, { ...marcas, [ult.refs[0].itemIds[0]]: "nao_conforme" }, textos).achados.length === 1);
 
 for (const [n, sit] of [["24-CERTIDÃO DE MATRICULA.pdf", "bloqueado"], ["CNH fulano.pdf", "bloqueado"], ["3-ALTERAÇÃO CONTRATUAL.pdf", "bloqueado"], ["Procuração projeto.pdf", "bloqueado"],
-  ["2-RRT - R02.pdf", "enviar"], ["1-ART R01.pdf", "enviar"], ["16-001-MAC_ARQ_PAP-LEG_R01.pdf", "enviar"], ["18-USO DE SOLO.pdf", "enviar"], ["qualquer.pdf", "opcional"]]) {
+  ["2-RRT - R02.pdf", "enviar"], ["1-ART R01.pdf", "enviar"], ["16-001-MAC_ARQ_PAP-LEG_R01.pdf", "enviar"], ["18-USO DE SOLO.pdf", "enviar"], ["qualquer.pdf", "opcional"],
+  ["CERTIDAO 4167740.pdf", "bloqueado"], ["24-CERTIDÃO.pdf", "bloqueado"], ["CERTIDAO DE ONUS.pdf", "bloqueado"], ["CERTIDAO DE CORREDOR 1.pdf", "enviar"], ["CERTIDAO DE LIMITES.pdf", "opcional"], ["USO 4167740.pdf", "enviar"]]) {
   t(`arquivo ${n}: ${sit}`, classificarArquivo(n).situacao === sit, classificarArquivo(n));
 }
 const f = (webkitRelativePath: string, lastModified: number) => ({ name: webkitRelativePath.split("/").pop()!, webkitRelativePath, lastModified }) as any;
 const esc = escolherArquivos([f("p/antigo/projeto R00.pdf", 9), f("p/LER NO URBIS/projeto R01.pdf", 1), f("p/._x.pdf", 1), f("p/ART a.pdf", 1), f("p/ART b.pdf", 5), f("p/CNH.pdf", 5)]);
 t("pré-escolha: LER NO URBIS manda; senão o mais novo", esc.filter((x) => x.marcado).map((x) => x.arquivo.name).sort().join() === "ART b.pdf,projeto R01.pdf", esc.map((x) => [x.arquivo.name, x.marcado]));
+
+// Folha escaneada: o rodapé do SEI e a assinatura digital não a tornam legível.
+const rod = "Vistoria Simples (8898330)   SEI 25.28.000001552-8 / pg. 99";
+const pr = (texto: string, trecho: string, digitalizada = false) => conferirProva(
+  { ...s, paginas: s.paginas.map((x) => ({ ...x, digitalizada })) },
+  { ref: R, resposta: "conforme", doc: "D1", folha: 1, origem: "texto", trecho, motivo: "" }, { D1: [texto, ""] });
+t("rodapé do SEI não conta como texto", letrasUteis(rod) === 0, letrasUteis(rod));
+t("texto de verdade antes do rodapé continua contando", letrasUteis("palavra ".repeat(60) + rod) > 300);
+t("escaneada com rodapé pede o olho", pr(rod, "a calçada está regular") === "olho");
+t("citar só o rodapé não é prova", pr("texto da folha com bastante conteúdo escrito aqui ".repeat(5) + rod, "8898330 SEI 25.28.000001552-8") === "nao_encontrado");
+t("imagem com assinatura digital: não acusa trecho que pode estar na imagem", pr("Documento assinado digitalmente, verifique em validar", "área 509,41 m²", true) === "olho");
+
+const { PDFDocument, StandardFonts, degrees } = await import("pdf-lib");
+const pdfjs: any = await import("pdfjs-dist/legacy/build/pdf.mjs");
+const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+const novo = await PDFDocument.create(), fonte = await novo.embedFont(StandardFonts.Helvetica), img = await novo.embedPng(PNG);
+const assinatura = "Documento assinado digitalmente. Verifique a autenticidade no validador oficial do governo.";
+const p1 = novo.addPage([600, 800]); p1.drawImage(img, { x: 0, y: 0, width: 600, height: 800 }); p1.drawText(assinatura, { x: 20, y: 20, size: 9, font: fonte });
+const p2 = novo.addPage([600, 800]); p2.drawText("Texto normal do documento ".repeat(4), { x: 20, y: 700, size: 9, font: fonte }); p2.drawImage(img, { x: 20, y: 20, width: 100, height: 60 });
+const p3 = novo.addPage([600, 800]); p3.setRotation(degrees(90)); for (let i = 0; i < 8; i++) p3.drawImage(img, { x: 0, y: i * 100, width: 600, height: 100 });
+// Escaneada embrulhada em formulário, como saem os PDFs juntados por outros programas.
+const junto = await PDFDocument.create(), emb = await junto.embedPdf(await novo.save(), [0]);
+junto.addPage([600, 800]).drawPage(emb[0]);
+const cobre = async (bytes: Uint8Array, n: number) => {
+  const d = await pdfjs.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise, pg = await d.getPage(n), v = pg.getViewport({ scale: 1 });
+  const r = parteCobertaPorImagem(await pg.getOperatorList(), pdfjs.OPS, v.width * v.height); await d.loadingTask.destroy(); return r;
+};
+const b1 = await novo.save(), b2 = await junto.save();
+const cob = [await cobre(b1, 1), await cobre(b1, 2), await cobre(b1, 3), await cobre(b2, 1)];
+t("PDF real: folha toda em imagem é reconhecida, mesmo com assinatura digital", cob[0] > 0.9, cob);
+t("PDF real: logotipo pequeno não vira folha escaneada", cob[1] < 0.1, cob);
+t("PDF real: escaneada em faixas e girada é reconhecida", cob[2] > 0.9, cob);
+t("PDF real: escaneada dentro de PDF juntado é reconhecida", cob[3] > 0.9, cob);
+
+const tudoMarcado = [{ tipo: "Tela do Atendimento", nome: "a.png" }, { tipo: "Uso do Solo", nome: "u.pdf" }, { tipo: "ART", nome: "art.pdf" }];
+t("nada falta quando a ficha não pede mais", documentosQueFaltam({ cheadvN: { valor: "NÃO" } }, tudoMarcado).length === 0);
+t("corredor, COMAER e CHEADV são cobrados pela ficha", documentosQueFaltam({ alertasDoUsoDoSolo: { valor: "Corredor viário" }, docEmitidoPeloComandoDaAeronautica: { valor: "SIM" }, cheadvN: { valor: "123" } }, tudoMarcado).length === 3);
+t("X no LIP não vira documento faltando", documentosQueFaltam({ cheadvN: { valor: "X" } }, tudoMarcado).length === 0);
+const np = camposNaoPerguntados({ ...dados, areaArt: { valor: "x" } });
+t("X e NP são contados, sem campo pessoal", np.x.join() === "areaArt" && np.np.join() === "cnae", np);
+t("imagem do Atendimento entra na lista", escolherArquivos([f("p/print ATENDIMENTO.png", 1), f("p/x.docx", 1)]).map((x) => x.marcado).join() === "true");
+
+const res = (dec: any) => resumoEmTexto({ ...s, respostas: { ...s.respostas, [ex.n]: { [R]: { ...boa, ref: R, origem: "texto", motivo: "Fulano Teste da Silva assinou" } as any } }, decisoes: dec }, textos, ["Fulano Teste da Silva"]);
+t("resumo mostra as decisões e as folhas vistas", /ACEITO/.test(res({ [R]: "aceito" })) && /sem decisão/.test(res({})) && /visto: 1 de 2/.test(res({})), res({}));
+t("resumo não leva nome de pessoa", !/Fulano|Beltrana/.test(res({})));
 console.log(falhas ? `\n${falhas} falha(s)` : "\nTudo certo"); process.exit(falhas ? 1 : 0);
