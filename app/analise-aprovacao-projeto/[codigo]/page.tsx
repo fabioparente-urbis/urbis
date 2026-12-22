@@ -30,6 +30,7 @@ import { ehQueda, enfileirar, identificarUsuario, pendenciaDoProcesso } from "@/
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useParams, useRouter } from "next/navigation";
 import AvisoEnviadoSei from "@/components/mdp/AvisoEnviadoSei";
+import { marcarAviso, podeAvisar } from "@/lib/avisoIntervalo";
 import type {
   RelatorioImportado as RelatorioContraConferencia,
   AchadoImportado,
@@ -80,6 +81,8 @@ type Proposta = {
 };
 
 const ABA_OBS = "__OBS__";
+/** Avisos dos filtros e do SEI: no máximo um a cada 15 min por processo (Fábio, 22/12/2026). */
+const AVISO_MINUTOS = 15;
 
 /** Decisões da análise que não são resposta de item. Gravadas em `analises_mac.aceites`. */
 type Aceites = {
@@ -332,10 +335,22 @@ export default function AnaliseAprovacaoProjeto() {
    * `peek` só espia, `commit` consome — o commit só acontece depois do documento ficar pronto,
    * pra um erro na geração não queimar um número da faixa. */
   const [modalDespacho, setModalDespacho] = useState(false);
-  /* Aviso "configurar os filtros" (pedido do Fábio, 22/12/2026): aparece TODA vez que se chega ao MAC
-   * e só sai no botão — sem fechar por clique fora nem Esc. É só da tela: não grava nada. */
-  const [avisoFiltros, setAvisoFiltros] = useState(true);
-  useEffect(() => { setAvisoFiltros(true); }, [codigo]);
+  /* Aviso "configurar os filtros" (pedido do Fábio, 22/12/2026): ao chegar ao MAC, no máximo uma
+   * vez a cada 15 min por processo, e só sai no botão — sem fechar por clique fora nem Esc. */
+  const [avisoFiltrosDe, setAvisoFiltrosDe] = useState<string | null>(null);
+  const avisoFiltros = avisoFiltrosDe === codigo;
+  /* O aviso do SEI nunca fica em cima deste: só vem 10 s depois de fechar (Fábio, 22/12/2026). */
+  const [respiroSei, setRespiroSei] = useState(false);
+  useEffect(() => {
+    if (!respiroSei) return;
+    const t = setTimeout(() => setRespiroSei(false), 10_000);
+    return () => clearTimeout(t);
+  }, [respiroSei]);
+  useEffect(() => {
+    if (!podeAvisar(`filtros|${codigo}`, AVISO_MINUTOS)) return;
+    marcarAviso(`filtros|${codigo}`);
+    setAvisoFiltrosDe(codigo);
+  }, [codigo]);
   const barraFiltrosRef = useRef<HTMLDivElement | null>(null);
   const [numeroDespacho, setNumeroDespacho] = useState("");
   const [dataDespacho, setDataDespacho] = useState(() => new Date().toLocaleDateString("pt-BR"));
@@ -2983,7 +2998,7 @@ export default function AnaliseAprovacaoProjeto() {
 
   return (
     <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)]">
-      <AvisoEnviadoSei codigo={codigo} modo="popup" />
+      <AvisoEnviadoSei codigo={codigo} modo="popup" intervaloMin={AVISO_MINUTOS} segurar={avisoFiltros || respiroSei} />
       {avisoFiltros && (
         <div role="alertdialog" aria-modal="true" aria-labelledby="aviso-filtros-titulo"
           className="fixed inset-0 bg-black/60 flex items-center justify-center p-4" style={{ zIndex: 5000 }}>
@@ -2994,7 +3009,8 @@ export default function AnaliseAprovacaoProjeto() {
             </h2>
             <button autoFocus
               onClick={() => {
-                setAvisoFiltros(false);
+                setAvisoFiltrosDe(null);
+                setRespiroSei(true);
                 barraFiltrosRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
               }}
               className="w-full bg-[#2563EB] hover:opacity-90 text-white font-bold py-3 rounded-lg text-base">

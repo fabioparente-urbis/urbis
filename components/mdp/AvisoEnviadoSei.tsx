@@ -5,16 +5,26 @@
  * Modo "faixa" (LIP): aviso "NÃO ENVIADO" com botão para confirmar. Só aparece nos slots liberados.
  */
 import { useCallback, useEffect, useState } from "react";
+import { marcarAviso, podeAvisar } from "@/lib/avisoIntervalo";
 
 type Pend = { id: string; tipo: string; numero: string | null };
 const ROTULO: Record<string, string> = { despacho: "Despacho", interno: "Despacho interno", indeferimento: "Parecer de indeferimento", arquivamento: "Parecer de arquivamento" };
 const nome = (p: Pend) => `${ROTULO[p.tipo] ?? p.tipo}${p.numero ? ` nº ${p.numero}` : ""}`;
 
-export default function AvisoEnviadoSei({ codigo, modo }: { codigo: string; modo: "popup" | "faixa" }) {
+export default function AvisoEnviadoSei({ codigo, modo, intervaloMin, segurar = false }: {
+  codigo: string; modo: "popup" | "faixa";
+  /** Só no popup: ao ABRIR a tela, no máximo uma vez a cada N minutos por processo. Sem isto, sempre.
+   * Logo após emitir documento o popup aparece de qualquer jeito. */
+  intervaloMin?: number;
+  /** Outro aviso está na tela (ou acabou de sair): espera a vez, para não ficar um em cima do outro. */
+  segurar?: boolean;
+}) {
   const [pend, setPend] = useState<Pend[]>([]);
   const [fechado, setFechado] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
+  const [liberado, setLiberado] = useState<string | null>(null);
+  const nomeAviso = `sei|${codigo}`;
 
   const carregar = useCallback(async () => {
     if (!codigo) return;
@@ -28,10 +38,16 @@ export default function AvisoEnviadoSei({ codigo, modo }: { codigo: string; modo
   useEffect(() => { carregar(); }, [carregar]);
   useEffect(() => {
     // o registro no MDP é gravado em segundo plano: espera um instante antes de reconsultar
-    const h = () => { setFechado(false); setTimeout(carregar, 1500); setTimeout(carregar, 5000); };
+    const h = () => { setFechado(false); setLiberado(codigo); marcarAviso(nomeAviso); setTimeout(carregar, 1500); setTimeout(carregar, 5000); };
     window.addEventListener("urbis:documento-emitido", h);
     return () => window.removeEventListener("urbis:documento-emitido", h);
-  }, [carregar]);
+  }, [carregar, codigo, nomeAviso]);
+  const temPendente = pend.length > 0;
+  useEffect(() => {
+    if (modo !== "popup" || !intervaloMin || segurar || !temPendente || !podeAvisar(nomeAviso, intervaloMin)) return;
+    marcarAviso(nomeAviso);
+    setLiberado(codigo);
+  }, [modo, intervaloMin, segurar, temPendente, nomeAviso, codigo]);
 
   async function confirmar(id: string) {
     setSalvando(true); setErro("");
@@ -57,7 +73,7 @@ export default function AvisoEnviadoSei({ codigo, modo }: { codigo: string; modo
     );
   }
 
-  if (fechado) return null;
+  if (fechado || segurar || (intervaloMin && liberado !== codigo)) return null;
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.55)", zIndex: 10000, display: "flex", alignItems: "center", justifyContent: "center" }}>
       <style>{`@keyframes urbisPisca{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.55;transform:scale(1.03)}}`}</style>
