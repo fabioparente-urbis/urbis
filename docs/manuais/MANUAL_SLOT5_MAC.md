@@ -263,6 +263,10 @@ o Cadastro de Logradouros guarda nome sem acento, então sai "Av Anapolis", não
 
 ---
 
+**Rua e calçada separadas (22/12/2026).** A largura da **rua** vai só para o item da rua e a da **calçada** só
+para o item "Cotar largura da calçada". Antes, a da rua caía também na calçada, no carimbo e no item do
+levantamento in loco; ao abrir a análise, essa sobra é corrigida. Texto escrito por você não é trocado.
+
 ## 4. O motor de execução (`lib/mac-motor/slot5/`)
 
 ### 4.1 Infraestrutura de execução — tabelas
@@ -1696,7 +1700,7 @@ em "Encerrar e apagar". Apague também a conversa no ChatGPT.
 
 | Versão | Data | Mudança |
 |---|---|---|
-| 1.77 | 2026-12-22 | Seção 37: contra-análise guiada com o ChatGPT (kit com tarjas, rodadas conferidas, tira-teima). Os botões antigos de contra-conferência continuam |
+| 1.77 | 2026-12-22 | Seção 37: contra-análise guiada com o ChatGPT (kit com tarjas, rodadas conferidas, tira-teima). Os botões antigos de contra-conferência continuam. Seção 3.6: largura da calçada no item da calçada (recebia a da rua) |
 | 1.76 | 2026-12-22 | Seção 36: comercial com 2+ pavimentos e só uma forma de subir vai direto para Não Conforme; filtro "Sem rampa" deixa de retirar 7 itens que valem sem rampa |
 | 1.75 | 2026-12-22 | Seção 8.1: Controle de Etapas cita o nº do despacho das análises anteriores; linha "Obs. Ao analista" não é mais impressa |
 | 1.74 | 2026-12-22 | Seção 3.4: títulos de grupo, itens do checklist, filtro e modelo Word do despacho citam a IN 2/2025 no lugar da IN 8/2023 |
