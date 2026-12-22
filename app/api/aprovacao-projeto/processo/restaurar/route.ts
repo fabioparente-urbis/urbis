@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { autenticar, verificarOwnership } from '@/lib/auth'
+import { preservarForaDaFicha } from '@/lib/aprovacaoProjeto/preservarForaDaFicha'
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest) {
     // Verifica ownership do processo alvo do restore
     const { data: processo, error: erroProcesso } = await supabaseAdmin
       .from('processos')
-      .select('analista_id')
+      .select('analista_id, dados')
       .eq('id', evento.registro_id)
       .maybeSingle()
 
@@ -70,7 +71,8 @@ export async function POST(req: NextRequest) {
     const { error: erroUpdate } = await supabaseAdmin
       .from('processos')
       .update({
-        dados: dadosRestaurar,
+        // snapshot antigo pode não ter as vias: o que não é da ficha fica como está no banco
+        dados: preservarForaDaFicha(processo.dados, dadosRestaurar),
         atualizado_em: new Date().toISOString(),
       })
       .eq('id', evento.registro_id)

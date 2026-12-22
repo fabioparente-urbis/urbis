@@ -101,7 +101,7 @@ export async function POST(req: NextRequest) {
 
     let naoConformes: ItemNaoConforme[] = [];
     if (idsNaoConformes.length) {
-      const [{ data: itens }, { data: catalogo }] = await Promise.all([
+      const [{ data: itens, error: erroItens }, { data: catalogo }] = await Promise.all([
         supabaseAdmin
           .from("mac_checklist_itens").select("id, texto, grupo, ordem")
           .eq("modelo_id", modeloId).eq("ativo", true)
@@ -113,6 +113,8 @@ export async function POST(req: NextRequest) {
           .from("mac_checklist_itens").select("grupo, ordem")
           .eq("modelo_id", modeloId).eq("ativo", true).limit(2000),
       ]);
+      // Falha ao ler o checklist não pode virar "Não foram identificadas exigências" no documento.
+      if (erroItens) throw new Error(`não consegui ler as exigências do checklist (${erroItens.message})`);
       const ordemDoGrupo = new Map<string, number>();
       for (const c of (catalogo ?? []) as any[]) {
         const g = String(c.grupo ?? "");

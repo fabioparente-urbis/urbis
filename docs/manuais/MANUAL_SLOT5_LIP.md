@@ -1,6 +1,6 @@
 # Manual do LIP — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.78
+**Versão:** 1.79
 **Data:** 2026-12-22
 **Módulo:** LIP — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -1085,6 +1085,15 @@ gravação dupla — o segundo sai imediatamente.
 Vale para todos os slots: é a tela compartilhada, e aqui o comportamento anterior não muda para
 ninguém (o salvamento já existia em todos; só passou a acontecer mais cedo).
 
+**Salvar a ficha não apaga mais o que não é dela (22/12/2026).** As vias da tela Via / Logradouro e quatro
+campos internos da leitura (`ehTerreo`, `temVagasExigidas`, `divergenciasChaves`,
+`declaradoMasNaoEntregueChaves`) moram no mesmo registro da ficha, mas a ficha não os conhece. Reabrir o LIP e
+mudar um campo apagava tudo isso, e a trava de emissão do MAC voltava a bloquear. Agora eles ficam
+(`lib/aprovacaoProjeto/preservarForaDaFicha.ts`), também ao restaurar uma versão. Três cuidados: se você mudar o nº
+de pavimentos ou as vagas exigidas, o campo interno calculado deles cai; ao aceitar uma leitura nova sem
+divergência, a divergência antiga sai; e "Limpar LIP" zera a ficha, mas **mantém as vias**. O que já tinha sido
+apagado antes não volta sozinho: salve as vias de novo ou releia a pasta.
+
 ---
 
 ## 19. Térreo e vagas — 2 campos internos novos + deep link do Mapa Fácil (26/08/2026)
@@ -1455,6 +1464,7 @@ Processo já lido só recebe os novos campos quando a pasta for lida de novo ou 
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.79 | 2026-12-22 | Seção 18: salvar ou restaurar a ficha não apaga mais as vias nem os campos internos da leitura. Conferido contra o MAC (EIT/EIV com vários CNAEs; despacho só com gravação confirmada) |
 | 1.78 | 2026-12-22 | Seção 34: aba ART com número e volume da ART/RRT da caixa separados em projeto e execução, preenchidos pela leitura da pasta |
 | 1.77 | 2026-12-22 | Nenhuma mudança na ficha — conferido contra o MAC da mesma data (seção 3): avisos limitados a 15 minutos. A faixa "NÃO ENVIADO AO SEI" do LIP continua fixa |
 | 1.76 | 2026-12-22 | Nenhuma mudança na ficha — conferido contra o MAC da mesma data (seção 37): a contra-análise com o ChatGPT lê os valores da ficha, sem nomes nem contatos, e só avisa o que diverge; quem corrige é o analista. O laudo passa a exigir a verificação das vias (MAC, seção 3.6) |

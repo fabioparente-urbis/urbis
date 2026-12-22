@@ -71,7 +71,8 @@ const doSlot2ParaSlot5 = (s: string) => s
   .replaceAll("Aceite SEI", "Aprovação de Projeto")
   .replaceAll("Slot 2", "Slot 5").replaceAll("slot2", "slot5");
 const DO_SLOT2 = ["lip/estrutura", "lip/s1", "lip/s2", "lip/s3/status", "lip/s4", "lip/registrar-evento", "lip/legenda-foto",
-  "processo/carregar", "processo/historico", "processo/restaurar", "processo/importar-lip", "processo/exportar-lip"];
+  // processo/restaurar saiu em 22/12/2026: no Slot 5 ela preserva as vias (ver testar_slot5_tres_graves.mts).
+  "processo/carregar", "processo/historico", "processo/importar-lip", "processo/exportar-lip"];
 for (const r of DO_SLOT2) {
   const a = semComentario(ler(`app/api/aprovacao-projeto/${r}/route.ts`));
   const b = semComentario(doSlot2ParaSlot5(ler(`app/api/aceite-sei/${r}/route.ts`)));

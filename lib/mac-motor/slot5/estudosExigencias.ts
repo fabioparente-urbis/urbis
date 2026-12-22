@@ -70,18 +70,27 @@ function soDigitos(v?: string | null) {
  * não é terminal...), transformando FALTA DE DADO em dispensa automática — exatamente o que a
  * regra do Slot 5 proíbe. Placeholder agora vale o mesmo que CNAE ausente: "sem dado". */
 export function cnaeEhPlaceholder(cnae: string | null | undefined) {
-  const d = soDigitos(cnae);
-  if (!d) return false;
   // Só zeros, ou zeros seguidos de um único dígito (000000008, 00000000, 0...) — nenhum CNAE real
   // começa com zero: a seção A da CNAE começa em 01.
-  return /^0+\d?$/.test(d);
+  return listaDeCnaes(cnae).some((d) => /^0+\d?$/.test(d));
+}
+
+/** O Uso do Solo com várias atividades grava todas no mesmo campo ("478140000 / 471130200"). Até
+ * 22/12/2026 os dígitos eram colados num número só e apenas a PRIMEIRA atividade contava: supermercado
+ * em segundo lugar saía dispensado de EIT/EIV. A barra de dentro do CNAE ("4711-3/02") não separa. */
+export function listaDeCnaes(cnae: string | null | undefined): string[] {
+  const texto = String(cnae ?? "");
+  const partes = texto.split(/\s+\/\s*|\/(?=\s*\d{2}\.?\d{2})|[,;|\n]|\s+(?=\d)/).map(soDigitos).filter((d) => d.length >= 5);
+  const tudo = soDigitos(texto);
+  return partes.length ? partes : tudo ? [tudo] : [];
 }
 
 function ehAtividade(cnae: string | null | undefined, prefixos: string[]) {
-  const d = soDigitos(cnae);
-  if (!d) return null;                       // sem CNAE não dá para afirmar nem negar
+  const lista = listaDeCnaes(cnae);
+  if (!lista.length) return null;            // sem CNAE não dá para afirmar nem negar
+  if (lista.some((d) => prefixos.some((p) => d.startsWith(p)))) return true; // basta UMA atividade
   if (cnaeEhPlaceholder(cnae)) return null;  // código de preenchimento também não afirma nem nega
-  return prefixos.some((p) => d.startsWith(p));
+  return false;
 }
 
 function numero(v?: number | null) {
@@ -182,9 +191,9 @@ export function avaliarEstudos(d: DadosEstudos): Gatilho[] {
     veredito: terminal === null ? "sem_dado" : terminal ? "exigido" : "dispensado",
     conta: terminal === null
       ? (cnaeEhPlaceholder(d.cnae)
-        ? `o Uso do Solo não define a atividade (código ${soDigitos(d.cnae)} — "sem uso definido")`
+        ? `o Uso do Solo não define a atividade (código ${listaDeCnaes(d.cnae).join(" / ")} — "sem uso definido")`
         : "falta o CNAE no Uso do Solo")
-      : `CNAE ${soDigitos(d.cnae) || "—"}`,
+      : `CNAE ${listaDeCnaes(d.cnae).join(" / ") || "—"}`,
   });
 
   g.push({
@@ -193,9 +202,9 @@ export function avaliarEstudos(d: DadosEstudos): Gatilho[] {
     veredito: aerodromo === null ? "sem_dado" : aerodromo ? "exigido" : "dispensado",
     conta: aerodromo === null
       ? (cnaeEhPlaceholder(d.cnae)
-        ? `o Uso do Solo não define a atividade (código ${soDigitos(d.cnae)} — "sem uso definido")`
+        ? `o Uso do Solo não define a atividade (código ${listaDeCnaes(d.cnae).join(" / ")} — "sem uso definido")`
         : "falta o CNAE no Uso do Solo")
-      : `CNAE ${soDigitos(d.cnae) || "—"}`,
+      : `CNAE ${listaDeCnaes(d.cnae).join(" / ") || "—"}`,
   });
 
   // ── EIV — LC 349/2022, art. 262 e Lei 11.127/2024, art. 5º ────────────────────────────────
