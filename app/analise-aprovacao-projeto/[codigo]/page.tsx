@@ -14,6 +14,9 @@
  */
 
 import { FILTROS_TEMA, type FiltroTema } from "@/lib/mac-motor/slot5/temas";
+import {
+  avaliarAcessoVertical, FONTE_ACESSO_VERTICAL, ITEM_ACESSO_VERTICAL, podeMarcarAcesso, type DadosAcesso,
+} from "@/lib/mac-motor/slot5/acessoVertical";
 import { LIMITE_ANALISES_PADRAO } from "@/lib/macLimiteAnalisesSlots";
 import { usePularAnalise } from "@/components/mac/usePularAnalise";
 import ModalPularAnalise from "@/components/mac/ModalPularAnalise";
@@ -320,7 +323,9 @@ function itensDoTema(itens: Item[], f: FiltroTema, manual: Record<string, string
       return (it: Item) => alvo.has(it.id);
     }
     const extras = new Set(f.idsExtras ?? []);
-    return (it: Item) => extras.has(it.id) || f.termos.some((termo) => itemCitaTermo(it.texto, termo));
+    const fora = new Set(f.idsFora ?? []);
+    return (it: Item) => !fora.has(it.id)
+      && (extras.has(it.id) || f.termos.some((termo) => itemCitaTermo(it.texto, termo)));
   })();
   return itens.filter((it) => (manual[it.id] ? manual[it.id] === meu : base(it)));
 }
@@ -502,6 +507,7 @@ export default function AnaliseAprovacaoProjeto() {
    * pátio desenhado, capacidade de reunião, alunos por turno). Os manuais ficam por processo no
    * navegador, como a unidade territorial. */
   const [lipEstudos, setLipEstudos] = useState<DadosEstudos | null>(null);
+  const [lipAcesso, setLipAcesso] = useState<DadosAcesso | null>(null);
   const [manuais, setManuais] = useState<ManuaisEstudos>(
     { areaDepositoProducao: "", areaPatioProjetada: "", atividadeAnexoI: false, areaAdministrativa: "", capacidadeReuniao: "", alunosPorTurno: "" });
   // Lista aberta a partir de um número clicável do painel (ex.: "Pendentes"). Clicar num item
@@ -2055,6 +2061,7 @@ export default function AnaliseAprovacaoProjeto() {
       .then((d) => {
         if (!d?.ok) return;
         setLipEstudos(d.lip as DadosEstudos);
+        setLipAcesso((d.acesso as DadosAcesso) ?? null);
         // Fallback do fallback: só entra se o analista/aceite/navegador não já tiverem preenchido.
         if (!unidadeTerritorialRef.current) {
           const doLip = d?.campos?.unidadeTerritorialDoUsoDoSolo?.valor;
@@ -2278,6 +2285,34 @@ export default function AnaliseAprovacaoProjeto() {
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [carregando, lipEstudos, itensChecklist]);
+
+  /* Comercial com 2+ pavimentos e uma única forma de subir: vai direto para NÃO CONFORME, com a
+   * observação pronta (pedido do Fábio, 22/12/2026). Nunca troca marca manual nem mexe em análise
+   * que já tem despacho ou parecer. */
+  const acessoAplicado = useRef(false);
+  useEffect(() => {
+    if (carregando || !lipAcesso || acessoAplicado.current) return;
+    const item = itensChecklist.find((i) => i.id === ITEM_ACESSO_VERTICAL);
+    if (!item) return;
+    acessoAplicado.current = true;
+    const v = avaliarAcessoVertical(lipAcesso);
+    const est = estadoRef.current;
+    const encerrada = !!(analise?.numero_despacho || (analise as any)?.numero_parecer);
+    if (!podeMarcarAcesso(est.fontes[item.id], est.observacoesPorItem[item.id], encerrada)) return;
+    if (v.veredito === "sem_dado" && (lipAcesso.pavimentos ?? 0) > 1) {
+      notificar(`⚠ Acesso vertical: ${v.porQue}. Confira se há elevador ou plataforma.`);
+      return;
+    }
+    if (v.veredito !== "exigido") return;
+    aplicarEstado({
+      marcas: { ...est.marcas, [item.id]: "nao_conforme" },
+      fontes: { ...est.fontes, [item.id]: `${FONTE_ACESSO_VERTICAL} — ${v.porQue}` },
+      observacoesPorItem: { ...est.observacoesPorItem, [item.id]: v.observacao ?? "" },
+    });
+    void salvar(true);
+    notificar(`⚠ Acesso vertical: ${v.porQue}. Marquei NÃO CONFORME no item da NBR 9050 (6.3) — confira.`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [carregando, lipAcesso, itensChecklist]);
 
   /** Escreve a conta na observação de cada item, sem marcar status nenhum. */
   async function escreverNosItens(titulo: string, itens: Item[], porQue: string) {

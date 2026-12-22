@@ -15,6 +15,8 @@ export type FiltroTema = {
    * ao tema mas não cita a sigla — tipicamente a continuação de uma lista, onde só a primeira
    * linha nomeia o assunto e as seguintes seguem só com "inc. VI e VII". */
   idsExtras?: string[];
+  /** Item que cita a palavra mas NÃO pertence ao tema: nunca sai por este filtro. */
+  idsFora?: string[];
 };
 
 export const FILTROS_TEMA: FiltroTema[] = [
@@ -147,6 +149,17 @@ export const FILTROS_TEMA: FiltroTema[] = [
     // estacionamento e 6 da NBR 9050, então a distinção importa antes de marcar.
     tema: "rampa desenhada no projeto — de veículos (garagem) ou de acessibilidade",
     termos: ["RAMPA", "RAMPAS"],
+    /* 22/12/2026 (48618): citam "rampa" mas valem sem ela — o filtro escondia a falta de elevador
+     * e o tamanho das vagas (título "RAMPAS: vide Anexo XVII", conteúdo de vaga). */
+    idsFora: [
+      "65ba861c-aac2-4a24-8d5a-504d0604fa17", // duas formas de deslocamento vertical (6.3)
+      "36e827bf-b5e8-4e08-bc89-3013eb627c3d", // inclinação do piso
+      "182abd45-de1f-4cd1-accf-0e35728226f2", // circulação, manobra e estacionamento livres
+      "b7540caf-a383-462a-864b-54acfebc47da", // tamanho da vaga P
+      "d4350469-258f-46b3-8ec6-7a3c23134826", // tamanho da vaga M
+      "c6b5891a-ac71-44be-a21c-e22ef974f637", // tamanho da vaga G
+      "f475b1e9-9c87-43f7-9625-f28d5c592857", // vaga acessível
+    ],
     explica: "o projeto não tem rampa",
   },
   {
