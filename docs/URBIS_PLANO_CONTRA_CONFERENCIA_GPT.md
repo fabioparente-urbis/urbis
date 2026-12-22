@@ -1,6 +1,6 @@
 # Plano: contra-conferência com o ChatGPT nos Slots 1, 2 e 5 (depois 3 e 4)
 
-**Versão:** 0.3 · **Data:** 22/12/2026 · **Status:** APROVADO pelo Fábio em 22/12/2026, e etapa 1 (ajustes do Slot 5) implementada no PR 117. Falta a etapa 0, o teste real no 48618.
+**Versão:** 0.4 · **Data:** 22/12/2026 · **Status:** APROVADO pelo Fábio em 22/12/2026, e etapas 1, 3, 4 e 5 escritas (Slot 5 no PR 117, Slot 2 no PR 118, Slot 1 no PR 119 com o botão desligado). Nada foi ao ar. Faltam os testes com processo real e com o ChatGPT de verdade.
 
 **Pedido:** "CRIA UMA NOVA CONVERSA PRA FAZERMOS A CONTRA CONFERENCIA COM O CHAT GPT PRA TODOS OS SLOTS... VAI
 SUBSTITUIR A QUE EXISTE HOJE..... ESTUDE UM PLANO PRO SLOT 1, 2 E 5.... AI A GENTE COPIA DO 1 PRO 3 E DO 2 PRO 4".
@@ -256,6 +256,9 @@ Cada etapa é um PR pequeno, com teste, registro no OBS COD e linha de Mobile. S
 | **5. Slot 1** | Cópia adaptada, com autorização própria | Placar no 24.5.000028498-2; despacho de prévia igual antes e depois; "Recusar todas IA" não apaga o aceite |
 | **6. Slot 4**, depois **7. Slot 3** | Cópias | Teste de isolamento entre slots e um processo PED real |
 
+**Feito em 22/12/2026:** etapas 1, 3, 4 e 5, testadas só com dados inventados. A coluna "prova" continua em aberto nas três.
+Para ver o do Slot 1, o Administrador abre o MAC com `contra=1` no endereço.
+
 **Enquanto não for aprovado, o botão do Slot 1 fica desligado** para que publicar não mude a rotina dele.
 
 ### O placar
@@ -301,13 +304,12 @@ sei se existe uma. Vale o Fábio confirmar.
 | 3 | Matrícula continua fora, digitando as medidas? | Sim, nos três slots |
 | 4 | Aceita cobrir à mão as folhas escaneadas? | Sim, com o retângulo no próprio URBIS. A alternativa é não mandar essas folhas, e a prova do Aceite ficaria de fora |
 
-O Slot 1 terá um pedido de autorização próprio, na hora dele.
+O Slot 1 foi autorizado em 22/12/2026 ("PODE") só para ser criado, com o botão desligado. Ligar para os analistas depende de novo ok.
 
 ## 11. Mobile
 
-Sem impacto. A contra-conferência é só do computador, muda marca do checklist e nunca entra em `/api/mobile/*`. As rotas
-novas exigem login e só leem a ficha, sem nome de contato nem CPF. A exceção é o nome do proprietário, que vai apenas para
-a tela saber o que cobrir. ✅
+Sem impacto. A contra-conferência é só do computador, muda marca do checklist e nunca entra em `/api/mobile/*`. Não
+foram criadas rotas novas: a tela lê a ficha pela mesma rota que o MAC de cada slot já usa. ✅
 
 ## 12. Achados fora deste plano (não mexi)
 
@@ -316,6 +318,10 @@ a tela saber o que cobrir. ✅
 2. **"Recusar todas IA" nos Slots 1 e 2:** item que veio da IA e o analista corrigiu à mão volta a contar como "não
    aceito", e o botão apaga a correção. ✅ (lido no código dos dois slots; não testado na tela)
 3. **ART no Aceite:** a regra de 17/09 continua no código (seção 6).
+4. **"Salvo" sem conferir, nos Slots 1 e 2:** ao gravar uma análise que já existe, a tela não olha a resposta do servidor. Se ele
+   recusar, aparece "Salvo" do mesmo jeito. ✅ (lido no código). A contra-conferência não depende disso: usa gravação própria.
+5. **Teste antigo do Slot 1:** `testar_slot1_lip_proprio` acusa diferença entre as leituras P3 dos Slots 1 e 3. Vem do ajuste de
+   12/11 feito só no Slot 1. ✅ Falta decidir se o Slot 3 recebe o mesmo ajuste ou se o teste é atualizado.
 
 ## Histórico de versões
 
@@ -324,3 +330,4 @@ a tela saber o que cobrir. ✅
 | 0.1 | 22/12/2026 | Estudo inicial |
 | 0.2 | 22/12/2026 | Plano aprovado como recomendado (seção 10). O Slot 1 continua dependendo de autorização própria |
 | 0.3 | 22/12/2026 | O Fábio mandou começar a implementar antes do teste: etapa 1 feita no PR 117. A antiga (etapa 2) só sai depois do teste no 48618 |
+| 0.4 | 22/12/2026 | O Fábio autorizou criar os Slots 2 e 1 antes do teste no 48618: PRs 118 e 119, o do Slot 1 com o botão desligado |
