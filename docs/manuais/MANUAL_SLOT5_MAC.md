@@ -1,6 +1,6 @@
 # Manual do MAC — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.76
+**Versão:** 1.77
 **Data:** 2026-12-22
 **Módulo:** MAC — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -1669,10 +1669,34 @@ Código: `lib/mac-motor/slot5/acessoVertical.ts`; teste `scripts/testar_acesso_v
 
 ---
 
+## 37. Contra-análise com o ChatGPT, passo a passo (22/12/2026)
+
+Botão **🤖 Contra-análise com o ChatGPT**, na coluna de ações. Use com o checklist respondido e **antes** de gerar o
+documento. Você usa o seu ChatGPT, no site; o URBIS diz o que fazer em cada passo.
+
+1. **Preparar.** Escolha a pasta e confira os arquivos marcados. Matrícula, CNH, contrato social, procuração e
+   parecidos ficam 🔒 e não vão. Digite as medidas do lote que estão na matrícula. O URBIS monta o **kit**: imagens
+   das folhas, com tarja em CPF, e-mail, telefone e nos nomes que você listar. Prancha grande vai inteira e em 6
+   ampliações. **Abra o kit e confira**: em folha digitalizada, carimbo ou assinatura em imagem, o URBIS não
+   consegue achar o que cobrir. O nome do autor e do responsável técnico aparece de propósito.
+2. **Abrir o ChatGPT.** Desligue "Melhorar o modelo para todos", abra conversa nova fora de Projeto e anexe só o kit.
+3. **Perguntar.** Copie a mensagem, envie, copie a resposta e cole. A primeira rodada prova quais folhas ele viu, por
+   códigos que só existem desenhados na imagem. Depois vêm, nesta ordem: suas exigências, filtros, itens sem
+   resposta, itens tirados sem filtro, ficha do LIP e conformes. O que ele pular, o URBIS cobra. Pode parar no meio.
+4. **Decidir.** Só aparecem as divergências, as mais graves primeiro. O URBIS procura no PDF o trecho citado:
+   achou, achou em outra folha, não achou, ou "só você consegue conferir". Sem trecho confirmado, o botão só abre
+   depois de "Conferi no documento". O **tira-teima** repete a pergunta em conversa nova.
+
+**Limites.** Trecho encontrado prova que o texto existe, não que a conclusão está certa: a decisão é sua. Nada é
+marcado sozinho. Filtro ou valor de ficha apontado como errado só avisa; você corrige no MAC ou no LIP. Análise com
+despacho ou parecer emitido abre só para consulta. As respostas ficam 7 dias neste computador e saem ao deslogar ou
+em "Encerrar e apagar". Apague também a conversa no ChatGPT.
+
 ## Histórico de versões
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.77 | 2026-12-22 | Seção 37: contra-análise guiada com o ChatGPT (kit com tarjas, rodadas conferidas, tira-teima). Os botões antigos de contra-conferência continuam |
 | 1.76 | 2026-12-22 | Seção 36: comercial com 2+ pavimentos e só uma forma de subir vai direto para Não Conforme; filtro "Sem rampa" deixa de retirar 7 itens que valem sem rampa |
 | 1.75 | 2026-12-22 | Seção 8.1: Controle de Etapas cita o nº do despacho das análises anteriores; linha "Obs. Ao analista" não é mais impressa |
 | 1.74 | 2026-12-22 | Seção 3.4: títulos de grupo, itens do checklist, filtro e modelo Word do despacho citam a IN 2/2025 no lugar da IN 8/2023 |

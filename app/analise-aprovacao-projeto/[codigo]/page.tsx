@@ -13,6 +13,7 @@
  * do LIP + texto dos PDFs guardado no MHD) e marca sozinho os grupos que não se aplicam.
  */
 
+import ContraAnaliseGpt, { type DecisaoContraAnalise } from "@/components/aprovacaoProjeto/ContraAnaliseGpt";
 import { FILTROS_TEMA, type FiltroTema } from "@/lib/mac-motor/slot5/temas";
 import {
   avaliarAcessoVertical, FONTE_ACESSO_VERTICAL, ITEM_ACESSO_VERTICAL, podeMarcarAcesso, type DadosAcesso,
@@ -551,6 +552,7 @@ export default function AnaliseAprovacaoProjeto() {
   const [ccImportando, setCcImportando] = useState(false);
   const [ccRelatorio, setCcRelatorio] = useState<RelatorioContraConferencia | null>(null);
   const [ccPainel, setCcPainel] = useState(false);
+  const [contraGptAberta, setContraGptAberta] = useState(false);
   const [ccDecisoes, setCcDecisoes] = useState<Record<string, "aceito" | "recusado">>({});
 
   const [proposta, setProposta] = useState<Proposta | null>(null);
@@ -2233,6 +2235,19 @@ export default function AnaliseAprovacaoProjeto() {
     setCcDecisoes((p) => ({ ...p, [a.item]: "aceito" }));
     await salvar(true);
     notificar(`Item ${a.item} → ${ESTILO[a.euDigo as Status].rotulo}.`);
+  }
+
+  /** Decisão do analista na contra-análise guiada: grava a marca e, na exigência, o texto dele. */
+  async function aceitarContraAnalise(d: DecisaoContraAnalise) {
+    if (analise?.numero_despacho || analise?.numero_parecer) return;
+    const est = estadoRef.current;
+    aplicarEstado({
+      marcas: { ...est.marcas, [d.itemId]: d.status },
+      fontes: { ...est.fontes, [d.itemId]: d.fonte },
+      ...(d.observacao ? { observacoesPorItem: { ...est.observacoesPorItem, [d.itemId]: d.observacao } } : {}),
+    });
+    await salvar(true);
+    notificar(`Item ${d.ref} → ${ESTILO[d.status].rotulo}.`);
   }
 
   function recusarAchado(a: AchadoImportado) {
@@ -4238,6 +4253,12 @@ export default function AnaliseAprovacaoProjeto() {
             webkitdirectory="" directory=""
             onChange={(e) => { const fs = Array.from(e.target.files ?? []); if (fs.length) void lerPastaIA(fs); e.target.value = ""; }} />
 
+          <button onClick={() => setContraGptAberta(true)} disabled={!analise}
+            className="w-full bg-[#7C3AED] hover:opacity-90 disabled:opacity-50 text-white font-bold py-2.5 rounded-lg text-sm transition-colors"
+            title="Passo a passo: o URBIS prepara o kit, dá cada mensagem pronta e confere as respostas do ChatGPT">
+            🤖 Contra-análise com o ChatGPT
+          </button>
+
           {/* Contra-conferência: sai daqui pra uma IA de fora e volta pelo botão de importar. */}
           <button onClick={() => { if (ccPrompt) setCcInstrucoesAberto(true); else void gerarContraConferencia(); }}
             disabled={ccGerando}
@@ -4717,6 +4738,12 @@ export default function AnaliseAprovacaoProjeto() {
         </div>
       )}
 
+      {contraGptAberta && analise && (
+        <ContraAnaliseGpt
+          uid={uidOffline} codigo={codigo} itens={itensChecklist} marcas={marcas} fontes={fontes} observacoesPorItem={observacoesPorItem}
+          analise={{ id: analise.id, numero: analise.numero_analise, documento: analise.numero_despacho || analise.numero_parecer || null }}
+          salvarAntes={() => salvar(true)} aoAceitar={aceitarContraAnalise} aoFechar={() => setContraGptAberta(false)} />
+      )}
       {ccInstrucoesAberto && ccPrompt && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
           <div className="bg-[var(--bg-card)] border border-[#7C3AED] rounded-xl p-6 w-full max-w-2xl shadow-2xl max-h-[90vh] overflow-y-auto">
