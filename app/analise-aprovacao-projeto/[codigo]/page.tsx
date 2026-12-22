@@ -13,6 +13,7 @@
  * do LIP + texto dos PDFs guardado no MHD) e marca sozinho os grupos que não se aplicam.
  */
 
+import { FILTROS_TEMA, type FiltroTema } from "@/lib/mac-motor/slot5/temas";
 import { LIMITE_ANALISES_PADRAO } from "@/lib/macLimiteAnalisesSlots";
 import { usePularAnalise } from "@/components/mac/usePularAnalise";
 import ModalPularAnalise from "@/components/mac/ModalPularAnalise";
@@ -251,178 +252,6 @@ function vereditoDeUnidade(texto: string, minha: string): "outra" | "minha" | "e
   return citadas.includes(minha) ? "minha" : "outra";
 }
 
-/* --- Filtros de tema (marcados pelo analista ou diagnosticados na leitura) ----------------------
- * Cada um responde a uma pergunta de sim/não sobre o processo. Marcado = o tema NÃO existe aqui,
- * então todo item do checklist que trata dele sai da análise (Não se Aplica, azul).
- * Os termos casam por palavra inteira e sem acento — "MILITAR" sozinho não entra na lista porque
- * casaria com "CORPO DE BOMBEIROS MILITAR", que é nota de carimbo de todo projeto. */
-type FiltroTema = {
-  id: string; rotulo: string; tema: string; termos: string[]; explica: string;
-  /** Quando presente, ignora `termos` e usa exatamente estes ids — para os casos em que o texto
-   * sozinho não separa um item do outro (ex.: os três itens de "Opção 1/2/3" do índice
-   * paisagístico citam Art. 192 duas vezes; casar por palavra pegaria os dois). */
-  idsExplicitos?: string[];
-  /** SOMA aos `termos` (ao contrário de `idsExplicitos`, que substitui). Para o item que pertence
-   * ao tema mas não cita a sigla — tipicamente a continuação de uma lista, onde só a primeira
-   * linha nomeia o assunto e as seguintes seguem só com "inc. VI e VII". */
-  idsExtras?: string[];
-};
-
-const FILTROS_TEMA: FiltroTema[] = [
-  {
-    id: "aeroportuaria",
-    rotulo: "🛫 Sem zona aeroportuária",
-    tema: "terreno em zona aeroportuária (exige De Acordo da COMAER / ICA / ANAC)",
-    termos: ["COMAER", "AERONAUTICA", "AEROPORTUARIA", "AEROPORTUARIAS", "AEROPORTO", "ANAC", "AERODROMO", "ICA"],
-    explica: "o terreno não está em zona aeroportuária — cai o que depende de COMAER/ICA/ANAC",
-  },
-  {
-    id: "central",
-    rotulo: "🏛️ Não é Setor Central",
-    tema: "terreno no Setor Central",
-    // "SETORES CENTRAL" cobre "Nos setores Central e Campinas"; "SETOR CENTRAL" cobre o singular.
-    termos: ["SETOR CENTRAL", "SETORES CENTRAL"],
-    explica: "o terreno não fica no Setor Central",
-  },
-  {
-    id: "campinas",
-    rotulo: "🏛️ Não é Setor Campinas",
-    tema: "terreno no Setor Campinas",
-    termos: ["CAMPINAS"],
-    explica: "o terreno não fica no Setor Campinas",
-  },
-  {
-    // "Setor Sul" no checklist aparece nos DOIS sentidos: ord=174 é a regra QUE VALE pra quem
-    // está no Setor Sul; ord=119/120/186 são regras que valem pra quem NÃO ESTÁ ("EXCETO SETOR
-    // SUL") — um filtro por palavra pegaria os quatro e inverteria o sentido dos três últimos.
-    // Por isso só o item certo, por id.
-    id: "sul",
-    rotulo: "🏛️ Não é Setor Sul",
-    tema: "terreno no Setor Sul",
-    termos: [],
-    idsExplicitos: ["ccdad59c-b515-4164-9ce9-c3f70e415630"],
-    explica: "o terreno não fica no Setor Sul",
-  },
-  {
-    id: "eit",
-    rotulo: "🚦 Sem EIT",
-    tema: "empreendimento sujeito a Estudo de Impacto de Trânsito (EIT/RIT)",
-    termos: ["EIT", "RIT", "IMPACTO DE TRANSITO"],
-    /* Continuação da lista de polos geradores do Art. 267: a primeira linha diz "EIT. Considerar
-     * os seguintes empreendimentos...", e estas seguem só com o inciso, sem repetir a sigla.
-     * Ficavam órfãs quando o filtro do banco "S/ EIT E EIV" foi desativado (26/08/2026). */
-    idsExtras: [
-      "1406b3ce-cc6f-4a9e-b7d9-13a461b7e309", // Ceasa/supermercado > 2.000 m², inc. III
-      "1d9b3b42-7e77-49af-8f0f-be57f553751e", // terminal de cargas/passageiros, estação, inc. VI e VII
-      "7172db39-b89e-4302-8bff-02d0c713861d", // Ceasa/supermercado >= 2.000 m², inc. IV
-      "aef26efc-8275-4e59-abcc-adfc8c1a32c0", // aeródromo, heliporto, heliponto, inc. VII
-    ],
-    explica: "o empreendimento não é polo gerador de tráfego pelos limites da Lei 10.977/2023",
-  },
-  {
-    id: "eiv",
-    rotulo: "🏘️ Sem EIV",
-    tema: "empreendimento sujeito a Estudo de Impacto de Vizinhança (EIV/RIV)",
-    termos: ["EIV", "RIV", "IMPACTO DE VIZINHANCA"],
-    // Continuação da lista do Art. 262 ("Estarão sujeitos ao EIV: ..."), sem repetir a sigla.
-    idsExtras: ["df12a5c6-b8ee-4802-80b2-39e0a09ff12b"], // operação urbana e lei específica, inc. VIII e IX
-    explica: "o empreendimento não atinge os limites do art. 262 da LC 349/2022",
-  },
-  {
-    id: "macroprojeto",
-    rotulo: "🏗️ Não é macroprojeto",
-    tema: "empreendimento classificado como macroprojeto",
-    termos: ["MACROPROJETO", "MACROPROJETOS"],
-    explica: "o empreendimento não é macroprojeto",
-  },
-  {
-    // Os 3 itens de "Opção 1/2/3" do índice paisagístico (ÍTEM 19) — a lei dá três caminhos pra
-    // atender o mesmo requisito, o projeto só precisa atender UM. Marcar a opção usada tira as
-    // outras duas da análise. Por id, não por texto: os três citam Art. 192/85 em comum.
-    id: "ip_opcao_1",
-    rotulo: "🌿 IP Opção 1",
-    tema: 'índice paisagístico atendido pela Opção 1 (Art. 192 LC 349/2022 — 15% permeável)',
-    termos: [],
-    idsExplicitos: ["32451fec-cde2-4a00-81e7-e41bebea0a42", "04085d11-3204-4795-93c5-0e64f0423ff9"],
-    explica: "atendido pela Opção 1 — as opções 2 e 3 não se aplicam",
-  },
-  {
-    id: "ip_opcao_2",
-    rotulo: "🌿 IP Opção 2",
-    tema: 'índice paisagístico atendido pela Opção 2 (Art. 192 LC 349/2022 — 15%/10%/não permeável)',
-    termos: [],
-    idsExplicitos: ["7f6ae634-2db2-4e10-9ad5-dd9fe70256c2", "04085d11-3204-4795-93c5-0e64f0423ff9"],
-    explica: "atendido pela Opção 2 — as opções 1 e 3 não se aplicam",
-  },
-  {
-    id: "ip_opcao_3",
-    rotulo: "🌿 IP Opção 3",
-    tema: 'índice paisagístico atendido pela Opção 3 (Art.85 LC 364/2023 — 25% não permeável)',
-    termos: [],
-    idsExplicitos: ["7f6ae634-2db2-4e10-9ad5-dd9fe70256c2", "32451fec-cde2-4a00-81e7-e41bebea0a42"],
-    explica: "atendido pela Opção 3 — as opções 1 e 2 não se aplicam",
-  },
-  {
-    id: "carga",
-    rotulo: "🚚 Sem carga e descarga",
-    tema: "pátio de carga e descarga exigido para o empreendimento",
-    termos: ["CARGA E DESCARGA", "CARGA/DESCARGA", "DOCA", "DOCAS"],
-    explica: "o empreendimento não é obrigado a ter pátio de carga e descarga",
-  },
-  {
-    id: "gaveta",
-    rotulo: "🅿️ Não tem vaga de gaveta",
-    tema: "vaga de gaveta (vaga atrás de outra, dependente de manobra) no projeto",
-    termos: ["GAVETA", "GAVETAS"],
-    explica: "o projeto não tem vaga de gaveta",
-  },
-  {
-    id: "manobrista",
-    rotulo: "🧑‍✈️ Sem manobrista",
-    tema: "manobrista no projeto",
-    termos: ["MANOBRISTA", "MANOBRISTAS"],
-    explica: "o projeto não tem manobrista",
-  },
-  {
-    id: "planta_popular",
-    rotulo: "🏠 Não é Planta Popular",
-    tema: "projeto de Planta Popular",
-    termos: ["PLANTA POPULAR"],
-    explica: "o projeto não é de Planta Popular",
-  },
-  {
-    id: "rampa",
-    rotulo: "🪜 Sem rampa",
-    // Um tema só, como o Fábio pediu: a resposta é "não" quando o projeto não tem rampa NENHUMA —
-    // nem de veículos (garagem) nem de acessibilidade. Dos 15 itens alcançados, 6 são de
-    // estacionamento e 6 da NBR 9050, então a distinção importa antes de marcar.
-    tema: "rampa desenhada no projeto — de veículos (garagem) ou de acessibilidade",
-    termos: ["RAMPA", "RAMPAS"],
-    explica: "o projeto não tem rampa",
-  },
-  {
-    id: "lazer",
-    rotulo: "🏊 Sem área de lazer",
-    tema: "área de lazer no projeto (piscina, playground, quadra, salão de festas)",
-    termos: ["LAZER", "RECREACAO", "PLAYGROUND", "PISCINA", "PISCINAS", "DECKS", "DUCHAS",
-             "QUADRA ESPORTIVA", "SALAO DE FESTAS", "ESPORTES"],
-    explica: "o projeto não tem área de lazer",
-  },
-  {
-    id: "baia_desaceleracao",
-    rotulo: "🚗 Sem baia de desaceleração",
-    tema: "baia de desaceleração de velocidade exigida no acesso ao terreno",
-    termos: ["BAIA", "BAIAS"],
-    explica: "o projeto não tem baia de desaceleração",
-  },
-  {
-    id: "saliencia",
-    rotulo: "🧱 Sem saliência",
-    tema: "saliência acessória sobre o recuo (brise, floreira, balcão, beiral...)",
-    termos: ["SALIENCIA", "SALIENCIAS"],
-    explica: "o projeto não tem saliência sobre o recuo",
-  },
-];
 
 /** A fonte de uma marca é de FILTRO DO LIP (`mac_slot5_filtros`, calculado dos campos do LIP) quando
  *  vem como `Filtro "RÓTULO"` e o rótulo NÃO é um filtro de tema decidido na tela. É a mesma regra
@@ -1004,6 +833,7 @@ export default function AnaliseAprovacaoProjeto() {
 
         // Só depois dos filtros: eles gravam na análise `atual`, não na nova.
         if (abrirProxima !== null && !cancelado) iniciarNovaAnalise(abrirProxima, d.analises ?? [], limiteAbertura);
+        if (!cancelado) setAplicarSugestao(true);
       } catch (e) {
         if (!cancelado) setErro(String(e));
       } finally {
@@ -2707,6 +2537,113 @@ export default function AnaliseAprovacaoProjeto() {
     abortPastaRef.current?.abort();
   }
 
+  /* LEITURA ÚNICA: a sugestão que o LIP deixou entra DEPOIS dos filtros, só no que ficou em branco,
+   * e nunca numa análise já emitida ou encerrada (ela espera a próxima). */
+  const [aplicarSugestao, setAplicarSugestao] = useState(false);
+  useEffect(() => {
+    if (!aplicarSugestao) return;
+    setAplicarSugestao(false);
+    (async () => {
+      try {
+        const aberta = analiseRef.current;
+        if (aberta && (aberta.numero_despacho || aberta.numero_parecer
+            || ["indeferido", "arquivado"].includes(String(aberta.status ?? "")))) return;
+        const r = await fetch(`/api/mac/slot-05/sugestao?codigo=${encodeURIComponent(codigo)}`, { credentials: "include" });
+        const j = await r.json();
+        if (!j?.ok || !j.sugestao) return;
+        await aplicarLeituraIA(j.sugestao, "SUGESTÃO DA LEITURA DO LIP");
+        await fetch("/api/mac/slot-05/sugestao", {
+          method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ codigo }),
+        });
+      } catch (e: any) {
+        notificar(`Não consegui aplicar a sugestão da leitura do LIP: ${e?.message ?? e}`);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aplicarSugestao]);
+
+  /** Aplica o que a IA devolveu: só preenche item em branco, na análise aberta na tela. */
+  async function aplicarLeituraIA(d: any, titulo = "LEITURA DA PASTA COM IA") {
+    /* Relê a análise do servidor antes de aplicar o resultado — a leitura leva 1-3min, e nesse
+     * intervalo o estado em memória pode já não bater com o banco (outra aba, outro
+     * dispositivo, ou uma correção direta no banco). Sem isto, o salvar() logo abaixo grava o
+     * resultado da IA por cima do `estadoRef` velho e desfaz em silêncio qualquer mudança feita
+     * por fora — foi o que aconteceu no processo 50724 em 22/09/2026: uma correção no banco
+     * (Análise 2 zerada de volta pro "nasce em branco") foi apagada pelo autosave desta função
+     * porque a aba não tinha sido recarregada. Mesmo motivo que já fez selecionarAnalise() reler
+     * do servidor em vez de confiar no state. */
+    let baseMarcas = estadoRef.current.marcas;
+    let baseFontes = estadoRef.current.fontes;
+    let baseObs = estadoRef.current.observacoes;
+    const aberta = analise ?? analiseRef.current;
+    if (aberta?.id) {
+      try {
+        const rFresco = await fetch(`/api/mac/slot-05/analise?codigo=${encodeURIComponent(codigo)}`, { credentials: "include" });
+        const dFresco = await rFresco.json();
+        const fresca = dFresco?.ok ? (dFresco.analises as Analise[]).find((a) => a.id === aberta.id) : null;
+        if (fresca) {
+          baseMarcas = fresca.itens ?? {};
+          baseFontes = fresca.fontes ?? {};
+          baseObs = fresca.observacoes ?? "";
+        }
+      } catch { /* rede fora — segue com o que há em memória, igual antes desta correção */ }
+    }
+
+    const novasMarcas = { ...baseMarcas };
+    const novasFontes = { ...baseFontes };
+    let aplicados = 0;
+    for (const [id, st] of Object.entries(d.itens ?? {})) {
+      if (novasMarcas[id]) continue;           // nunca sobrescreve resposta existente
+      novasMarcas[id] = st as Status;
+      novasFontes[id] = d.fontes?.[id] ?? "IA";
+      aplicados++;
+    }
+    const bloco =
+      `━━━ ${titulo} ━━━\n` +
+      `${new Date().toLocaleString("pt-BR")} — ${aplicados} item(ns) sugeridos de ${d.avaliados} pendentes\n` +
+      `Documentos lidos (últimos de cada): ${(d.documentosLidos ?? []).map((x: any) => `${x.papel} (${x.arquivo})`).join(" · ")}\n` +
+      `Arquivos na pasta: ${d.arquivosNaPasta} · modelo ${d.modelo} · prompt v${d.versaoPrompt}` +
+      ((d.incompatibilidades ?? []).length
+        ? `\nIncompatibilidades apontadas:\n${d.incompatibilidades.map((s: string) => `  ⚠ ${s}`).join("\n")}` : "")
+      + (d.rodadaAmbigua ? `\n⚠ Não deu para ordenar as subpastas com segurança: confira os documentos acima.` : "");
+    const anterior = baseObs;
+    const novasObs = anterior ? `${bloco}\n\n${anterior}` : bloco;
+
+    aplicarEstado({ marcas: novasMarcas, fontes: novasFontes, observacoes: novasObs });
+    registrar({
+      modulo: "MAC", acao: "MAC_ANALISE_IA_CONCLUIDA", processo_codigo: codigo,
+      detalhe: {
+        origem: "ler_pasta", aplicados, avaliados: d.avaliados,
+        modelo: d.modelo, versao_prompt: d.versaoPrompt, arquivos: d.arquivosNaPasta,
+      },
+    });
+    await salvar(novasMarcas, novasFontes, novasObs, true);
+
+    /* Temas: "existe: nao" = o tema não está neste processo, então o que fala dele sai da análise.
+     * "sim" mantém tudo, "incerto" não decide nada — o analista marca o botão se quiser. */
+    for (const f of FILTROS_TEMA) {
+      const resposta = (d.temas ?? {})[f.tema];
+      if (!resposta || String(resposta.existe ?? "").toLowerCase() !== "nao") continue;
+      if (!(alcanceTemas[f.id]?.itens ?? []).length) continue;
+      await aplicarFiltroTema(f, `leitura da pasta: ${String(resposta.evidencia ?? "sem detalhe").slice(0, 120)}`);
+    }
+
+    // Unidade territorial lida no Uso DO SOLO desta pasta — é assim, e só assim, que o campo do
+    // filtro se preenche sozinho.
+    const utLida = siglaDaUnidade(String(d.unidadeTerritorial ?? ""));
+    const notaNbr = d.nbrAcessibilidadeUsada ? " · ÍTEM 48 avaliado com o texto oficial da NBR 9050." : "";
+    if (utLida) {
+      trocarUnidade(utLida);
+      notificar(`IA sugeriu ${aplicados} item(ns) · unidade territorial lida no Uso do Solo: ${utLida}.${notaNbr}`);
+    } else {
+      notificar(
+        `IA sugeriu ${aplicados} item(ns) — confira: a fonte de cada um está no item.${notaNbr}` +
+        (d.usoDoSoloLido === false ? " O Uso do Solo não estava na pasta: informe a unidade territorial à mão." : ""),
+      );
+    }
+  }
+
   async function lerPastaIA(arquivos: File[]) {
     pararPastaRef.current = false;
     abortPastaRef.current = new AbortController();
@@ -2732,6 +2669,7 @@ export default function AnaliseAprovacaoProjeto() {
       arquivos.forEach((f, i) => {
         fd.append(`arquivo_${i}`, f);
         fd.append(`caminho_${i}`, (f as any).webkitRelativePath || f.name);
+        fd.append(`modificado_${i}`, String(f.lastModified || 0));
       });
       const r = await fetch("/api/mac/slot-05/ler-pasta", { method: "POST", credentials: "include", body: fd, signal: abortPastaRef.current.signal });
       if (!r.body) throw new Error(`o servidor respondeu HTTP ${r.status} sem corpo`);
@@ -2787,81 +2725,7 @@ export default function AnaliseAprovacaoProjeto() {
       if (!d || !d.ok) throw new Error(d?.erro ?? "falha na leitura");
       setProgressoPasta(100);
 
-      /* Relê a análise do servidor antes de aplicar o resultado — a leitura leva 1-3min, e nesse
-       * intervalo o estado em memória pode já não bater com o banco (outra aba, outro
-       * dispositivo, ou uma correção direta no banco). Sem isto, o salvar() logo abaixo grava o
-       * resultado da IA por cima do `estadoRef` velho e desfaz em silêncio qualquer mudança feita
-       * por fora — foi o que aconteceu no processo 50724 em 22/09/2026: uma correção no banco
-       * (Análise 2 zerada de volta pro "nasce em branco") foi apagada pelo autosave desta função
-       * porque a aba não tinha sido recarregada. Mesmo motivo que já fez selecionarAnalise() reler
-       * do servidor em vez de confiar no state. */
-      let baseMarcas = estadoRef.current.marcas;
-      let baseFontes = estadoRef.current.fontes;
-      let baseObs = estadoRef.current.observacoes;
-      if (analise?.id) {
-        try {
-          const rFresco = await fetch(`/api/mac/slot-05/analise?codigo=${encodeURIComponent(codigo)}`, { credentials: "include" });
-          const dFresco = await rFresco.json();
-          const fresca = dFresco?.ok ? (dFresco.data as Analise[]).find((a) => a.id === analise.id) : null;
-          if (fresca) {
-            baseMarcas = fresca.itens ?? {};
-            baseFontes = fresca.fontes ?? {};
-            baseObs = fresca.observacoes ?? "";
-          }
-        } catch { /* rede fora — segue com o que há em memória, igual antes desta correção */ }
-      }
-
-      const novasMarcas = { ...baseMarcas };
-      const novasFontes = { ...baseFontes };
-      let aplicados = 0;
-      for (const [id, st] of Object.entries(d.itens ?? {})) {
-        if (novasMarcas[id]) continue;           // nunca sobrescreve resposta existente
-        novasMarcas[id] = st as Status;
-        novasFontes[id] = d.fontes?.[id] ?? "IA";
-        aplicados++;
-      }
-      const bloco =
-        `━━━ LEITURA DA PASTA COM IA ━━━\n` +
-        `${new Date().toLocaleString("pt-BR")} — ${aplicados} item(ns) sugeridos de ${d.avaliados} pendentes\n` +
-        `Documentos lidos (últimos de cada): ${(d.documentosLidos ?? []).map((x: any) => `${x.papel} (${x.arquivo})`).join(" · ")}\n` +
-        `Arquivos na pasta: ${d.arquivosNaPasta} · modelo ${d.modelo} · prompt v${d.versaoPrompt}` +
-        ((d.incompatibilidades ?? []).length
-          ? `\nIncompatibilidades apontadas:\n${d.incompatibilidades.map((s: string) => `  ⚠ ${s}`).join("\n")}` : "");
-      const anterior = baseObs;
-      const novasObs = anterior ? `${bloco}\n\n${anterior}` : bloco;
-
-      aplicarEstado({ marcas: novasMarcas, fontes: novasFontes, observacoes: novasObs });
-      registrar({
-        modulo: "MAC", acao: "MAC_ANALISE_IA_CONCLUIDA", processo_codigo: codigo,
-        detalhe: {
-          origem: "ler_pasta", aplicados, avaliados: d.avaliados,
-          modelo: d.modelo, versao_prompt: d.versaoPrompt, arquivos: d.arquivosNaPasta,
-        },
-      });
-      await salvar(novasMarcas, novasFontes, novasObs, true);
-
-      /* Temas: "existe: nao" = o tema não está neste processo, então o que fala dele sai da análise.
-       * "sim" mantém tudo, "incerto" não decide nada — o analista marca o botão se quiser. */
-      for (const f of FILTROS_TEMA) {
-        const resposta = (d.temas ?? {})[f.tema];
-        if (!resposta || String(resposta.existe ?? "").toLowerCase() !== "nao") continue;
-        if (!(alcanceTemas[f.id]?.itens ?? []).length) continue;
-        await aplicarFiltroTema(f, `leitura da pasta: ${String(resposta.evidencia ?? "sem detalhe").slice(0, 120)}`);
-      }
-
-      // Unidade territorial lida no Uso DO SOLO desta pasta — é assim, e só assim, que o campo do
-      // filtro se preenche sozinho.
-      const utLida = siglaDaUnidade(String(d.unidadeTerritorial ?? ""));
-      const notaNbr = d.nbrAcessibilidadeUsada ? " · ÍTEM 48 avaliado com o texto oficial da NBR 9050." : "";
-      if (utLida) {
-        trocarUnidade(utLida);
-        notificar(`IA sugeriu ${aplicados} item(ns) · unidade territorial lida no Uso do Solo: ${utLida}.${notaNbr}`);
-      } else {
-        notificar(
-          `IA sugeriu ${aplicados} item(ns) — confira: a fonte de cada um está no item.${notaNbr}` +
-          (d.usoDoSoloLido === false ? " O Uso do Solo não estava na pasta: informe a unidade territorial à mão." : ""),
-        );
-      }
+      await aplicarLeituraIA(d);
     } catch (e: any) {
       notificar(pararPastaRef.current ? "⏹ Leitura interrompida — nada foi aplicado." : `Erro na leitura: ${e?.message ?? e}`);
     } finally {

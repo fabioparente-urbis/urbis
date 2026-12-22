@@ -1,7 +1,7 @@
 # Manual do LIP — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.67
-**Data:** 2026-12-17
+**Versão:** 1.68
+**Data:** 2026-12-22
 **Módulo:** LIP — Slot 5
 **Autor:** Claude (sessão Cantus)
 
@@ -1403,10 +1403,30 @@ Código: `lib/offline/`, `components/offline/SeloOffline.tsx`; prova: `scripts/t
 
 ---
 
+## 33. Versão vigente e leitura única LIP+MAC (22/12/2026)
+
+### 33.1 Ordem das subpastas
+A data real de cada arquivo passa a ser enviada pela tela. Antes o servidor via a hora do envio, e o
+desempate "data do arquivo" entre subpastas sem número nem data no nome não valia.
+
+### 33.2 Leitura única (interruptor, desligado por padrão)
+Com o interruptor ligado, a proposta da pasta mostra **Arquivos que vão valer** (projeto, ARTs, uso do
+solo, certidão, tela do Alvará Fácil). Trocar um arquivo relê a pasta com a sua escolha. Um arquivo que
+não era daquele tipo não passa pela extração de campos desse tipo: confira os campos.
+
+Ao clicar **Aceitar tudo**, esses arquivos vão para a IA do MAC no mesmo clique (1 a 3 minutos; não
+feche a aba). Se falhar, o LIP continua aceito e o botão LER PASTA do MAC segue disponível.
+Documento apontado por **Localizar**, fora da pasta, não vai junto. Ler de novo os mesmos arquivos não
+paga outra vez.
+
+Ligar: rodar `supabase/migrations/2026_12_22_slot05_leitura_unica.sql` e depois
+`UPDATE urbis_config SET leitura_unica_slot_05_ativo = true WHERE id = 1;`.
+
 ## Histórico de versões
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.68 | 2026-12-22 | Seção 33: data real dos arquivos na ordem das subpastas; leitura única LIP+MAC com escolha do arquivo vigente (interruptor desligado) |
 | 1.67 | 2026-12-17 | Seção 23.1: leitor de PDF do Organizador passa a usar o worker servido pelo próprio URBIS, não mais unpkg.com (Fase S) |
 | 1.66 | 2026-12-17 | Seção 9.3: legenda de foto, registro de evento e coordenadas por IPTU exigem login (Fase S, grupo 4) |
 | 1.65 | 2026-12-17 | Seção 9.2: importar LIP do Slot 5 exige login (Fase S, grupo 3); nada muda para o analista logado |
