@@ -14,6 +14,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { resolverProcessoSlot5, usuarioDaRequisicao } from "@/lib/mac-motor/slot5/autorizacao";
+import { ERRO_VIAS, viasForamVerificadas } from "@/lib/mac-motor/slot5/viasVerificadas";
 import { gerarLaudoSlot5 } from "@/lib/geradores/gerarLaudoSlot5";
 import { valorPainel } from "@/lib/mac-motor/slot5/laudoSlot5";
 import { ASSUNTO_ID_SLOT5, TIPO_PROCESSO_SLOT5 } from "@/lib/mac-motor/slot5/constantes";
@@ -25,7 +26,7 @@ export async function POST(req: NextRequest) {
     const usuario = await usuarioDaRequisicao(req);
     if (!usuario) return NextResponse.json({ ok: false, erro: "Sessão não encontrada" }, { status: 401 });
 
-    const { codigo } = await req.json().catch(() => ({}));
+    const { codigo, analiseId } = await req.json().catch(() => ({}));
     if (!codigo) return NextResponse.json({ ok: false, erro: "codigo obrigatório" }, { status: 400 });
 
     const resolucao = await resolverProcessoSlot5(usuario, codigo);
@@ -36,6 +37,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         ok: false, erro: "O LIP deste processo está vazio — leia a pasta no LIP antes de gerar o laudo.",
       }, { status: 400 });
+    }
+
+    const { data: analises } = await supabaseAdmin
+      .from("analises_mac").select("id, aceites")
+      .eq("processo_codigo", codigo).eq("tipo_processo", TIPO_PROCESSO_SLOT5)
+      .is("excluido_em", null).order("numero_analise", { ascending: false }).limit(10);
+    const daVez = (analises ?? []).find((a: any) => a.id === analiseId) ?? analises?.[0];
+    if (daVez && !viasForamVerificadas((daVez as any).aceites, (dados as any).vias)) {
+      return NextResponse.json({ ok: false, erro: ERRO_VIAS }, { status: 409 });
     }
 
     const { data: membro } = await supabaseAdmin

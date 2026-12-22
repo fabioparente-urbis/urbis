@@ -23,6 +23,7 @@ import { puladasComDados } from "@/lib/macAnalisesPuladas";
 import { limiteAnalisesDoSlot } from "@/lib/macLimiteAnalises";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { resolverProcessoSlot5, usuarioDaRequisicao } from "@/lib/mac-motor/slot5/autorizacao";
+import { ERRO_VIAS, viasForamVerificadas } from "@/lib/mac-motor/slot5/viasVerificadas";
 import { modeloDoSlot5 } from "@/lib/mac-motor/slot5/modeloChecklist";
 import { TIPO_PROCESSO_SLOT5 } from "@/lib/mac-motor/slot5/constantes";
 import { mesclarAnalise, normalizarEstado } from "@/lib/mac-motor/slot5/mesclarAnalise";
@@ -59,7 +60,7 @@ export async function POST(req: NextRequest) {
     // Todas as análises do processo: a atual (para as exigências) e as demais (para a tabela de etapas).
     const { data: analises } = await supabaseAdmin
       .from("analises_mac")
-      .select("id, numero_analise, itens, data_despacho, numero_despacho, observacoes_por_item")
+      .select("id, numero_analise, itens, data_despacho, numero_despacho, observacoes_por_item, aceites")
       .eq("processo_codigo", codigo).eq("tipo_processo", TIPO_PROCESSO_SLOT5)
       .is("excluido_em", null).order("numero_analise", { ascending: true }).limit(10);
     if (!analises?.length) {
@@ -68,6 +69,9 @@ export async function POST(req: NextRequest) {
 
     const alvo = (analiseId ? analises.find((a: any) => a.id === analiseId) : null)
       ?? analises[analises.length - 1];
+    if (!previa && !viasForamVerificadas((alvo as any).aceites, dados.vias)) {
+      return NextResponse.json({ ok: false, erro: ERRO_VIAS }, { status: 409 });
+    }
     const data = String(dataEmissao ?? "").match(/^\d{2}\/\d{2}\/\d{4}$/) ? String(dataEmissao) : HOJE_BR();
 
     // Controle de Etapas: uma data por análise. A da análise sendo emitida agora usa a data

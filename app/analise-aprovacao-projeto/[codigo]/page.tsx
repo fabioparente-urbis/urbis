@@ -13,6 +13,9 @@
  * do LIP + texto dos PDFs guardado no MHD) e marca sozinho os grupos que não se aplicam.
  */
 
+import ContraAnaliseGpt, { type DecisaoContraAnalise } from "@/components/aprovacaoProjeto/ContraAnaliseGpt";
+import { observacaoDeLargura, textoLarguras, type ViaSalva } from "@/lib/mac-motor/slot5/larguraDeVias";
+import { viasForamVerificadas, type ViasVerificadas } from "@/lib/mac-motor/slot5/viasVerificadas";
 import { FILTROS_TEMA, type FiltroTema } from "@/lib/mac-motor/slot5/temas";
 import {
   avaliarAcessoVertical, FONTE_ACESSO_VERTICAL, ITEM_ACESSO_VERTICAL, podeMarcarAcesso, type DadosAcesso,
@@ -83,6 +86,8 @@ type Aceites = {
   filtros?: Record<string, "aceito" | "recusado">;
   unidadeTerritorial?: string;
   estudos?: Partial<ManuaisEstudos>;
+  /** Larguras de rua e calçada conferidas no Cadastro Imobiliário — sem isto o documento não sai. */
+  vias?: ViasVerificadas;
 };
 
 /** Números que o LIP não tem e o analista informa — EIT/EIV e carga e descarga dependem deles. */
@@ -114,73 +119,6 @@ type EstadoGrupo = "vermelho" | "verde" | "azul" | "neutro";
 
 function semAcento(s: string) {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-}
-
-type ViaSalva = { nome_logradouro?: string | null; bairro?: string | null; largura_via?: number | string | null };
-
-/* --- Largura de via → texto da observação -------------------------------------------------------
- * O item "Rever largura da rua na planta de situação, de acordo com consulta ao Cadastro de
- * Logradouros: ____m;" pede um VALOR digitado, não um status. Quem já consultou as vias em
- * "Via / Logradouros" não precisa redigitar: o texto se monta no padrão que o analista escrevia à
- * mão — "Para a Av Anapolis: 28,5m, para a R RSL3: 13m e para a R RSL12: 16m;". */
-const VIA_MASCULINA = new Set([
-  "ANEL", "BECO", "CAMINHO", "CONDOMINIO", "CONTORNO", "CORREDOR", "EIXO", "JARDIM", "LARGO",
-  "PARQUE", "SETOR", "TERMINAL", "TRECHO", "VIADUTO", "VD",
-]);
-const VIA_MINUSCULAS = new Set(["DE", "DA", "DO", "DAS", "DOS", "E"]);
-
-/** "AV  ANAPOLIS" → "Av Anapolis". Token com número fica intacto ("R RSL13").
- * Acento não volta: o Cadastro de Logradouros guarda os nomes sem acento. */
-function nomeDaVia(bruto: string) {
-  return String(bruto ?? "").trim().split(/\s+/).filter(Boolean).map((t) => {
-    if (/\d/.test(t)) return t;
-    if (VIA_MINUSCULAS.has(t.toUpperCase())) return t.toLowerCase();
-    return t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
-  }).join(" ");
-}
-
-/** Artigo do primeiro token — Rua/Avenida/Alameda são femininas (padrão), Anel/Viaduto masculinos. */
-function artigoDaVia(nome: string) {
-  const primeiro = semAcento(nome).trim().split(/\s+/)[0]?.toUpperCase() ?? "";
-  return VIA_MASCULINA.has(primeiro) ? "o" : "a";
-}
-
-/** 28.5 → "28,5m"; 13 → "13m". Zero ou vazio não vira medida. */
-function medidaDaVia(v: number | string | null | undefined) {
-  if (v === null || v === undefined || v === "") return null;
-  const n = typeof v === "number" ? v : Number(String(v).replace(",", "."));
-  if (!Number.isFinite(n) || n <= 0) return null;
-  return `${String(n).replace(".", ",")}m`;
-}
-
-/** Monta o texto com as vias salvas, na ordem dos cards da tela de logradouros. */
-function textoLarguraDeVias(vias: ViaSalva[]): string | null {
-  const partes: string[] = [];
-  for (const v of vias ?? []) {
-    const nome = nomeDaVia(String(v?.nome_logradouro ?? ""));
-    const larg = medidaDaVia(v?.largura_via);
-    if (!nome || !larg) continue;
-    const trecho = `${artigoDaVia(nome)} ${nome}: ${larg}`;
-    if (!partes.includes(trecho)) partes.push(trecho);
-  }
-  if (!partes.length) return null;
-  const cabeca = `Para ${partes[0]}`;
-  if (partes.length === 1) return `${cabeca};`;
-  const resto = partes.slice(1);
-  const ultimo = resto.pop()!;
-  return `${[cabeca, ...resto.map((t) => `para ${t}`)].join(", ")} e para ${ultimo};`;
-}
-
-/** O item do checklist que pede a largura conferida no Cadastro de Logradouros. */
-function itemDeLarguraDeVia(texto: string) {
-  const t = semAcento(texto);
-  return t.includes("cadastro de logradouros") && t.includes("largura");
-}
-
-/** Reconhece um texto escrito por este mesmo gerador — só ele pode ser atualizado numa consulta
- * nova. Texto do analista nunca é sobrescrito (regra 6 do Slot 5). */
-function textoDeViaGeradoAqui(texto: string) {
-  return /^Para [ao] .+:\s*[\d.,]+m.*;$/.test(texto.trim());
 }
 
 /* --- Filtro de UNIDADE TERRITORIAL ---------------------------------------------------------------
@@ -551,6 +489,9 @@ export default function AnaliseAprovacaoProjeto() {
   const [ccImportando, setCcImportando] = useState(false);
   const [ccRelatorio, setCcRelatorio] = useState<RelatorioContraConferencia | null>(null);
   const [ccPainel, setCcPainel] = useState(false);
+  const [avisoVias, setAvisoVias] = useState<{ seguir: () => void; vias: ViaSalva[] } | null>(null);
+  const [gravandoVias, setGravandoVias] = useState(false);
+  const [contraGptAberta, setContraGptAberta] = useState(false);
   const [ccDecisoes, setCcDecisoes] = useState<Record<string, "aceito" | "recusado">>({});
 
   const [proposta, setProposta] = useState<Proposta | null>(null);
@@ -1115,6 +1056,53 @@ export default function AnaliseAprovacaoProjeto() {
 
   useEffect(() => () => { if (aceitesTimer.current) clearTimeout(aceitesTimer.current); }, []);
 
+  /** Grava na hora (sem os 800ms): logo depois vem a troca de tela ou a emissão. */
+  async function gravarViasVerificadas(como: ViasVerificadas["como"]): Promise<boolean> {
+    if (como === "cadastro" && aceitesRef.current.vias?.como === "confirmado") return true;
+    aceitesRef.current = { ...aceitesRef.current, vias: { como, em: new Date().toISOString() } };
+    const alvo = analiseRef.current;
+    if (!alvo) return true; // sem análise gravada: o primeiro salvamento leva junto
+    if (aceitesTimer.current) clearTimeout(aceitesTimer.current);
+    try {
+      const r = await fetch("/api/mac/slot-05/analise", {
+        method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: alvo.id, aceites: aceitesRef.current }),
+      });
+      return r.ok;
+    } catch { return false; }
+  }
+
+  /** Trava de emissão (pedido do Fábio, 22/12/2026). `true` = pode emitir; `false` = abriu o aviso, e
+   * "Já verifiquei" continua de onde parou. O servidor confere de novo. */
+  async function viasLiberadas(seguir: () => void): Promise<boolean> {
+    let vias: ViaSalva[] = [];
+    try {
+      const j = await (await fetch(`/api/processo/logradouro?codigo=${encodeURIComponent(codigo)}`, { credentials: "include" })).json();
+      vias = j?.data ?? [];
+    } catch { /* sem resposta: o aviso aparece e o analista confirma */ }
+    if (viasForamVerificadas(aceitesRef.current, vias)) return true;
+    setAvisoVias({ seguir, vias });
+    return false;
+  }
+
+  async function confirmarVias() {
+    if (!avisoVias) return;
+    setGravandoVias(true);
+    const ok = await gravarViasVerificadas("confirmado");
+    setGravandoVias(false);
+    if (!ok) { notificar("Não consegui gravar a verificação. Tente de novo."); return; }
+    registrar({ modulo: "MAC", acao: "MAC_VIAS_VERIFICADAS", processo_codigo: codigo, detalhe: { numero_analise: analise?.numero_analise ?? null } });
+    const { seguir } = avisoVias;
+    setAvisoVias(null);
+    seguir();
+  }
+
+  async function abrirViaLogradouro() {
+    void salvar(true);
+    await gravarViasVerificadas("cadastro");
+    router.push(`/logradouro/${encodeURIComponent(codigo)}?voltar=${encodeURIComponent(`/analise-aprovacao-projeto/${codigo}`)}&rotulo=${encodeURIComponent("Voltar ao MAC")}`);
+  }
+
   /* ── Gerenciamento das 5 análises — mesmas regras do Slot 1/2 ──────────────
    * Liberação sequencial (a análise N só abre depois que a N-1 existe), no máximo 5, e a nova
    * NASCE EM BRANCO, herdando só os "não se aplica": reanálise é reexaminar a prancha corrigida,
@@ -1510,12 +1498,13 @@ export default function AnaliseAprovacaoProjeto() {
    */
   async function gerarLaudoSlot5Tela() {
     if (gerandoLaudo) return;
+    if (!(await viasLiberadas(() => void gerarLaudoSlot5Tela()))) return;
     if (laudoEmitidoEm && !window.confirm(`O laudo deste processo já foi emitido em ${laudoEmitidoEm}.\n\nReemitir?`)) return;
     setGerandoLaudo(true);
     try {
       const r = await fetch("/api/mac/slot-05/laudo", {
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ codigo }),
+        body: JSON.stringify({ codigo, analiseId: analise?.id ?? null }),
       });
       if (!r.ok) {
         const erro = await r.json().catch(() => ({}));
@@ -1646,6 +1635,7 @@ export default function AnaliseAprovacaoProjeto() {
   /** Gera o .docx PRIMEIRO; só depois consome o nº de parecer e avisa os satélites. */
   async function emitirIndeferimento() {
     if (!analise || !indefPendente || emitindoIndef) return;
+    if (!(await viasLiberadas(() => void emitirIndeferimento()))) return;
     const pend = indefPendente;
     setEmitindoIndef(true);
     try {
@@ -1757,6 +1747,7 @@ export default function AnaliseAprovacaoProjeto() {
 
   async function abrirModalDespacho() {
     if (!analise) { notificar("Salve a análise antes de emitir o despacho."); return; }
+    if (!(await viasLiberadas(() => void abrirModalDespacho()))) return;
     setNumeracaoBloqueio(null);
     setDataDespacho(new Date().toLocaleDateString("pt-BR"));
 
@@ -1987,23 +1978,20 @@ export default function AnaliseAprovacaoProjeto() {
           { credentials: "include" });
         const j = await r.json();
         if (cancelado || !j?.ok) return;
-        const texto = textoLarguraDeVias(j.data ?? []);
-        if (!texto) return;
-        const alvos = itensChecklist.filter((i) => itemDeLarguraDeVia(i.texto));
-        if (!alvos.length) return;
+        const vias = j.data ?? [];
+        if (!vias.length) return;
         const novas = { ...estadoRef.current.observacoesPorItem };
         let mudou = false;
-        for (const it of alvos) {
-          const atual = (novas[it.id] ?? "").trim();
-          if (atual === texto) continue;
-          if (atual && !textoDeViaGeradoAqui(atual)) continue; // texto do analista fica de pé
-          novas[it.id] = texto;
+        for (const it of itensChecklist) {
+          const nova = observacaoDeLargura(it.texto, novas[it.id] ?? "", vias);
+          if (nova === null) continue;
+          if (nova) novas[it.id] = nova; else delete novas[it.id];
           mudou = true;
         }
         if (!mudou || cancelado) return;
         aplicarEstado({ observacoesPorItem: novas });
         await salvar(true);
-        notificar("📏 Largura de via preenchida pela consulta ao Cadastro de Logradouros — MAC salvo.");
+        notificar("📏 Larguras de rua e calçada preenchidas pela consulta ao Cadastro de Logradouros — MAC salvo.");
       } catch {
         /* conveniência: se a consulta falhar, o analista digita como sempre fez */
       }
@@ -2233,6 +2221,19 @@ export default function AnaliseAprovacaoProjeto() {
     setCcDecisoes((p) => ({ ...p, [a.item]: "aceito" }));
     await salvar(true);
     notificar(`Item ${a.item} → ${ESTILO[a.euDigo as Status].rotulo}.`);
+  }
+
+  /** Decisão do analista na contra-análise guiada: grava a marca e, na exigência, o texto dele. */
+  async function aceitarContraAnalise(d: DecisaoContraAnalise) {
+    if (analise?.numero_despacho || analise?.numero_parecer) return;
+    const est = estadoRef.current;
+    aplicarEstado({
+      marcas: { ...est.marcas, [d.itemId]: d.status },
+      fontes: { ...est.fontes, [d.itemId]: d.fonte },
+      ...(d.observacao ? { observacoesPorItem: { ...est.observacoesPorItem, [d.itemId]: d.observacao } } : {}),
+    });
+    await salvar(true);
+    notificar(`Item ${d.ref} → ${ESTILO[d.status].rotulo}.`);
   }
 
   function recusarAchado(a: AchadoImportado) {
@@ -4195,7 +4196,7 @@ export default function AnaliseAprovacaoProjeto() {
             );
           })}
 
-          <button onClick={() => { void salvar(true); router.push(`/logradouro/${encodeURIComponent(codigo)}?voltar=${encodeURIComponent(`/analise-aprovacao-projeto/${codigo}`)}&rotulo=${encodeURIComponent("Voltar ao MAC")}`); }}
+          <button onClick={() => void abrirViaLogradouro()}
             className="w-full py-2 rounded-lg text-sm font-bold border bg-[var(--bg-secondary)] border-[var(--border-strong)] text-[var(--text-primary)] hover:bg-[var(--bg-card-hover)] mt-1">
             🗺️ Via / Logradouro
           </button>
@@ -4237,6 +4238,12 @@ export default function AnaliseAprovacaoProjeto() {
             /* @ts-expect-error atributos de seleção de pasta não estão no tipo do React */
             webkitdirectory="" directory=""
             onChange={(e) => { const fs = Array.from(e.target.files ?? []); if (fs.length) void lerPastaIA(fs); e.target.value = ""; }} />
+
+          <button onClick={() => setContraGptAberta(true)} disabled={!analise}
+            className="w-full bg-[#7C3AED] hover:opacity-90 disabled:opacity-50 text-white font-bold py-2.5 rounded-lg text-sm transition-colors"
+            title="Passo a passo: o URBIS prepara o kit, dá cada mensagem pronta e confere as respostas do ChatGPT">
+            🤖 Contra-análise com o ChatGPT
+          </button>
 
           {/* Contra-conferência: sai daqui pra uma IA de fora e volta pelo botão de importar. */}
           <button onClick={() => { if (ccPrompt) setCcInstrucoesAberto(true); else void gerarContraConferencia(); }}
@@ -4717,6 +4724,38 @@ export default function AnaliseAprovacaoProjeto() {
         </div>
       )}
 
+      {avisoVias && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4" role="alertdialog" aria-modal="true" aria-labelledby="aviso-vias-titulo">
+          <div className="bg-[var(--bg-card)] border border-[#B45309] rounded-xl p-6 w-full max-w-lg shadow-2xl text-[var(--text-primary)]">
+            <h2 id="aviso-vias-titulo" className="font-bold text-lg mb-3">🗺️ Verifique as larguras antes de emitir</h2>
+            <p className="text-sm mb-3">Confira no projeto, conforme o Cadastro Imobiliário:</p>
+            <ul className="text-sm flex flex-col gap-2 mb-4 list-disc pl-5">
+              <li>a <b>largura das vias</b>, na planta de situação
+                {textoLarguras(avisoVias.vias, "via") && <span className="block text-[var(--text-muted)]">{textoLarguras(avisoVias.vias, "via")}</span>}</li>
+              <li>a <b>largura das calçadas</b>, na planta do térreo
+                {textoLarguras(avisoVias.vias, "calcada") && <span className="block text-[var(--text-muted)]">{textoLarguras(avisoVias.vias, "calcada")}</span>}</li>
+            </ul>
+            {avisoVias.vias.length === 0 && <p className="text-sm mb-4 text-[#B45309]">Nenhuma via foi consultada neste processo.</p>}
+            <div className="flex flex-col gap-2">
+              <button onClick={() => { setAvisoVias(null); void abrirViaLogradouro(); }}
+                className="w-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] font-bold py-2.5 rounded-lg text-sm">
+                🗺️ Abrir Via / Logradouro
+              </button>
+              <button onClick={() => void confirmarVias()} disabled={gravandoVias}
+                className="w-full border border-[#059669] text-[#059669] bg-[#ECFDF5] disabled:opacity-50 font-bold py-2.5 rounded-lg text-sm">
+                {gravandoVias ? "Gravando…" : "✅ Já verifiquei, continuar"}
+              </button>
+              <button onClick={() => setAvisoVias(null)} className="w-full py-2 text-sm text-[var(--text-secondary)]">Cancelar</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {contraGptAberta && analise && (
+        <ContraAnaliseGpt
+          uid={uidOffline} codigo={codigo} itens={itensChecklist} marcas={marcas} fontes={fontes} observacoesPorItem={observacoesPorItem}
+          analise={{ id: analise.id, numero: analise.numero_analise, documento: analise.numero_despacho || analise.numero_parecer || null }}
+          salvarAntes={() => salvar(true)} aoAceitar={aceitarContraAnalise} aoFechar={() => setContraGptAberta(false)} />
+      )}
       {ccInstrucoesAberto && ccPrompt && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
           <div className="bg-[var(--bg-card)] border border-[#7C3AED] rounded-xl p-6 w-full max-w-2xl shadow-2xl max-h-[90vh] overflow-y-auto">
