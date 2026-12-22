@@ -85,6 +85,7 @@ type Aceites = {
 /** Números que o LIP não tem e o analista informa — EIT/EIV e carga e descarga dependem deles. */
 type ManuaisEstudos = {
   areaDepositoProducao: string; areaPatioProjetada: string; atividadeAnexoI: boolean;
+  areaAdministrativa: string;
   capacidadeReuniao: string; alunosPorTurno: string;
 };
 
@@ -502,7 +503,7 @@ export default function AnaliseAprovacaoProjeto() {
    * navegador, como a unidade territorial. */
   const [lipEstudos, setLipEstudos] = useState<DadosEstudos | null>(null);
   const [manuais, setManuais] = useState<ManuaisEstudos>(
-    { areaDepositoProducao: "", areaPatioProjetada: "", atividadeAnexoI: false, capacidadeReuniao: "", alunosPorTurno: "" });
+    { areaDepositoProducao: "", areaPatioProjetada: "", atividadeAnexoI: false, areaAdministrativa: "", capacidadeReuniao: "", alunosPorTurno: "" });
   // Lista aberta a partir de um número clicável do painel (ex.: "Pendentes"). Clicar num item
   // dela manda pro grupo dele e destaca — não é uma aba nova, some ao navegar pra outro lugar.
   const [listaFiltrada, setListaFiltrada] = useState<{ titulo: string; itens: Item[] } | null>(null);
@@ -2202,6 +2203,7 @@ export default function AnaliseAprovacaoProjeto() {
     areaDepositoProducao: comoNumero(manuais.areaDepositoProducao),
     areaPatioProjetada: comoNumero(manuais.areaPatioProjetada),
     atividadeAnexoI: manuais.atividadeAnexoI,
+    areaAdministrativa: comoNumero(manuais.areaAdministrativa),
     capacidadeReuniao: comoNumero(manuais.capacidadeReuniao),
     alunosPorTurno: comoNumero(manuais.alunosPorTurno),
   }), [lipEstudos, manuais]);
@@ -2272,12 +2274,12 @@ export default function AnaliseAprovacaoProjeto() {
   async function aplicarCargaNoChecklist() {
     if (!itensCarga.length) { notificar("O checklist não tem item sobre carga e descarga."); return; }
     if (carga.veredito === "sem_dado") {
-      notificar("Informe a área de depósito/produção (ou marque Anexo I) para a conta fechar.");
+      notificar(`Carga e descarga: ${carga.porQue}.`);
       return;
     }
     const f = FILTROS_TEMA.find((x) => x.id === "carga")!;
     if (carga.veredito === "dispensado") {
-      await aplicarFiltroTema(f, `IN 008/2023: ${carga.porQue}`, itensCarga);
+      await aplicarFiltroTema(f, `Lei 10.845/2022 e IN 2/2025: ${carga.porQue}`, itensCarga);
       return;
     }
     const detalhe = carga.porQue
@@ -3647,7 +3649,8 @@ export default function AnaliseAprovacaoProjeto() {
 
                 <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                   {([
-                    ["areaDepositoProducao", "Área de depósito/produção (m²)", "somatória — IN 008/2023"],
+                    ["areaDepositoProducao", "Área de depósito/produção (m²)", "somatória — Lei 10.845, art. 16"],
+                    ["areaAdministrativa", "Área administrativa (m²)", "0 se não houver"],
                     ["areaPatioProjetada", "Pátio de carga desenhado (m²)", "o que está na prancha"],
                     ["capacidadeReuniao", "Capacidade de reunião (pessoas)", "templo, salão, auditório"],
                     ["alunosPorTurno", "Alunos por turno", "ensino"],
@@ -3664,7 +3667,7 @@ export default function AnaliseAprovacaoProjeto() {
                     <input type="checkbox" checked={manuais.atividadeAnexoI}
                       onChange={(e) => trocarManual({ atividadeAnexoI: e.target.checked })} />
                     <span className="text-[11px] text-[var(--text-secondary)]">
-                      Atividade do <b>Anexo I</b> da IN 008/2023 (exige pátio mesmo sem depósito)
+                      Atividade <b>exige carga e descarga</b> na tabela da IN Conjunta 3/2026 (Anexo I da Lei 10.845): conta pela área ocupada menos a administrativa
                     </span>
                   </label>
                 </div>
