@@ -1,6 +1,6 @@
 # Manual do MAC — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.74
+**Versão:** 1.75
 **Data:** 2026-12-22
 **Módulo:** MAC — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -687,6 +687,13 @@ nenhuma tabela hoje.
 > não foi salvo. Não aplica padrão de despacho: o padrão só é escolhido na janela de emissão.
 
 ### 8.1 Despacho ao Interessado — construído, em produção
+
+> **22/12/2026 — despacho anterior citado no documento.** Na tabela Controle de Etapas, cada análise
+> anterior sai com a data **e o número** do despacho dela, por exemplo "17/03/2026 – Despacho nº 699/2026
+> (CHEADV)". Vale para análise feita no MAC e para análise pulada (⏭️), que usa o nº e a data informados.
+>
+> **22/12/2026 — recado interno não sai mais.** Linha de checklist que começa com "Obs. Ao analista"
+> continua na tela do MAC, mas não é impressa no despacho.
 
 O template `public/templates/despacho-slot5-base.docx` é o próprio **"Despacho Geral -
 Aprovacao.docx"** do Fábio com o miolo recortado (script `scripts/montar-template-despacho-slot5.py`)
@@ -1646,6 +1653,7 @@ unpkg.com (seção 23.1 do `MANUAL_SLOT5_LIP.md`). O MAC não usa esse leitor; s
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.75 | 2026-12-22 | Seção 8.1: Controle de Etapas cita o nº do despacho das análises anteriores; linha "Obs. Ao analista" não é mais impressa |
 | 1.74 | 2026-12-22 | Seção 3.4: títulos de grupo, itens do checklist, filtro e modelo Word do despacho citam a IN 2/2025 no lugar da IN 8/2023 |
 | 1.73 | 2026-12-22 | Seção 3.4: carga e descarga pelas normas vigentes (IN 2/2025 e IN Conjunta 3/2026); conta por inciso do art. 16 da Lei 10.845, campo de área administrativa e fim do piso de 25 m² |
 | 1.72 | 2026-12-22 | Seção 8: botão "Prévia do Despacho", sem consumir número e sem registrar nada |

@@ -4,7 +4,8 @@
  * Devolve o .docx pronto para download. Todo o conteúdo sai do que já está gravado:
  *   · cabeçalho ← LIP (processos.dados);
  *   · exigências ← itens marcados NÃO CONFORME na análise, na ordem do checklist;
- *   · Controle de Etapas ← data_despacho de CADA análise 1..5 (a da 1ª nunca é sobrescrita);
+ *   · Controle de Etapas ← data_despacho de CADA análise 1..5 (a da 1ª nunca é sobrescrita); nas
+ *     etapas anteriores, também o nº do despacho, inclusive o de análise pulada (feita fora do MAC);
  *   · assinatura ← usuário logado no URBIS.
  *
  * NÃO consome número de despacho: quem faz isso é /api/numeracao/proximo, chamado pela tela antes
@@ -58,7 +59,7 @@ export async function POST(req: NextRequest) {
     // Todas as análises do processo: a atual (para as exigências) e as demais (para a tabela de etapas).
     const { data: analises } = await supabaseAdmin
       .from("analises_mac")
-      .select("id, numero_analise, itens, data_despacho, observacoes_por_item")
+      .select("id, numero_analise, itens, data_despacho, numero_despacho, observacoes_por_item")
       .eq("processo_codigo", codigo).eq("tipo_processo", TIPO_PROCESSO_SLOT5)
       .is("excluido_em", null).order("numero_analise", { ascending: true }).limit(10);
     if (!analises?.length) {
@@ -71,15 +72,17 @@ export async function POST(req: NextRequest) {
 
     // Controle de Etapas: uma data por análise. A da análise sendo emitida agora usa a data
     // escolhida no modal (ela só vai para o banco quando a numeração comita).
+    // As etapas anteriores saem com o nº do despacho delas (Fábio, 22/12/2026: citar o primeiro despacho).
     const datasEtapas: (string | null)[] = [null, null, null, null, null];
+    const comNumero = (d: string, n: unknown) => (String(n ?? "").trim() ? `${d} – Despacho nº ${String(n).trim()}` : d);
     for (const a of analises as any[]) {
       const i = Number(a.numero_analise) - 1;
       if (i < 0 || i > 4) continue;
-      datasEtapas[i] = a.id === alvo.id ? data : (a.data_despacho || null);
+      datasEtapas[i] = a.id === alvo.id ? data : (a.data_despacho ? comNumero(a.data_despacho, a.numero_despacho) : null);
     }
     // Análise pulada no MAC (feita em outro ambiente): vale a data informada.
     for (const p of await puladasComDados(codigo)) {
-      if (p.numero >= 1 && p.numero <= 5 && p.numero < Number((alvo as any).numero_analise)) datasEtapas[p.numero - 1] = p.data;
+      if (p.numero >= 1 && p.numero <= 5 && p.numero < Number((alvo as any).numero_analise)) datasEtapas[p.numero - 1] = comNumero(p.data, p.numeroDocumento);
     }
 
     // Exigências = itens NÃO CONFORME, na ordem do checklist. Só itens ATIVOS: uma marca presa a
