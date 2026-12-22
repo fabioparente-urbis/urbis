@@ -1,6 +1,6 @@
 # Manual do MAC — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.77
+**Versão:** 1.78
 **Data:** 2026-12-22
 **Módulo:** MAC — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -68,9 +68,11 @@ reconferidas depois, porque a reconciliação desativou itens sem recalcular cla
 
 ## 3. A tela própria do MAC do Slot 5
 
-> **22/12/2026 — Aviso "Agora devemos configurar os filtros".** Toda vez que se chega ao MAC, este
-> aviso aparece no meio da tela, com o fundo escurecido, e só sai no botão **Fechar e ir para os
+> **22/12/2026 — Aviso "Agora devemos configurar os filtros".** Ao chegar ao MAC, **no máximo uma
+> vez a cada 15 minutos em cada processo**, este aviso aparece no meio da tela, com o fundo escurecido, e só sai no botão **Fechar e ir para os
 > filtros** (Esc e clique fora não fecham). O botão leva à barra "🚫 Não se aplica a este processo".
+> O "Enviou no SEI?" segue o mesmo limite ao abrir a tela, mas sempre aparece logo depois de emitir um documento.
+> Os dois nunca aparecem juntos: o do SEI vem 10 segundos depois de você fechar o dos filtros.
 > Trocar de análise dentro da tela não repete o aviso. É só um lembrete: não grava nem marca nada.
 
 > **16/10/2026 — LIP próprio do Slot 5.** Os botões "← LIP", "🔍 Ver LIP ↗" e os atalhos dos campos
@@ -1706,6 +1708,7 @@ em "Encerrar e apagar". Apague também a conversa no ChatGPT.
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.78 | 2026-12-22 | Seção 3: avisos dos filtros e "Enviou no SEI?" no máximo uma vez a cada 15 minutos por processo; o do SEI sempre aparece após emitir e só vem 10 s depois de fechar o dos filtros |
 | 1.77 | 2026-12-22 | Seção 37: contra-análise guiada com o ChatGPT (kit com tarjas, rodadas conferidas, tira-teima). Os botões antigos de contra-conferência continuam. Seção 3.6: largura da calçada no item da calçada (recebia a da rua) e trava de emissão até verificar vias e calçadas no Cadastro Imobiliário |
 | 1.76 | 2026-12-22 | Seção 36: comercial com 2+ pavimentos e só uma forma de subir vai direto para Não Conforme; filtro "Sem rampa" deixa de retirar 7 itens que valem sem rampa |
 | 1.75 | 2026-12-22 | Seção 8.1: Controle de Etapas cita o nº do despacho das análises anteriores; linha "Obs. Ao analista" não é mais impressa |

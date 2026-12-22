@@ -1,6 +1,6 @@
 # Manual do LIP — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.76
+**Versão:** 1.77
 **Data:** 2026-12-22
 **Módulo:** LIP — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -1432,6 +1432,7 @@ Ligar: rodar `supabase/migrations/2026_12_22_slot05_leitura_unica.sql` e depois
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.77 | 2026-12-22 | Nenhuma mudança na ficha — conferido contra o MAC da mesma data (seção 3): avisos limitados a 15 minutos. A faixa "NÃO ENVIADO AO SEI" do LIP continua fixa |
 | 1.76 | 2026-12-22 | Nenhuma mudança na ficha — conferido contra o MAC da mesma data (seção 37): a contra-análise com o ChatGPT lê os valores da ficha, sem nomes nem contatos, e só avisa o que diverge; quem corrige é o analista. O laudo passa a exigir a verificação das vias (MAC, seção 3.6) |
 | 1.75 | 2026-12-22 | Nenhuma mudança na ficha — conferido contra o MAC da mesma data (seção 36): os campos de uso comercial, pavimentos e acesso vertical agora decidem o item da NBR 9050 (6.3) no MAC |
 | 1.74 | 2026-12-22 | Nenhuma mudança no LIP — conferido contra o MAC da mesma data (seção 8.1): despacho anterior citado e recado interno fora do documento |
