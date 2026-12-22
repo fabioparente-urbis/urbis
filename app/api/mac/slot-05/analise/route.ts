@@ -17,6 +17,7 @@ import { limiteAnalisesDoSlot } from "@/lib/macLimiteAnalises";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { resolverProcessoSlot5, usuarioDaRequisicao } from "@/lib/mac-motor/slot5/autorizacao";
 import { ASSUNTO_ID_SLOT5, TIPO_PROCESSO_SLOT5 } from "@/lib/mac-motor/slot5/constantes";
+import { mesclarAnalise, mesclarSemBase, normalizarEstado } from "@/lib/mac-motor/slot5/mesclarAnalise";
 import { modeloDoSlot5 } from "@/lib/mac-motor/slot5/modeloChecklist";
 
 export const runtime = "nodejs";
@@ -81,6 +82,8 @@ export async function GET(req: NextRequest) {
       macIncompleto: (flag as any)?.mac_incompleto === true,
       modeloId,
       analises: analises ?? [],
+      // Mesmo conteúdo com o nome que a fila offline (lib/offline/fila.ts) procura para avisar conflito.
+      data: analises ?? [],
       itens: itensChecklist ?? [],
     });
   } catch (e: any) {
@@ -171,20 +174,30 @@ export async function POST(req: NextRequest) {
   }
 }
 
-/** Atualiza itens/fontes/observações de uma análise já existente do Slot 5. */
+/**
+ * Atualiza itens/fontes/observações de uma análise já existente do Slot 5.
+ *
+ * NÃO grava o mapa recebido por cima: junta com o que está no banco (ver mesclarAnalise.ts), para uma
+ * tela desatualizada nunca apagar o que foi gravado por fora. `substituir: true` é só para os atos que
+ * trocam a análise inteira de propósito (zerar, copiar a anterior).
+ */
 export async function PUT(req: NextRequest) {
   try {
     const usuario = await usuarioDaRequisicao(req);
     if (!usuario) return NextResponse.json({ ok: false, erro: "Sessão não encontrada" }, { status: 401 });
 
-    const { id, itens, fontes, observacoes, observacoes_por_item, status, aceites } = await req.json().catch(() => ({}));
+    const { id, itens, fontes, observacoes, observacoes_por_item, status, aceites, base, substituir } = await req.json().catch(() => ({}));
     if (!id) return NextResponse.json({ ok: false, erro: "id obrigatório" }, { status: 400 });
 
     // trava de escopo: só atualiza se a análise for mesmo do Slot 5
     const { data: alvo } = await supabaseAdmin.from("analises_mac")
-      .select("id, processo_codigo, tipo_processo").eq("id", id).maybeSingle();
+      .select("id, processo_codigo, tipo_processo, excluido_em").eq("id", id).maybeSingle();
     if (!alvo || (alvo as any).tipo_processo !== TIPO) {
       return NextResponse.json({ ok: false, erro: "análise não é do Slot 5" }, { status: 403 });
+    }
+
+    if ((alvo as any).excluido_em) {
+      return NextResponse.json({ ok: false, erro: "Esta análise foi apagada em outra tela. Aperte F5." }, { status: 409 });
     }
 
     const resolucao = await resolverProcessoSlot5(usuario, (alvo as any).processo_codigo);
@@ -192,17 +205,62 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ ok: false, erro: resolucao.erro }, { status: resolucao.status });
     }
 
+    const temMapa = [itens, fontes, observacoes, observacoes_por_item].some((x) => x !== undefined);
+    const recebido = {
+      ...(itens !== undefined ? { itens } : {}),
+      ...(fontes !== undefined ? { fontes } : {}),
+      ...(observacoes !== undefined ? { observacoes } : {}),
+      ...(observacoes_por_item !== undefined ? { observacoes_por_item } : {}),
+    };
+
+    // Lê, junta e grava SÓ se ninguém gravou no meio (`atualizado_em` é a trava); senão refaz a junção.
+    let anteriores: Record<string, string> = {};
+    let gravada: any = null;
+    for (let tentativa = 0; tentativa < 5 && !gravada; tentativa++) {
+      const { data: antes, error: erroLer } = await supabaseAdmin.from("analises_mac")
+        .select("itens, fontes, observacoes, observacoes_por_item, aceites, atualizado_em").eq("id", id).maybeSingle();
+      if (erroLer || !antes) {
+        return NextResponse.json({ ok: false, erro: erroLer?.message ?? "análise não encontrada" }, { status: 500 });
+      }
+      const noBanco = normalizarEstado(antes);
+      anteriores = noBanco.itens;
+      const mapa = !temMapa ? {}
+        : substituir === true ? recebido
+        : base ? mesclarAnalise(noBanco, normalizarEstado({ ...normalizarEstado(base), ...recebido }), normalizarEstado(base))
+        : mesclarSemBase(noBanco, recebido);
+      const aceitesBanco = ((antes as any).aceites ?? {}) as Record<string, any>;
+      const novosAceites = aceites === undefined ? undefined
+        : substituir === true ? aceites
+        : { ...aceitesBanco, ...aceites,
+            ...(aceitesBanco.filtros || aceites?.filtros
+              ? { filtros: { ...(aceitesBanco.filtros ?? {}), ...(aceites?.filtros ?? {}) } } : {}) };
+
+      const lido = (antes as any).atualizado_em as string | null;
+      let q = supabaseAdmin.from("analises_mac").update({
+        ...mapa,
+        ...(novosAceites !== undefined ? { aceites: novosAceites } : {}),
+        ...(status !== undefined ? { status } : {}),
+        atualizado_em: new Date().toISOString(),
+      }).eq("id", id);
+      q = lido === null ? q.is("atualizado_em", null) : q.eq("atualizado_em", lido);
+      const { data: linhas, error } = await q.select("itens, fontes, observacoes, observacoes_por_item");
+      if (error) return NextResponse.json({ ok: false, erro: error.message }, { status: 500 });
+      gravada = linhas?.[0] ?? null;
+    }
+    if (!gravada) {
+      return NextResponse.json({ ok: false, erro: "Outra tela está gravando esta análise. Tente de novo." }, { status: 409 });
+    }
+    const resultado = normalizarEstado(gravada);
+
     // Trilha de alterações — mesma tabela que a tela do Slot 1 alimenta, para o
-    // histórico do item aparecer igual. Só registra o que MUDOU de status.
+    // histórico do item aparecer igual. Só registra o que MUDOU de status, já depois da junção.
     if (itens) {
-      const { data: antes } = await supabaseAdmin.from("analises_mac")
-        .select("itens, analista_id").eq("id", id).maybeSingle();
-      const anteriores = ((antes as any)?.itens ?? {}) as Record<string, string>;
+      const finais = resultado.itens;
       // A união das duas chaves: um item DESMARCADO some do mapa novo, então comparar só as
       // chaves de `itens` deixava toda limpeza/desfazer fora da trilha — o histórico mostrava a
       // marcação aparecendo e nunca sumindo (regra do CLAUDE.md: nada some em silêncio).
-      const alterados = [...new Set([...Object.keys(itens), ...Object.keys(anteriores)])]
-        .filter((k) => (itens[k] ?? null) !== (anteriores[k] ?? null));
+      const alterados = [...new Set([...Object.keys(finais), ...Object.keys(anteriores)])]
+        .filter((k) => (finais[k] ?? null) !== (anteriores[k] ?? null));
 
       if (alterados.length) {
         const modeloId = await modeloDoSlot5();
@@ -239,23 +297,14 @@ export async function PUT(req: NextRequest) {
             status_anterior: anteriores[itemId] ?? null,
             // Sem resposta nova = o item foi devolvido para pendente. "limpo" é o mesmo rótulo
             // que a rota de manutenção já usa, para o histórico falar uma língua só.
-            status_novo: itens[itemId] ?? "limpo",
+            status_novo: finais[itemId] ?? "limpo",
           };
         }));
       }
     }
 
-    const { error } = await supabaseAdmin.from("analises_mac").update({
-      ...(itens !== undefined ? { itens } : {}),
-      ...(fontes !== undefined ? { fontes } : {}),
-      ...(observacoes !== undefined ? { observacoes } : {}),
-      ...(observacoes_por_item !== undefined ? { observacoes_por_item } : {}),
-      ...(aceites !== undefined ? { aceites } : {}),
-      ...(status !== undefined ? { status } : {}),
-    }).eq("id", id);
-
-    if (error) return NextResponse.json({ ok: false, erro: error.message }, { status: 500 });
-    return NextResponse.json({ ok: true });
+    // A tela troca a memória dela por ISTO: é assim que uma aba velha se atualiza sozinha.
+    return NextResponse.json({ ok: true, analise: { id, ...resultado } });
   } catch (e: any) {
     return NextResponse.json({ ok: false, erro: e?.message || "erro interno" }, { status: 500 });
   }

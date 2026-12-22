@@ -1,6 +1,6 @@
 # Manual do LIP — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.68
+**Versão:** 1.69
 **Data:** 2026-12-22
 **Módulo:** LIP — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -1400,6 +1400,7 @@ A ficha do Slot 5 não perde mais o que o analista digita quando o servidor, o b
 - **Não funciona offline:** leitura por IA, URBI, gerar documento, numerar/emitir (decisão: documentos só online).
 - **Ainda não feito:** a Lixeira do admin (aba "Offline"), registrar a data do clique no MRP/MAP e service worker (Etapa 2). O MAC do Slot 5 já usa a fila (manual do MAC, seção 32).
 Código: `lib/offline/`, `components/offline/SeloOffline.tsx`; prova: `scripts/testar_offline_etapa1.mts`.
+- **Conferido em 22/12/2026:** o MAC passou a juntar a gravação da tela com o banco (manual do MAC, seção 14.11.1). A ficha do LIP não mudou.
 
 ---
 
@@ -1426,7 +1427,8 @@ Ligar: rodar `supabase/migrations/2026_12_22_slot05_leitura_unica.sql` e depois
 
 | Versão | Data | Mudança |
 |---|---|---|
-| 1.68 | 2026-12-22 | Seção 33: data real dos arquivos na ordem das subpastas; leitura única LIP+MAC com escolha do arquivo vigente (interruptor desligado) |
+| 1.69 | 2026-12-22 | Seção 33: data real dos arquivos na ordem das subpastas; leitura única LIP+MAC com escolha do arquivo vigente (interruptor desligado) |
+| 1.68 | 2026-12-22 | Nenhuma mudança no LIP — conferido contra o MAC da mesma data (seção 14.11.1): tela desatualizada não apaga mais marcações |
 | 1.67 | 2026-12-17 | Seção 23.1: leitor de PDF do Organizador passa a usar o worker servido pelo próprio URBIS, não mais unpkg.com (Fase S) |
 | 1.66 | 2026-12-17 | Seção 9.3: legenda de foto, registro de evento e coordenadas por IPTU exigem login (Fase S, grupo 4) |
 | 1.65 | 2026-12-17 | Seção 9.2: importar LIP do Slot 5 exige login (Fase S, grupo 3); nada muda para o analista logado |
