@@ -1,6 +1,6 @@
 # Manual do LIP — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.77
+**Versão:** 1.78
 **Data:** 2026-12-22
 **Módulo:** LIP — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -1428,10 +1428,34 @@ paga outra vez.
 Ligar: rodar `supabase/migrations/2026_12_22_slot05_leitura_unica.sql` e depois
 `UPDATE urbis_config SET leitura_unica_slot_05_ativo = true WHERE id = 1;`.
 
+## 34. ART/RRT da caixa de recarga: projeto e execução (22/12/2026)
+
+A aba **ART** ganha quatro campos no fim:
+
+| Campo | O que recebe |
+|---|---|
+| Nº DA ART / RRT DE PROJETO DA CAIXA | número da ART/RRT que traz o **projeto** da caixa |
+| VOLUME NA ART / RRT DE PROJETO DA CAIXA (m³) | volume declarado nela |
+| Nº DA ART / RRT DE EXECUÇÃO DA CAIXA | número da ART/RRT que traz a **execução** da caixa |
+| VOLUME NA ART / RRT DE EXECUÇÃO DA CAIXA (m³) | volume declarado nela |
+
+O **Ler pasta** preenche os quatro sem IA, pela linha de **águas pluviais em metro cúbico** (ou de
+saneamento, quando o CREA registra a caixa assim). Quando há mais de uma, vale a da subpasta mais nova
+e, na mesma subpasta, a emitida por último. ART digitalizada (sem texto) não é lida: digite.
+
+Se a ART não traz a caixa, o campo fica vazio. **X** continua sendo a marca de pendência.
+
+Os campos antigos (Número de ART Caixa, VOLUME DECLARADO NA ART DE CAIXA e VOLUME CONFERE COM O
+PROJETO?) continuam iguais, inclusive no laudo. "VOLUME CONFERE COM O PROJETO?" ainda compara só o
+volume antigo: a comparação dos dois novos com o projeto é do analista.
+
+Processo já lido só recebe os novos campos quando a pasta for lida de novo ou quando forem digitados.
+
 ## Histórico de versões
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.78 | 2026-12-22 | Seção 34: aba ART com número e volume da ART/RRT da caixa separados em projeto e execução, preenchidos pela leitura da pasta |
 | 1.77 | 2026-12-22 | Nenhuma mudança na ficha — conferido contra o MAC da mesma data (seção 3): avisos limitados a 15 minutos. A faixa "NÃO ENVIADO AO SEI" do LIP continua fixa |
 | 1.76 | 2026-12-22 | Nenhuma mudança na ficha — conferido contra o MAC da mesma data (seção 37): a contra-análise com o ChatGPT lê os valores da ficha, sem nomes nem contatos, e só avisa o que diverge; quem corrige é o analista. O laudo passa a exigir a verificação das vias (MAC, seção 3.6) |
 | 1.75 | 2026-12-22 | Nenhuma mudança na ficha — conferido contra o MAC da mesma data (seção 36): os campos de uso comercial, pavimentos e acesso vertical agora decidem o item da NBR 9050 (6.3) no MAC |

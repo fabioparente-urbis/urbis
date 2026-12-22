@@ -331,6 +331,16 @@ export const CAMPOS_LIP_SLOT5: CampoRastreado[] = [
     aplicabilidade: "quadro de atividade técnica, linha em metros cúbicos",
     responsavel: "lib/lerPastaSlot5.ts:lerArt",
   }),
+  ...(["Projeto", "Execucao"] as const).flatMap((t) => [
+    doDoc(`numeroDeArtCaixa${t}`, "ART", ["TEXTO_DOCUMENTO", "REGEX"], {
+      aplicabilidade: `nº da ART/RRT com linha de águas pluviais em metro cúbico, atividade de ${t.toLowerCase()}`,
+      responsavel: "lib/lerPastaSlot5.ts:artsDaCaixa",
+    }),
+    doDoc(`volumeNaArtDeCaixa${t}`, "ART", ["DADO_ESTRUTURADO"], {
+      aplicabilidade: `volume da linha de águas pluviais em metro cúbico, atividade de ${t.toLowerCase()}`,
+      responsavel: "lib/lerPastaSlot5.ts:artsDaCaixa",
+    }),
+  ]),
   doDoc("artDeProjetoAtendeAAcessibilidade", "ART", ["TEXTO_DOCUMENTO", "REGEX"], {
     aplicabilidade: "seção 'Declaração de Acessibilidade' do formulário do CAU",
     valoresPossiveis: SIM_NAO,

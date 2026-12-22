@@ -164,8 +164,8 @@
     "hash": "f603f2996982a003"
   },
   "LIP:slot_05:dimensoesDoLoteConferemComA": {
-    "versao": 2,
-    "hash": "17787803a59d2fe9"
+    "versao": 3,
+    "hash": "8362160bd67428e1"
   },
   "LIP:slot_05:dimensoesDoLoteConferemComRememb": {
     "versao": 2,
@@ -248,6 +248,22 @@
     "hash": "9580a4f2448e9fd8"
   },
   "LIP:slot_05:volumeNaArtDeCaixa": {
+    "versao": 1,
+    "hash": "9580a4f2448e9fd8"
+  },
+  "LIP:slot_05:numeroDeArtCaixaProjeto": {
+    "versao": 1,
+    "hash": "9639558171e4ce49"
+  },
+  "LIP:slot_05:volumeNaArtDeCaixaProjeto": {
+    "versao": 1,
+    "hash": "9580a4f2448e9fd8"
+  },
+  "LIP:slot_05:numeroDeArtCaixaExecucao": {
+    "versao": 1,
+    "hash": "9639558171e4ce49"
+  },
+  "LIP:slot_05:volumeNaArtDeCaixaExecucao": {
     "versao": 1,
     "hash": "9580a4f2448e9fd8"
   },

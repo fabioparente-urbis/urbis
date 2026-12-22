@@ -1,6 +1,6 @@
 # Manual do MAC — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.78
+**Versão:** 1.79
 **Data:** 2026-12-22
 **Módulo:** MAC — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -1708,6 +1708,7 @@ em "Encerrar e apagar". Apague também a conversa no ChatGPT.
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.79 | 2026-12-22 | Nenhuma mudança no MAC — conferido contra o LIP da mesma data (seção 34): ART/RRT da caixa separada em projeto e execução. Laudo e filtros seguem usando os campos antigos |
 | 1.78 | 2026-12-22 | Seção 3: avisos dos filtros e "Enviou no SEI?" no máximo uma vez a cada 15 minutos por processo; o do SEI sempre aparece após emitir e só vem 10 s depois de fechar o dos filtros |
 | 1.77 | 2026-12-22 | Seção 37: contra-análise guiada com o ChatGPT (kit com tarjas, rodadas conferidas, tira-teima). Os botões antigos de contra-conferência continuam. Seção 3.6: largura da calçada no item da calçada (recebia a da rua) e trava de emissão até verificar vias e calçadas no Cadastro Imobiliário |
 | 1.76 | 2026-12-22 | Seção 36: comercial com 2+ pavimentos e só uma forma de subir vai direto para Não Conforme; filtro "Sem rampa" deixa de retirar 7 itens que valem sem rampa |

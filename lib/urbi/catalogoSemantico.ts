@@ -157,6 +157,8 @@ export const CATALOGO_SEMANTICO: CampoSemantico[] = [
   { slot: "slot_05", chave: "volumeDaCaixaDeRecarga", rotuloHumano: "Volume da Caixa de Recarga", dominio: "volume_atendido_caixa", unidade: "m3" },
 
   { slot: "slot_05", chave: "volumeNaArtDeCaixa", rotuloHumano: "Volume Declarado na ART de Caixa (m³)", dominio: "volume_declarado_art_caixa", unidade: "m3" },
+  { slot: "slot_05", chave: "volumeNaArtDeCaixaProjeto", rotuloHumano: "Volume na ART/RRT de Projeto da Caixa (m³)", dominio: "volume_declarado_art_caixa", unidade: "m3" },
+  { slot: "slot_05", chave: "volumeNaArtDeCaixaExecucao", rotuloHumano: "Volume na ART/RRT de Execução da Caixa (m³)", dominio: "volume_declarado_art_caixa", unidade: "m3" },
   // Regularização/Aceite: o volume declarado na ART não é campo numérico próprio na LIP (só o
   // documento artCx/nroArtCx, sem valor extraído) — lacuna real, não inventada.
 ];

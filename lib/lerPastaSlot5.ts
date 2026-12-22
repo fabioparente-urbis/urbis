@@ -1235,11 +1235,58 @@ function vigentes(catalogo: ItemCatalogo[]) {
   return porPapel;
 }
 
+/**
+ * A caixa de recarga tem DOIS responsáveis: quem projeta e quem executa — pedido do Fábio,
+ * 22/12/2026 (processo 48618: RRT de projeto e ART de execução, cada uma com os seus 2,46 m³).
+ * `art_caixa` guarda uma só, e a outra se perdia.
+ *
+ * Só vale a linha de ÁGUAS PLUVIAIS em metro cúbico. Não basta "a primeira em m³": no 44556 a RRT
+ * de execução registra a obra inteira como "358,40 metro cúbico" (erro de unidade de quem
+ * preencheu), e o volume da caixa (2,93) vem na linha seguinte. Sem linha pluvial, aceita a de
+ * SANEAMENTO: é como o CREA registrou a caixa no 48533 e no 47737 ("SERVICOS AFINS E CORRELATOS EM
+ * SANEAMENTO 2,26").
+ *
+ * Rodada mais recente vence, como em todo o resto; na mesma rodada, prefere a ART dedicada à
+ * caixa e depois a que já vale como ART de projeto/execução da obra.
+ */
+export type ArtDaCaixa = { item: ItemCatalogo; volume: string };
+
+export function artsDaCaixa(
+  catalogo: ItemCatalogo[], vig: Record<string, ItemCatalogo> = {},
+): { projeto: ArtDaCaixa | null; execucao: ArtDaCaixa | null } {
+  const pluvial = (a: Atividade) => /PLUVIA|RECARGA|INFILTRA|DRENAG/i.test(a.descricao);
+  const saneamento = (a: Atividade) => /SANEAM/i.test(a.descricao);
+  const emM3 = (a: Atividade) => /C[ÚU]BIC/i.test(a.unidade);
+  const escolher = (lado: RegExp, daObra?: ItemCatalogo): ArtDaCaixa | null => {
+    const achadas = catalogo.flatMap((item) => {
+      const doLado = item.atividades.filter((a) => emM3(a) && lado.test(a.descricao));
+      const linha = doLado.find(pluvial) ?? doLado.find(saneamento);
+      return linha ? [{ item, volume: linha.quantidade }] : [];
+    });
+    if (!achadas.length) return null;
+    const ultima = Math.max(...achadas.map((x) => x.item.rodada));
+    // mesma rodada: a emitida por último primeiro (RRT retificadora ao lado da retificada)
+    const quando = (x: ArtDaCaixa) => +(paraDate(x.item.dataDocumento) ?? 0);
+    const daRodada = achadas.filter((x) => x.item.rodada === ultima)
+      .sort((a, b) => quando(b) - quando(a) || (num(b.item.revisao) ?? 0) - (num(a.item.revisao) ?? 0));
+    return daRodada.find((x) => x.item.atividades.every((a) => pluvial(a) || saneamento(a)))
+      ?? daRodada.find((x) => x.item === daObra)
+      ?? daRodada[0];
+  };
+  return {
+    projeto: escolher(/PROJETO|ELABORA/i, vig.art_projeto),
+    execucao: escolher(/EXECU/i, vig.art_execucao),
+  };
+}
+
 // ──────────────────────── campos do LIP ────────────────────────
 
 const TOL = 0.02; // tolerância de arredondamento, em m² / m³
 
-export function preencherLip(vig: Record<string, ItemCatalogo>) {
+export function preencherLip(
+  vig: Record<string, ItemCatalogo>,
+  caixa: ReturnType<typeof artsDaCaixa> = artsDaCaixa([...new Set(Object.values(vig))], vig),
+) {
   const C: Record<string, ResultadoCampo> = {};
 
   /**
@@ -1683,6 +1730,18 @@ export function preencherLip(vig: Record<string, ItemCatalogo>) {
       undefined, vig.art_execucao ?? null);
   set("volumeNaArtDeCaixa", qtd(aCx, /C[ÚU]BIC/i), "ENCONTRADO", "quadro de atividade técnica da ART de caixa",
       undefined, vig.art_caixa ?? null);
+  /* a mesma caixa, separada por quem responde: projeto e execução (ver `artsDaCaixa`) */
+  for (const [lado, nome, achada, obra] of [
+    ["Projeto", "projeto", caixa.projeto, vig.art_projeto],
+    ["Execucao", "execução", caixa.execucao, vig.art_execucao],
+  ] as const) {
+    const doc = achada?.item ?? obra ?? null;
+    const procurou = ["linha de águas pluviais (ou saneamento) em metro cúbico no quadro de atividade técnica"];
+    set(`numeroDeArtCaixa${lado}`, achada ? (achada.item.dados as any)?.numero : null, "ENCONTRADO",
+        `ART/RRT com a ${nome} da caixa de recarga`, procurou, doc);
+    set(`volumeNaArtDeCaixa${lado}`, achada?.volume, "ENCONTRADO",
+        `quadro de atividade técnica da ART/RRT de ${nome} da caixa`, procurou, doc);
+  }
   set("areaPermeavelProjetada", pr.permeavel != null ? fmt(pr.permeavel) : null, "ENCONTRADO",
       "cobertura vegetal permeável no carimbo", undefined, vig.projeto ?? null);
   /* área impermeabilizada: achado real (memorial das caixas de retenção do processo 50724) —
@@ -2290,7 +2349,7 @@ export async function lerPastaSlot5(
     it.alertaRetrocesso = `escolhido pelo analista como "${papel}" vigente`;
     vig[papel] = it;
   }
-  const campos = preencherLip(vig);
+  const campos = preencherLip(vig, artsDaCaixa(catalogo, vig));
   const conferencias = conferir(vig);
 
   const presentes = new Set(catalogo.flatMap((it) => it.papeis));
