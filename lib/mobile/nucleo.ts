@@ -123,7 +123,7 @@ export async function encerrarSessoes(filtro: { aparelhoId?: string; usuarioId?:
   return !(await q).error;
 }
 
-export type SessaoMobile = { sessaoId: string; aparelhoId: string; aparelhoNome: string; usuario: { id: string; nome: string; perfis: string[]; gerencia: string | null }; expiraEm: string };
+export type SessaoMobile = { sessaoId: string; aparelhoId: string; aparelhoNome: string; usuario: { id: string; nome: string; perfis: string[]; gerencia: string | null }; expiraEm: string; criadaEm: string };
 
 /**
  * A barreira de TODA rota de dados do celular. Confere, a cada pedido: interruptor geral, sessão
@@ -136,7 +136,7 @@ export async function autenticarMobile(req: NextRequest): Promise<SessaoMobile |
 
   const { data: s, error } = await supabaseAdmin
     .from("mobile_sessoes")
-    .select("id, aparelho_id, usuario_id, expira_em, ultimo_uso, encerrada_em, mobile_aparelhos(nome, situacao)")
+    .select("id, aparelho_id, usuario_id, criada_em, expira_em, ultimo_uso, encerrada_em, mobile_aparelhos(nome, situacao)")
     .eq("token_hash", hash(token))
     .maybeSingle();
   if (error || !s) return recusar(401, "SEM_SESSAO");
@@ -157,7 +157,7 @@ export async function autenticarMobile(req: NextRequest): Promise<SessaoMobile |
     .from("mobile_sessoes").update({ ultimo_uso: new Date().toISOString() })
     .eq("id", s.id).is("encerrada_em", null).select("id").maybeSingle();
   if (e2 || !vivo) return recusar(401, "SEM_SESSAO");
-  return { sessaoId: s.id, aparelhoId: s.aparelho_id, aparelhoNome: ap.nome, usuario: { id: pessoa.id, nome: pessoa.nome, perfis: pessoa.perfis, gerencia: pessoa.gerencia }, expiraEm: s.expira_em };
+  return { sessaoId: s.id, aparelhoId: s.aparelho_id, aparelhoNome: ap.nome, usuario: { id: pessoa.id, nome: pessoa.nome, perfis: pessoa.perfis, gerencia: pessoa.gerencia }, expiraEm: s.expira_em, criadaEm: s.criada_em };
 }
 
 /** Satélite MAP: rastro de tudo que acontece no Mobile. Não lança; devolve se gravou. */

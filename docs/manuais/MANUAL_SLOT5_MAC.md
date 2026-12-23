@@ -1,6 +1,6 @@
 # Manual do MAC — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.86
+**Versão:** 1.87
 **Data:** 2026-12-23
 **Módulo:** MAC — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -306,11 +306,21 @@ ligada. Para todos os outros, a tela fica exatamente como antes.
   a anterior. Nada é apagado: a tabela `mobile_liberacoes` guarda quem liberou e quem retirou, e o MAP
   registra `MOBILE_PROCESSO_LIBERADO` e `MOBILE_LIBERACAO_RETIRADA`.
 - Rota própria do Slot 5: `/api/mac/slot-05/celular`.
-- **No celular, por enquanto, só para ver** (etapa E3, 23/12/2026): em "Minha fila de análise" aparecem os
-  processos liberados para a pessoa, com "N de M itens marcados"; dentro, os itens por grupo com a marca e a
-  observação que estão no computador, e "Só os que faltam marcar". Rota própria `/api/mobile/slot-05/analise`.
-  Do LIP, só a área total e quantos campos têm pendência (nada de nome, endereço ou CPF). Marcar itens e
-  escrever observações pelo celular chega na etapa E4 do plano (`docs/URBIS_MOBILE_PLANO.md`, seção 6.5). Emitir, usar número,
+- **No celular** (etapas E3 e E4, 23/12/2026): em "Minha fila de análise" aparecem os processos liberados para
+  a pessoa, com "N de M itens marcados". Dentro, cada item tem três botões (Conforme, Não conforme, Não se
+  aplica; tocar de novo na marca escolhida tira a marca) e a observação do item. **Cada toque grava na hora.**
+  O celular não mexe na observação geral, no LIP, em documento, número ou IA. Para gravar, o Face ID precisa ter
+  sido confirmado há no máximo 15 minutos; passou disso, o celular pede de novo. Se o mesmo item mudou no
+  computador enquanto o celular olhava, nada é gravado por cima: o celular mostra o valor atual em amarelo.
+  Do LIP, só a área total e a contagem de pendências. Rotas próprias `/api/mobile/slot-05/analise` e
+  `/api/mobile/slot-05/marcar`.
+- **De volta ao computador:** o item marcado pelo celular mostra 📱 ("Marcado pelo celular (nome)"). Na barra
+  lateral, **"📱 Ver o que veio do celular"** lista cada mudança (item, antes → depois, quem, quando), com
+  **Desfazer** em cada uma e **"Desfazer tudo o que veio do celular"**. Desfazer devolve o valor de antes, só se
+  o item ainda estiver como o celular deixou (se alguém mexeu depois, não passa por cima) e nunca em análise com
+  documento. Nada é apagado: a mudança fica registrada como desfeita (tabela `mobile_alteracoes`), e tudo vai
+  para o MAP e para o histórico do item. A lista continua visível mesmo depois de tirar o nível da pessoa.
+  Recarregue a página para ver na tela o que veio do celular. Emitir, usar número,
   apagar, zerar, copiar análise e chamar a IA continuam só no computador.
 
 ## 4. O motor de execução (`lib/mac-motor/slot5/`)
@@ -1789,6 +1799,7 @@ decisão. Baixe antes de "Encerrar e apagar". CPF, contatos e os nomes que você
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.87 | 2026-12-23 | Seção 3.7: marcar pelo celular (marca e observação do item, cada toque grava, Face ID de 15 min, sem gravar por cima) e, no computador, ícone 📱, \"Ver o que veio do celular\" e Desfazer. Conferido contra o LIP: a ficha não muda |
 | 1.86 | 2026-12-23 | Seção 37 (contra-análise): uma instrução por vez; um clique por rodada; kit e tarjas guardados no computador; verde só para trecho que prova algo; tira-teima com prova própria; segunda chance para o que ele não viu; kit só com o MAC gravado; tempo medido. Conferido contra o LIP |
 | 1.85 | 2026-12-23 | Seção 3.7: o celular passa a mostrar, só para ver, a fila de processos liberados e os itens da análise com marca e observação. Conferido contra o LIP: a ficha não mudou; do LIP, o celular mostra só a área total e a contagem de pendências |
 | 1.84 | 2026-12-23 | Seção 3.7 (nova): botão "Liberar para análise no celular", selo na Pilha e quando a liberação acaba. Conferido contra o LIP: a ficha não mudou; só exige o LIP salvo para liberar |

@@ -59,7 +59,7 @@
       ? { cache: "no-store" }
       : { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
     const j = await r.json().catch(() => ({}));
-    if (!j.ok) throw Object.assign(new Error(j.erro || "INDISPONIVEL"), { codigo: j.erro || "INDISPONIVEL" });
+    if (!j.ok) throw Object.assign(new Error(j.erro || "INDISPONIVEL"), { codigo: j.erro || "INDISPONIVEL", atual: j.atual ?? null });
     return j;
   }
 
@@ -296,7 +296,72 @@
     } catch (e) { if (meu === pedido) falhaAnalise(e); }
   }
 
+  /** Grava UMA mudança. O Face ID vale 15 min para alterar: passou disso, pede de novo e tenta outra vez. */
+  async function gravar(numero, item, campo, valor) {
+    const corpo = { codigo: numero, itemId: item.id, campo, valor, antes: (campo === "status" ? item.status : item.obs) || null };
+    try { return await chamar("slot-05/marcar", corpo); } catch (e) {
+      if (e.codigo !== "CONFIRMAR") throw e;
+      const { desafioId, opcoes } = await chamar("entrar/opcoes", {});
+      const resposta = await SimpleWebAuthnBrowser.startAuthentication({ optionsJSON: opcoes });
+      await chamar("entrar/verificar", { desafioId, resposta });
+      return chamar("slot-05/marcar", corpo);
+    }
+  }
+
+  const AVISO_GRAVAR = {
+    CONFLITO: "Mudou no computador enquanto você olhava. Está mostrando o que vale agora; confira e marque de novo se precisar.",
+    TENTE_DE_NOVO: "O computador gravou esta análise no mesmo instante. Toque de novo.",
+    NAO_LIBERADO: AVISOS_ANALISE.NAO_LIBERADO, SEM_NIVEL: AVISOS_ANALISE.SEM_NIVEL,
+    MUITAS_CONSULTAS: "Muitas mudanças em pouco tempo. Espere um minuto.",
+    INDISPONIVEL: "Não gravou: sem conexão com o URBIS. Confira a internet e toque de novo.",
+  };
+
+  function itemEditavel(numero, i, recontar) {
+    const linha = el("div", "", "item");
+    const desenhar = (aviso) => {
+      linha.dataset.falta = i.status ? "" : "1";
+      const botoes = el("div", "", "botoes");
+      for (const [v, t] of Object.entries(ROTULO)) {
+        const b = el("button", t, "marca" + (i.status === v ? " escolhida " + v : ""));
+        b.type = "button";
+        b.setAttribute("aria-pressed", String(i.status === v));
+        b.onclick = () => mudar("status", i.status === v ? null : v); // tocar na marca escolhida tira a marca
+        botoes.append(b);
+      }
+      const obs = Object.assign(document.createElement("textarea"), { value: i.obs, rows: 2, maxLength: 4000, placeholder: "Observação deste item (opcional)" });
+      const salvar = el("button", "Salvar observação", "leve pequeno");
+      salvar.type = "button";
+      salvar.hidden = true;
+      obs.oninput = () => { salvar.hidden = obs.value.trim() === (i.obs || ""); };
+      salvar.onclick = () => mudar("obs", obs.value.trim() || null);
+      linha.replaceChildren(el("p", i.texto), botoes, obs, salvar, ...(aviso ? [el("p", aviso, "alerta")] : []));
+    };
+    async function mudar(campo, valor) {
+      const meu = pedido;
+      linha.classList.add("gravando");
+      for (const b of linha.querySelectorAll("button, textarea")) b.disabled = true;
+      try {
+        const r = await gravar(numero, i, campo, valor);
+        contarParado();
+        if (meu !== pedido || !aberto) return;
+        if (campo === "status") i.status = r.valor; else i.obs = r.valor || "";
+        desenhar("");
+        recontar();
+      } catch (e) {
+        if (meu !== pedido) return;
+        if (e && (e.name === "NotAllowedError" || e.name === "AbortError")) { desenhar("Face ID cancelado. Nada foi gravado."); return; }
+        const cod = (e && e.codigo) || "INDISPONIVEL";
+        if (cod === "CONFLITO") { if (campo === "status") i.status = e.atual; else i.obs = e.atual || ""; recontar(); }
+        if (!AVISO_GRAVAR[cod]) return fechar(cod);
+        desenhar(AVISO_GRAVAR[cod]);
+      } finally { linha.classList.remove("gravando"); }
+    }
+    desenhar("");
+    return linha;
+  }
+
   function desenharAnalise(r) {
+    const resumo = el("p", `Análise ${r.numeroAnalise} · ${r.marcados} de ${r.total} itens marcados · liberada até ${diaMes(r.venceEm)}`, "nota");
     const voltar = el("button", "Voltar à fila", "leve");
     voltar.type = "button";
     voltar.onclick = abrirFila;
@@ -314,14 +379,17 @@
       const d = document.createElement("details");
       const sum = document.createElement("summary");
       sum.append(document.createTextNode(nome), el("span", `${lista.filter((i) => i.status).length} de ${lista.length}`));
-      d.append(sum, ...lista.map((i) => {
-        const linha = el("div", "", "item");
-        linha.dataset.falta = i.status ? "" : "1";
-        linha.append(el("p", i.texto), el("span", ROTULO[i.status] || "Falta marcar", "estado " + (i.status || "")));
-        if (i.obs) linha.append(el("p", i.obs, "obs"));
-        return linha;
-      }));
+      const contagem = sum.lastChild;
+      const recontar = () => {
+        contagem.textContent = `${lista.filter((i) => i.status).length} de ${lista.length}`;
+        d.dataset.completo = lista.every((i) => i.status) ? "1" : "";
+        r.marcados = r.itens.filter((i) => i.status).length;
+        cheio.style.width = `${r.total ? Math.round((100 * r.marcados) / r.total) : 0}%`;
+        resumo.textContent = `Análise ${r.numeroAnalise} · ${r.marcados} de ${r.total} itens marcados · liberada até ${diaMes(r.venceEm)}`;
+      };
+      d.append(sum, ...lista.map((i) => itemEditavel(r.numero, i, recontar)));
       d.dataset.completo = lista.every((i) => i.status) ? "1" : "";
+      d.open = !d.dataset.completo; // grupo com item faltando já vem aberto
       return d;
     });
     caixa.onchange = () => {
@@ -330,11 +398,10 @@
         for (const linha of d.querySelectorAll(".item")) linha.hidden = caixa.checked && !linha.dataset.falta;
       }
     };
-    const cab = [el("p", "Aprovação de Projeto", "nota"), el("h2", r.numero),
-      el("p", `Análise ${r.numeroAnalise} · ${r.marcados} de ${r.total} itens marcados · liberada até ${diaMes(r.venceEm)}`, "nota"), barra];
+    const cab = [el("p", "Aprovação de Projeto", "nota"), el("h2", r.numero), resumo, barra];
     if (r.lip.areaTotal) cab.push(el("p", `Área total no LIP: ${r.lip.areaTotal} m²`, "nota"));
     if (r.lip.pendentes) cab.push(el("p", `${r.lip.pendentes} campo(s) do LIP com pendência.`, "nota"));
-    cab.push(el("p", "Só para ver. Marcar pelo celular chega na próxima etapa.", "nota"), filtro);
+    cab.push(el("p", "Toque no item para marcar. Cada toque grava na hora no URBIS.", "nota"), filtro);
     $("analise").replaceChildren(...cab, ...blocos, ...(r.observacoes ? [el("p", "Observação geral: " + r.observacoes, "nota")] : []), voltar);
   }
 
