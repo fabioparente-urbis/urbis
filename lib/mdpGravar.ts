@@ -15,6 +15,7 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { normalizarBusca } from "@/lib/texto";
 import { resolverUsuarioIdPorCookie } from "@/lib/auth";
+import { anoDoNumero, serieDoTipoDocumento } from "@/lib/numeracaoAno";
 
 export type GravarMDPLaudoInput = {
   processo_codigo: string;
@@ -85,7 +86,7 @@ export async function gravarRegistroMDPLaudo(
 // arquivamento — mesmo padrão de gravarRegistroMRP (lib/mrpGravar.ts): o
 // cliente (page → POST /api/mdp) também grava, e os dois convergem para a
 // MESMA linha pela trava de dedupe real do endpoint, (processo_codigo,
-// tipo, numero). Como este grava PRIMEIRO (antes do cliente sequer receber
+// tipo, numero, ano). Como este grava PRIMEIRO (antes do cliente sequer receber
 // o .docx), só insere um registro mínimo — se o cliente gravar depois, o
 // dedupe de /api/mdp faz UPDATE nessa mesma linha com o conteúdo completo
 // (pendências do MAC, observações). Nunca sobrescreve linha já existente
@@ -114,7 +115,7 @@ export async function gravarRegistroMDPDespacho(
     const usuarioId = await resolverUsuarioIdPorCookie(input.cookie_header);
     if (!usuarioId) return { ok: false, motivo: "sessão inválida" };
 
-    // Mesma trava de (processo_codigo, tipo, numero) que /api/mdp usa para
+    // Mesma trava de (processo_codigo, tipo, numero, ano) que /api/mdp usa para
     // reemissão — sem número não há chave de dedupe, gravação fica a cargo
     // do cliente (mesma regra de gravarRegistroMRP para numero_despacho).
     if (!input.numero) return { ok: false, motivo: "sem número — gravação delegada ao cliente" };
@@ -122,12 +123,20 @@ export async function gravarRegistroMDPDespacho(
     const interessado =
       typeof input.interessado === "string" && input.interessado.trim() ? input.interessado.trim() : null;
 
+    // Ano do NÚMERO: a numeração recomeça todo ano, e o 53 de 2027 não é o
+    // 53 de 2026 deste processo (ver lib/numeracaoAno.ts). Este caminho grava
+    // ANTES do commit do número — anoDoNumero cobre esse caso.
+    const ano = await anoDoNumero({
+      usuarioId, processoCodigo: input.processo_codigo, serie: serieDoTipoDocumento(input.tipo), numero: input.numero,
+    });
+
     const { data: existente } = await supabaseAdmin
       .from("mdp_registros")
       .select("id")
       .eq("processo_codigo", input.processo_codigo)
       .eq("tipo", input.tipo)
       .eq("numero", input.numero)
+      .eq("ano", ano)
       .maybeSingle();
     if (existente?.id) return { ok: true, motivo: "já existia" };
 
@@ -138,6 +147,7 @@ export async function gravarRegistroMDPDespacho(
       busca_norm: normalizarBusca(interessado, input.processo_codigo),
       tipo: input.tipo,
       numero: input.numero,
+      ano,
       destinatario: null,
       data_despacho: input.data_despacho ?? null,
       conteudo: {},
