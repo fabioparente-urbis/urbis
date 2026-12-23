@@ -4,8 +4,9 @@ import {
   comparar, conferirProva, cruzar, lerResposta, mensagemDaRodada, montarDesempate, montarRodadas, ocultarPessoais, ondeEsta, resumoEmTexto, type Sessao,
 } from "../lib/aceiteSei/contraAnalise/rotina";
 import { classificarArquivo, documentosQueFaltam, FATOS, numero } from "../lib/aceiteSei/contraAnalise/regras";
-import { escolherArquivos, rodapeSei, tarjaNaImagem, tirarFolha } from "../lib/aceiteSei/contraAnalise/kit";
+import { arquivosNaoLidos, escolherArquivos, rodapeSei, tarjaNaImagem, tirarFolha } from "../lib/aceiteSei/contraAnalise/kit";
 let falhas = 0;
+const f0 = (name: string) => ({ name }) as any;
 const t = (n: string, ok: boolean, x?: unknown) => { console.log(`${ok ? "✅" : "❌"} ${n}${ok ? "" : ` → ${JSON.stringify(x)}`}`); if (!ok) falhas++; };
 
 const itens = [
@@ -27,7 +28,7 @@ const s: Sessao = {
   paginas: [{ doc: "D1", folha: 1, parte: 0, partes: 0, codigo: "AAAA", sei: { numero: "8898330", pagina: 99 } }, { doc: "D1", folha: 3, parte: 0, partes: 0, codigo: "CCCC", digitalizada: true }],
   codigosVistos: ["AAAA", "CCCC"], respostas: {}, decisoes: {},
 };
-t("ordem: enxergar, cruzamentos, exigências, conformes, em branco, não se aplica, ficha", rodadas.map((r) => r.tipo).join() === "inventario,fatos,exigencias,itens,itens,itens,ficha", rodadas.map((r) => r.tipo));
+t("ordem: enxergar, cruzamentos, não se aplica, exigências, conformes, em branco, ficha", rodadas.map((r) => r.tipo).join() === "inventario,fatos,itens,exigencias,itens,itens,ficha" && rodadas[2].refs[0].sistema === "nao_aplica", rodadas.map((r) => r.tipo));
 t("nenhum item some: ou é perguntado ou fica com o analista", new Set([...rodadas.flatMap((r) => r.refs.flatMap((x) => x.itemIds)), ...(comVoce.length ? ["a"] : [])]).size === itens.length && comVoce.length === 1);
 const tudo = rodadas.map((r) => mensagemDaRodada(s, r)).join("\n");
 t("nome do proprietário e do profissional não saem", !/Fulana|Arquiteto X/.test(tudo));
@@ -60,7 +61,8 @@ t("os que têm alerta vêm primeiro", cz[0].alertas.length > 0 && cz.at(-1)!.ale
 t("todo cruzamento aparece, mesmo sem leitura", cz.flatMap((x) => x.valores).length === FATOS.length);
 t("número brasileiro", numero("1.410,13 m²") === 1410.13 && numero("1.410") === 1410 && numero("1410.13") === 1410.13 && numero("NP") === null);
 
-const ex = rodadas[2], conf = rodadas[3], branco = rodadas[4];
+const de2 = (st: string) => rodadas.find((x) => x.refs[0]?.sistema === st)!;
+const ex = de2("nao_conforme"), conf = de2("conforme"), branco = de2("em_branco"), na = de2("nao_aplica");
 const ler = (r: any, o: any) => (lerResposta(s, r, env(r.n, [{ ...base, item: r.refs[0].ref, ...o }])) as any).respostas;
 s.respostas = { ...s.respostas, [ex.n]: ler(ex, { resposta: "conforme" }), [conf.n]: ler(conf, { resposta: "nao_conforme" }), [branco.n]: ler(branco, { resposta: "nao_conforme" }) };
 const c = comparar(s, marcas, dados, textos);
@@ -70,6 +72,16 @@ t("cruzamento não vira marca de item", !c.achados.some((a) => FATOS.some((f) =>
 t("prova diz documento, SEI e página", ondeEsta(s, { doc: "D1", folha: 1 }) === "Vistoria fiscal, SEI 8898330, pág. 99");
 t("folha escaneada pede o olho", conferirProva(s, { ref: "x", resposta: "conforme", doc: "D1", folha: 3, origem: "texto", trecho: "qualquer coisa", motivo: "" }, textos) === "olho");
 t("tira-teima não conta a resposta anterior", !/respondeu|antes/i.test(mensagemDaRodada(s, montarDesempate(s, itens, [ex.refs[0].ref])!).split("EXIG")[0].replace(/antes de (19|responder)[^.]*/g, "")));
+t("a pergunta não conta a intenção do analista", !/COBRAR|pretende|cobrança procede/.test(tudo) && mensagemDaRodada(s, ex).split("ITENS")[0].split("Confira cada")[1] === mensagemDaRodada(s, conf).split("ITENS")[0].split("Confira cada")[1].replace(`"rodada":${conf.n}`, `"rodada":${ex.n}`));
+const conc = (o: any) => comparar({ ...s, respostas: { [conf.n]: ler(conf, { resposta: "conforme", ...o }) } }, marcas, dados, textos);
+t("concordar com prova boa conta como concordância", conc({}).concorda === 1 && conc({}).semProva.length === 0);
+t("concordar com trecho inventado não conta", conc({ trecho: "isto nao existe" }).concorda === 0 && conc({ trecho: "isto nao existe" }).semProva.length === 1);
+t("concordar citando folha que não existe não conta", conc({ folha: 9 }).semProva.length === 1);
+t("não se aplica só com motivo continua valendo", comparar({ ...s, respostas: { [na.n]: ler(na, { resposta: "nao_aplica", doc: "", folha: "", trecho: "", motivo: "não há cortes" }) } }, marcas, dados, textos).concorda === 1);
+const comAmp = { ...s, paginas: [...s.paginas, { doc: "D1", folha: 1, parte: 3, partes: 6, codigo: "EEEE" }] };
+t("ampliação citada precisa ter sido vista", conferirProva(comAmp, { ref: "x", resposta: "conforme", doc: "D1", folha: 1, parte: 3, origem: "texto", trecho: "area construida", motivo: "" }, textos) === "folha_nao_vista" && /ampliação 3/.test(ondeEsta(comAmp, { doc: "D1", folha: 1, parte: 3 })));
+t("resumo lista o que não foi e a concordância sem prova", (() => { const x = resumoEmTexto({ ...s, foraDoKit: [{ nome: "planilha.xlsx", porque: "não é PDF" }], tiradas: [{ tipo: "Vistoria fiscal", folha: 2 }], respostas: { [conf.n]: ler(conf, { resposta: "conforme", trecho: "isto nao existe" }) } }, dados, textos); return /planilha\.xlsx/.test(x) && /folha 2 \(tirada/.test(x) && /concordou sem prova: 1/.test(x); })());
+t("arquivo que não dá para ler é avisado", arquivosNaoLidos([f0("a.docx"), f0("b.pdf"), f0(".DS_Store"), f0("c.dwg")]).join() === "a.docx,c.dwg");
 const res = resumoEmTexto({ ...s, decisoes: { [ex.refs[0].ref]: "aceito" } }, dados, textos, ["Fulana Teste da Silva"]);
 t("resumo tem cruzamentos, decisões e o que ficou com o analista, sem nome", /ATENÇÃO: Os documentos/.test(res) && /ACEITO/.test(res) && /FICARAM COM VOCÊ/.test(res) && /25\.28\.000001552-8/.test(res) && !/Fulana/.test(res), res);
 

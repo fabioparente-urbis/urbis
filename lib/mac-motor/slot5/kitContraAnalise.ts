@@ -2,6 +2,9 @@
  * lib/mac-motor/slot5/kitContraAnalise.ts — monta, NO NAVEGADOR, o kit que o analista anexa no
  * ChatGPT. EXCLUSIVO do Slot 5. Nenhum arquivo passa pelo servidor do URBIS.
  *
+ * Em folha escaneada o URBIS não acha o que cobrir: o analista passa folha por folha e cobre à mão
+ * (`cobrirFolha`) ou tira a folha (`tirarFolha`).
+ *
  * O kit é feito de IMAGENS das folhas, não dos PDFs originais, por dois motivos:
  *   · segurança: CPF, e-mail e telefone saem cobertos por tarja pintada na imagem — não sobra texto
  *     por baixo para copiar, nem metadado do arquivo original;
@@ -34,10 +37,14 @@ export function classificarArquivo(nome: string): Classe {
   return { tipo: "Outro documento", situacao: "opcional", porque: "veja se tem dado pessoal antes de incluir" };
 }
 
-export type Imagem = { nome: string; blob: Blob; largura: number; altura: number };
+/** Pedaço da folha que a imagem mostra, em fração (0 a 1) da folha inteira. */
+export type Corte = { x: number; y: number; w: number; h: number };
+export type Imagem = { nome: string; blob: Blob; largura: number; altura: number; doc: string; folha: number; corte: Corte };
 export type Kit = { docs: DocKit[]; paginas: PaginaKit[]; textos: TextoDasFolhas; imagens: Imagem[]; tarjas: number;
   /** Folhas em que o URBIS não consegue achar o que cobrir. */
-  semTexto: { doc: string; folhas: number[] }[] };
+  semTexto: { doc: string; folhas: number[] }[];
+  /** Folhas que o analista tirou na revisão. */
+  tiradas?: { tipo: string; folha: number }[] };
 
 export const ehImagem = (nome: string) => /\.(png|jpe?g)$/i.test(nome);
 
@@ -153,7 +160,7 @@ export async function prepararKit(
       kit.docs.push({ id, tipo, folhas: 1, nome: arquivo.name });
       kit.textos[id] = [""];
       kit.paginas.push({ doc: id, folha: 1, parte: 0, partes: 0, codigo, digitalizada: true });
-      kit.imagens.push({ nome: `${id}_folha1_0.jpg`, blob: im.blob, largura: im.w, altura: im.h });
+      kit.imagens.push({ nome: `${id}_folha1_0.jpg`, blob: im.blob, largura: im.w, altura: im.h, doc: id, folha: 1, corte: { x: 0, y: 0, w: 1, h: 1 } });
       kit.semTexto.push({ doc: id, folhas: [1] });
       continue;
     }
@@ -197,7 +204,8 @@ export async function prepararKit(
           const parte = grande ? (p === 0 ? " · folha inteira" : ` · ampliação ${p} de ${cortes.length - 1}`) : "";
           const im = await recortar(c, cortes[p], 2400, `${id} · folha ${f}${parte}`, codigo);
           kit.paginas.push({ doc: id, folha: f, parte: p, partes: cortes.length - 1, codigo, ...(digitalizada ? { digitalizada } : {}) });
-          kit.imagens.push({ nome: `${id}_folha${f}_${p}.jpg`, blob: im.blob, largura: im.w, altura: im.h });
+          kit.imagens.push({ nome: `${id}_folha${f}_${p}.jpg`, blob: im.blob, largura: im.w, altura: im.h, doc: id, folha: f,
+            corte: { x: cortes[p].x / c.width, y: cortes[p].y / c.height, w: cortes[p].w / c.width, h: cortes[p].h / c.height } });
         }
         c.width = 0; pag.cleanup();
       }
@@ -232,6 +240,10 @@ export async function relerTextos(arquivos: File[], docs: DocKit[]): Promise<{ t
   return { textos, faltaram };
 }
 
+/** Arquivos da pasta que nem entram na lista (Word, planilha, CAD…). O analista precisa saber. */
+export const arquivosNaoLidos = (arquivos: File[]) => arquivos
+  .filter((a) => !/\.pdf$/i.test(a.name) && !ehImagem(a.name) && !/^(\.|~\$|thumbs\.db$|desktop\.ini$)/i.test(a.name)).map((a) => a.name);
+
 export type Candidato = { arquivo: File; caminho: string; classe: Classe; marcado: boolean };
 
 /** Lista os PDFs e imagens da pasta e já marca os prováveis: a subpasta "LER NO URBIS" manda; sem ela, o mais
@@ -253,6 +265,49 @@ export function escolherArquivos(arquivos: File[]): Candidato[] {
   const peso = { enviar: 0, opcional: 1, bloqueado: 2 } as const;
   return lista.sort((a, b) => Number(b.marcado) - Number(a.marcado)
     || peso[a.classe.situacao] - peso[b.classe.situacao] || a.caminho.localeCompare(b.caminho));
+}
+
+// ── Revisão folha a folha ────────────────────────────────────────────────────
+
+/** Onde uma tarja (em fração da folha) cai dentro de uma imagem do kit. `null` = não aparece nela. */
+export function tarjaNaImagem(t: Corte, corte: Corte, largura: number, altura: number): Corte | null {
+  const corpo = altura - FAIXA;
+  const x0 = Math.max(0, (t.x - corte.x) / corte.w), x1 = Math.min(1, (t.x + t.w - corte.x) / corte.w);
+  const y0 = Math.max(0, (t.y - corte.y) / corte.h), y1 = Math.min(1, (t.y + t.h - corte.y) / corte.h);
+  if (x1 <= x0 || y1 <= y0) return null;
+  const x = Math.floor(x0 * largura), y = FAIXA + Math.floor(y0 * corpo);
+  return { x, y, w: Math.ceil(x1 * largura) - x, h: FAIXA + Math.ceil(y1 * corpo) - y };
+}
+
+/** Pinta as tarjas em TODAS as imagens da folha: a inteira e as ampliações. Não tem volta. */
+export async function cobrirFolha(kit: Kit, doc: string, folha: number, tarjas: Corte[]): Promise<Kit> {
+  if (!tarjas.length) return kit;
+  const imagens = await Promise.all(kit.imagens.map(async (im) => {
+    if (im.doc !== doc || im.folha !== folha) return im;
+    const px = tarjas.map((t) => tarjaNaImagem(t, im.corte, im.largura, im.altura)).filter((t): t is Corte => !!t);
+    if (!px.length) return im;
+    const foto = await createImageBitmap(im.blob);
+    const c = document.createElement("canvas");
+    c.width = im.largura; c.height = im.altura;
+    const g = c.getContext("2d")!;
+    g.drawImage(foto, 0, 0); foto.close();
+    g.fillStyle = "#000";
+    for (const t of px) g.fillRect(t.x, t.y, t.w, t.h);
+    const blob = await new Promise<Blob>((ok, erro) => c.toBlob((b) => (b ? ok(b) : erro(new Error("o navegador não conseguiu refazer a imagem"))), "image/jpeg", 0.9));
+    c.width = 0;
+    return { ...im, blob };
+  }));
+  return { ...kit, imagens, tarjas: kit.tarjas + tarjas.length };
+}
+
+export function tirarFolha(kit: Kit, doc: string, folha: number): Kit {
+  const fica = (x: { doc: string; folha: number }) => x.doc !== doc || x.folha !== folha;
+  const paginas = kit.paginas.filter(fica);
+  return {
+    ...kit, tiradas: [...(kit.tiradas ?? []), { tipo: kit.docs.find((d) => d.id === doc)?.tipo ?? doc, folha }],
+    paginas, imagens: kit.imagens.filter(fica), docs: kit.docs.filter((d) => paginas.some((p) => p.doc === d.id)),
+    semTexto: kit.semTexto.map((s) => (s.doc === doc ? { ...s, folhas: s.folhas.filter((f) => f !== folha) } : s)).filter((s) => s.folhas.length),
+  };
 }
 
 export async function kitEmPdf(kit: Kit): Promise<Blob> {
