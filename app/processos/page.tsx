@@ -36,6 +36,8 @@ type Processo = {
   dados?: Record<string, any>;
   tags?: ProcessoTag[];
   lip_incompleto?: boolean;
+  /** URBIS Mobile, Fase E: liberado para análise no celular (só vem quando vale). */
+  no_celular?: { vence_em: string } | null;
   /** Colunas diretas de `processos`, agora selecionadas por /api/processos. */
   porte?: "PP" | "MP" | "GP" | null;
   area_construida?: number | string | null;
@@ -908,6 +910,9 @@ function ProcessosConteudo() {
                 <p className="text-sm mt-1 truncate">
                   <span className="text-[var(--text-primary)]">{proprietario}</span>
                   <span className="text-[var(--text-muted)]"> · {nomeAnalista(p)}</span>
+                  {p.no_celular && (
+                    <span className="text-[var(--text-muted)]" title={`Liberado para análise no celular até ${new Date(p.no_celular.vence_em).toLocaleDateString("pt-BR")}`}> · 📱 no celular</span>
+                  )}
                 </p>
 
                 {/* Linha 3 — documentos · lembrete */}

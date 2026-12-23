@@ -73,7 +73,9 @@ export type AcaoMOBILE =
   | 'MOBILE_AVISOS_VISTOS'
   /** Fase E (23/12/2026): nível "Consulta e análise" e o interruptor próprio. */
   | 'MOBILE_ANALISE_CONCEDIDA' | 'MOBILE_ANALISE_RENOVADA' | 'MOBILE_ANALISE_RETIRADA'
-  | 'MOBILE_ANALISE_LIGADA' | 'MOBILE_ANALISE_DESLIGADA';
+  | 'MOBILE_ANALISE_LIGADA' | 'MOBILE_ANALISE_DESLIGADA'
+  /** Fase E, etapa E2: processo liberado no computador para análise no celular. */
+  | 'MOBILE_PROCESSO_LIBERADO' | 'MOBILE_LIBERACAO_RETIRADA';
 
 export type AcaoAuditoria =
   | AcaoLIP | AcaoMAC | AcaoDESPACHO | AcaoLOGRADOURO | AcaoSISTEMA | AcaoURBI | AcaoADMIN | AcaoMOBILE;

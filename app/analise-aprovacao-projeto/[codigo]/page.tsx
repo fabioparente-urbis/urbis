@@ -24,6 +24,7 @@ import { LIMITE_ANALISES_PADRAO } from "@/lib/macLimiteAnalisesSlots";
 import { usePularAnalise } from "@/components/mac/usePularAnalise";
 import ModalPularAnalise from "@/components/mac/ModalPularAnalise";
 import SeloOffline from "@/components/offline/SeloOffline";
+import LiberarCelular from "@/components/mobile/LiberarCelular";
 import { apagarCopiasDoUsuario, guardarCopia, lerCopia } from "@/lib/offline/armazem";
 import { contarDeFora, mesclarAnalise, normalizarEstado, type EstadoAnalise } from "@/lib/mac-motor/slot5/mesclarAnalise";
 import { ehQueda, enfileirar, identificarUsuario, pendenciaDoProcesso } from "@/lib/offline/fila";
@@ -4388,6 +4389,9 @@ export default function AnaliseAprovacaoProjeto() {
             Tracejado = prévia, não usa número nem registra nada. Cada um é rota própria do Slot 5,
             independente do Slot 1.
           </p>
+
+          {/* URBIS Mobile, Fase E (23/12/2026): só aparece para quem tem a análise pelo celular. */}
+          <LiberarCelular key={`${analise?.id}-${analise?.numero_despacho ?? ""}-${analise?.numero_parecer ?? ""}`} codigo={codigo} rota="/api/mac/slot-05/celular" />
 
           {/* ── Manutenção ─────────────────────────────────────────────
               Exportar/Importar Excel e Gerenciar MAC subiram pro topo,

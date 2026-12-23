@@ -1,6 +1,6 @@
 # URBIS MOBILE — plano (foco em segurança)
 
-**Versão:** 1.6 (Fases 1 e 2 em produção; avisos da camada 9 em produção; Fase E aprovada, etapa E1 no código)
+**Versão:** 1.7 (Fases 1 e 2 em produção; Fase E aprovada: E1 em produção, E2 no código)
 **Data:** 23/12/2026
 **Pedidos do Fábio (25/10):**
 1. versão do URBIS para instalar na tela de início do celular (iPhone de preferência), botão
@@ -437,7 +437,7 @@ marca d'água com o nome de quem consulta; ao sair, vencer ou derrubar, o conte�
 **Ficou de fora:** aviso ativo ao administrador quando o limite estoura (hoje só evento
 `MOBILE_LIMITE_CONSULTAS` no MAP); aviso "tela para computador" só em `/mobile`.
 
-### 6.5 Fase E — análise pelo celular, para poucos (APROVADA 23/12/2026; etapa E1 no código)
+### 6.5 Fase E — análise pelo celular, para poucos (APROVADA 23/12/2026; E1 em produção, E2 no código)
 
 **Pedido do Fábio (23/12/2026):** "eu importava tudo, preparava tudo, vários processos pelo computador
 e depois só fazia as análises pelo celular". E depois: "na tela de configuração de usuários, mobile,
@@ -588,7 +588,17 @@ dois Administradores ao mesmo tempo não passarem do limite); interruptor própr
 avisos aos Administradores a cada concessão, renovação e ao ligar. Página MOBILE: nível e validade de
 cada pessoa, "Dar análise", "Renovar", "Tirar análise", contagem "X de 3" e o interruptor. Sem a
 migration, a página segue funcionando como antes. 125 provas. Ninguém consegue analisar pelo celular
-ainda: isso só chega na E4.
+ainda: isso só chega na E4. **E1 em produção em 23/12/2026** (PR #121, migration aplicada).
+
+**E2 no código (23/12/2026):** tabela `mobile_liberacoes` (migration `2026_12_23_mobile_fase_e2_liberacoes.sql`,
+só cria; no máximo uma liberação em aberto por análise; nada é apagado, retirar grava quem e quando);
+`lib/mobile/liberacoes.ts` (`liberacoesValidas`: vale só se não foi retirada, não venceu, a análise não foi
+apagada nem tem despacho/parecer, o analista ainda tem o nível e a análise pelo celular está ligada; conferido
+na hora de ler, sem rotina rodando; sem liberação nenhuma custa uma consulta só); rota do Slot 5
+`/api/mac/slot-05/celular` (dono ou Administrador; responde `disponivel: false` para os outros); botão na
+barra do MAC do Slot 5 (`components/mobile/LiberarCelular.tsx`) e selo "📱 no celular" na Pilha
+(`/api/processos` devolve `no_celular`). Manuais do Slot 5 atualizados (MAC 1.84, seção 3.7; LIP 1.83).
+149 provas. "Liberar vários pela Pilha" (E.3) fica para depois da E4, quando o uso real mostrar se faz falta.
 
 | Etapa | O que entrega | Muda o computador? |
 |---|---|---|
@@ -747,3 +757,4 @@ robô. Se um dia for feito:
 | 1.4 | 18/12/2026 | Camada 9: avisos de segurança ao Administrador na Home e na página MOBILE. Tentativa de celular não reconhecido passa a ficar no MAP. 104 provas |
 | 1.5 | 23/12/2026 | Seção 6.5: plano da Fase E (análise pelo celular), pedido do Fábio. Três níveis de acesso, liberação por processo no computador, proteções, falhas corrigidas, ideias novas, etapas E1-E6 e 8 decisões. Nada implementado |
 | 1.6 | 23/12/2026 | Fábio aprovou as 8 decisões da Fase E. Etapa E1 no código: três níveis, teto de 3, validade de 90 dias, interruptor próprio desligado, avisos. CLAUDE.md atualizado com a exceção aprovada |
+| 1.7 | 23/12/2026 | E1 em produção. E2 no código: liberação por processo no MAC do Slot 5, selo na Pilha, liberação que acaba sozinha; manuais do Slot 5 atualizados |

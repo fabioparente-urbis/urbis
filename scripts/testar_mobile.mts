@@ -26,7 +26,10 @@ const bd: Record<string, Linha[]> = {
     { id: ANA, nome: "Ana Teste", email: "ana@exemplo.test", perfil: "Analista", perfis: ["Analista"], status: "Ativo", gerencia: null },
     ...[[BIA, "Bia"], [CAI, "Caio"], [DUD, "Duda"], [INA, "Ina"]].map(([id, nome]) => ({ id, nome: nome + " Teste", email: nome + "@exemplo.test", perfil: "Analista", perfis: ["Analista"], status: id === INA ? "Inativo" : "Ativo", gerencia: null })),
   ],
-  mobile_config: [{ id: 1, ativo: false, analise_ativo: false, analise_teto: 3 }], mobile_autorizados: [], mobile_analistas: [], mobile_convites: [], mobile_aparelhos: [],
+  mobile_config: [{ id: 1, ativo: false, analise_ativo: false, analise_teto: 3 }], mobile_autorizados: [], mobile_analistas: [], mobile_liberacoes: [],
+  // Checklist mínimo do Slot 5, só para a tela do MAC abrir no modo --ver.
+  mac_checklist_modelos: [{ id: "mod-s5", tipo_processo: "slot_05", dono_id: null }],
+  mac_checklist_itens: [1, 2, 3].map((n) => ({ id: "it" + n, modelo_id: "mod-s5", texto: `Item de teste ${n}`, grupo: "Geral", ordem: n, ref: null, ativo: true })), mobile_convites: [], mobile_aparelhos: [],
   mobile_desafios: [], mobile_sessoes: [], auditoria_eventos: [], admin_auditoria: [],
   processos: [
     proc("25.5.000000001-1", ANA),
@@ -57,6 +60,7 @@ const PADRAO: Record<string, () => Linha> = {
   mobile_aparelhos: () => ({ situacao: "pendente", ultimo_uso: null }),
   mobile_desafios: () => ({ usado_em: null }),
   mobile_sessoes: () => ({ ultimo_uso: agora(), encerrada_em: null }),
+  mobile_liberacoes: () => ({ retirada_em: null, retirada_por: null }),
 };
 const cmp = (a: string, b: string) => (isNaN(Date.parse(b)) ? (a < b ? -1 : a > b ? 1 : 0) : Date.parse(a) - Date.parse(b));
 function filtra(linhas: Linha[], q: URLSearchParams) {
@@ -85,7 +89,7 @@ const falso = http.createServer(async (req, res) => {
   const u = new URL(req.url!, "http://x"); let t = ""; for await (const p of req) t += p;
   const envia = (s: number, c: unknown, h = {}) => { res.writeHead(s, { "Content-Type": "application/json", ...h }); res.end(c === null ? "" : JSON.stringify(c)); };
   if (u.pathname === "/auth/v1/user") {
-    const m = { "tok-adm": "adm@exemplo.test", "tok-ana": "ana@exemplo.test" }[(req.headers.authorization ?? "").replace("Bearer ", "")];
+    const m = { "tok-adm": "adm@exemplo.test", "tok-ana": "ana@exemplo.test", "tok-bia": "Bia@exemplo.test" }[(req.headers.authorization ?? "").replace("Bearer ", "")];
     return m ? envia(200, { id: crypto.randomUUID(), email: m, aud: "authenticated" }) : envia(401, { msg: "invalido" });
   }
   const tab = u.pathname.replace("/rest/v1/", ""); const linhas = bd[tab];
@@ -134,7 +138,7 @@ async function ch(rota: string, { corpo, cookie = "", origem = URL_APP, metodo }
   const r = await fetch(URL_APP + rota, { method: metodo ?? (corpo === undefined ? "GET" : "POST"), redirect: "manual", headers: { cookie, origin: origem, "x-forwarded-for": "10.0.0.1", ...(corpo !== undefined ? { "content-type": "application/json" } : {}) }, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
   const j = await r.json().catch(() => ({})); return { s: r.status, j, set: r.headers.get("set-cookie") ?? "", h: r.headers };
 }
-const adm = "urbis_token=tok-adm", ana = "urbis_token=tok-ana";
+const adm = "urbis_token=tok-adm", ana = "urbis_token=tok-ana", bia = "urbis_token=tok-bia";
 const painel = (r: string, corpo: unknown, cookie = adm) => ch("/api/mobile-painel/" + r, { corpo, cookie });
 /** O QR é imagem: para o teste, troca o hash do último convite por um código conhecido. */
 async function convite(cookie = ana) {
@@ -374,6 +378,55 @@ try {
   bd.mobile_config[0].analise_teto = undefined; delete bd.mobile_config[0].analise_ativo;
   ok("sem a migration, a página continua de pé", (await ch("/api/mobile-painel/estado", { cookie: adm })).j.ok === true);
   Object.assign(bd.mobile_config[0], { analise_ativo: false, analise_teto: 3 });
+
+  console.log("\n── liberar processo para o celular (Fase E, E2) ──");
+  const S5 = { assunto_id: "78e2f7bb-7d9e-4b66-a6b8-1fd8418361f3", tipo_processo: "slot_05", assuntos: { nome: "Aprovação de Projeto" } };
+  bd.processos.push(proc("S5-0001", ANA, S5), proc("S5-0002", ANA, { ...S5, dados: {} }), proc("S5-0003", BIA, S5));
+  const analiseS5 = (codigo: string, numero: number, extra: Linha = {}) => { const a: Linha = { id: crypto.randomUUID(), processo_codigo: codigo, tipo_processo: "slot_05", numero_analise: numero, excluido_em: null, numero_despacho: null, numero_parecer: null, ...extra }; bd.analises_mac.push(a); return a; };
+  const A1 = analiseS5("S5-0001", 1); analiseS5("S5-0003", 1);
+  const R = "/api/mac/slot-05/celular";
+  const ver = (codigo: string, cookie = ana) => ch(`${R}?codigo=${encodeURIComponent(codigo)}`, { cookie });
+  const liberar = (codigo: string, acao = "liberar", cookie = ana) => ch(R, { corpo: { codigo, acao }, cookie });
+  const selo = async (cookie = ana) => new Set(((await ch("/api/processos", { cookie })).j.data ?? []).filter((x: Linha) => x.no_celular).map((x: Linha) => x.codigo));
+  await painel("config", { analise: true }); await painel("autorizar", { usuarioId: BIA, autorizado: true });
+  ok("quem não tem o nível não vê o botão", (await ver("S5-0003", bia)).j.disponivel === false);
+  ok("quem não tem o nível não libera", (await liberar("S5-0003", "liberar", bia)).s === 403);
+  ok("processo de outra pessoa é recusado", (await ver("S5-0001", bia)).s === 403 && (await liberar("S5-0001", "liberar", bia)).s === 403);
+  ok("anônimo e outro site não liberam", (await liberar("S5-0001", "liberar", "")).s === 401 && (await ch(R, { corpo: { codigo: "S5-0001", acao: "liberar" }, cookie: ana, origem: "https://falso.test" })).s === 403);
+  ok("pedido malformado é recusado", (await liberar("S5-0001", "apagar")).s === 400 && (await ch(R, { corpo: { acao: "liberar" }, cookie: ana })).s === 400);
+  const v0 = await ver("S5-0001");
+  ok("dona com o nível vê o botão, pronto para liberar", v0.j.disponivel === true && v0.j.motivos.length === 0 && !v0.j.liberacao, v0.j);
+  const sem = await ver("S5-0002");
+  ok("sem LIP salvo e sem análise aberta: diz o que falta", sem.j.motivos?.length === 2 && (await liberar("S5-0002")).j.erro === "NAO_PRONTO", sem.j);
+  const l1 = await liberar("S5-0001"); const d7 = (Date.parse(l1.j.venceEm) - Date.now()) / 86_400_000;
+  ok("libera a análise aberta por 7 dias", l1.j.ok && d7 > 6.9 && d7 <= 7, l1.j);
+  ok("liberação vai para o MAP com o processo", bd.auditoria_eventos.some((x) => x.acao === "MOBILE_PROCESSO_LIBERADO" && x.processo_codigo === "S5-0001" && x.detalhe?.analise_id === A1.id));
+  ok("liberar de novo não duplica", (await liberar("S5-0001")).j.ok && bd.mobile_liberacoes.filter((x) => !x.retirada_em).length === 1);
+  ok("selo 'no celular' só no processo liberado", [...(await selo())].join() === "S5-0001");
+  ok("Pilha de quem não pode ver o processo não mostra o selo", !(await selo(bia)).has("S5-0001"));
+  ok("Administrador também libera e retira", (await liberar("S5-0001", "retirar", adm)).j.ok && !(await selo()).has("S5-0001") && (await liberar("S5-0001", "liberar", adm)).j.ok);
+  A1.numero_despacho = "123";
+  const v1 = await ver("S5-0001");
+  ok("documento emitido: a liberação acaba sozinha", !(await selo()).has("S5-0001") && !v1.j.liberacao && /documento emitido/.test(v1.j.motivos.join()), v1.j);
+  ok("análise com documento não pode ser liberada", (await liberar("S5-0001")).j.erro === "NAO_PRONTO");
+  const A2 = analiseS5("S5-0001", 2);
+  ok("análise seguinte pode ser liberada", (await liberar("S5-0001")).j.ok && (await ver("S5-0001")).j.liberacao?.numeroAnalise === 2);
+  ok("liberação da análise anterior foi fechada", bd.mobile_liberacoes.filter((x) => !x.retirada_em).length === 1 && bd.mobile_liberacoes.find((x) => !x.retirada_em)?.analise_id === A2.id);
+  A2.excluido_em = agora();
+  ok("análise apagada: liberação não vale", !(await selo()).has("S5-0001"));
+  A2.excluido_em = null;
+  bd.mobile_liberacoes.find((x) => !x.retirada_em)!.vence_em = diasAtras(1);
+  ok("liberação vencida não vale", !(await selo()).has("S5-0001") && !(await ver("S5-0001")).j.liberacao);
+  ok("retirar fecha até a vencida", (await liberar("S5-0001", "retirar")).j.ok && bd.mobile_liberacoes.every((x) => x.retirada_em) && bd.auditoria_eventos.some((x) => x.acao === "MOBILE_LIBERACAO_RETIRADA"));
+  await liberar("S5-0001");
+  await painel("config", { analise: false });
+  ok("análise pelo celular desligada: selo e botão somem", !(await selo()).has("S5-0001") && (await ver("S5-0001")).j.disponivel === false);
+  await painel("config", { analise: true });
+  ok("religada: liberação em dia volta a valer", (await selo()).has("S5-0001"));
+  await dar(ANA, false);
+  ok("nível retirado da analista: selo some", !(await selo()).has("S5-0001") && (await ver("S5-0001")).j.disponivel === false);
+  ok("nada foi apagado: tudo fica no histórico", bd.mobile_liberacoes.length >= 4);
+  await painel("config", { analise: false });
 
   console.log("\n── página /m ──");
   const pag = await fetch(URL_APP + "/m"); const html = await pag.text();
