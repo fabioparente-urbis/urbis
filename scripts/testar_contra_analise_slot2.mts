@@ -1,7 +1,7 @@
 /** Contra-análise com o ChatGPT do Aceite SEI (Slot 2). Puro, dados inventados.  npx tsx scripts/testar_contra_analise_slot2.mts */
 import { readFileSync } from "node:fs";
 import {
-  comparar, conferirProva, cruzar, lerResposta, mensagemDaRodada, montarDesempate, montarRodadas, ocultarPessoais, ondeEsta, resumoEmTexto, type Sessao,
+  comparar, conferirProva, montarNovaTentativa, semSegundaChance, cruzar, lerResposta, mensagemDaRodada, montarDesempate, montarRodadas, ocultarPessoais, ondeEsta, resumoEmTexto, type Sessao,
 } from "../lib/aceiteSei/contraAnalise/rotina";
 import { classificarArquivo, documentosQueFaltam, FATOS, numero } from "../lib/aceiteSei/contraAnalise/regras";
 import { arquivosNaoLidos, escolherArquivos, rodapeSei, tarjaNaImagem, tirarFolha } from "../lib/aceiteSei/contraAnalise/kit";
@@ -71,7 +71,7 @@ t("item que leva a indeferimento é grave", c.achados.some((a) => a.indefere && 
 t("cruzamento não vira marca de item", !c.achados.some((a) => FATOS.some((f) => f.id === a.ref)));
 t("prova diz documento, SEI e página", ondeEsta(s, { doc: "D1", folha: 1 }) === "Vistoria fiscal, SEI 8898330, pág. 99");
 t("folha escaneada pede o olho", conferirProva(s, { ref: "x", resposta: "conforme", doc: "D1", folha: 3, origem: "texto", trecho: "qualquer coisa", motivo: "" }, textos) === "olho");
-t("tira-teima não conta a resposta anterior", !/respondeu|antes/i.test(mensagemDaRodada(s, montarDesempate(s, itens, [ex.refs[0].ref])!).split("EXIG")[0].replace(/antes de (19|responder)[^.]*/g, "")));
+t("tira-teima não conta a resposta anterior", !/respondeu|antes/i.test(mensagemDaRodada(s, montarDesempate(s, [ex.refs[0].ref])[0]).split("EXIG")[0].replace(/antes de (19|responder)[^.]*/g, "")));
 t("a pergunta não conta a intenção do analista", !/COBRAR|pretende|cobrança procede/.test(tudo) && mensagemDaRodada(s, ex).split("ITENS")[0].split("Confira cada")[1] === mensagemDaRodada(s, conf).split("ITENS")[0].split("Confira cada")[1].replace(`"rodada":${conf.n}`, `"rodada":${ex.n}`));
 const conc = (o: any) => comparar({ ...s, respostas: { [conf.n]: ler(conf, { resposta: "conforme", ...o }) } }, marcas, dados, textos);
 t("concordar com prova boa conta como concordância", conc({}).concorda === 1 && conc({}).semProva.length === 0);
@@ -110,4 +110,17 @@ for (const arq of ["lib/aceiteSei/contraAnalise/rotina.ts", "lib/aceiteSei/contr
   const imp = [...readFileSync(arq, "utf8").matchAll(/from "([^"]+)"/g)].map((m) => m[1]).filter((m) => /slot5|slot-05|regularizacao|aceitePed|aprovacao/i.test(m));
   t(`${arq.split("/").pop()} não importa de outro slot`, imp.length === 0, imp);
 }
+
+// Auditoria de 23/12/2026
+const fraca = (trecho: string, pagina = "AREA TOTAL 1.410,13 m2 VAGAS 25 de um lote com frente e fundo sim ART 1020250123456") => conferirProva(s, { ref: "x", resposta: "conforme", doc: "D1", folha: 1, origem: "texto", trecho, motivo: "" }, { D1: [pagina, ""] });
+t("trecho curto ou palavras soltas não ganham o verde", ["25", "sim", "fundo frente com lote", "410,13"].every((x) => fraca(x) === "fraco"), ["25", "sim", "fundo frente com lote", "410,13"].map((x) => fraca(x)));
+t("trecho que diz alguma coisa ganha o verde", ["vagas 25", "area total 1.410,13", "1020250123456", "1410,13 m2"].every((x) => fraca(x) === "encontrado"), ["vagas 25", "area total 1.410,13", "1020250123456", "1410,13 m2"].map((x) => fraca(x)));
+const g = conf.refs[0], um: any = { ref: g.ref, resposta: "nao_conforme", doc: "D1", folha: 1, origem: "desenho", trecho: "vi", motivo: "m" };
+const sT: any = { ...s, rodadas, respostas: { [conf.n]: { [g.ref]: um } } }, dT = montarDesempate(sT, [g.ref])[0];
+const tira = (o: any) => comparar({ ...sT, rodadas: [...rodadas, dT], respostas: { ...sT.respostas, [dT.n]: { [g.ref]: { ...um, ...o } } } }, marcas, dados, textos).achados[0].desempate;
+t("tira-teima só confirma com o código da folha", tira({ codigo: "AAAA" }) === "confirmou" && tira({}) === "sem_prova" && tira({ codigo: "AAAA", folha: 99 }) === "sem_prova");
+t("tira-teima pergunta o mesmo item, e vale para a ficha", dT.refs[0].itemIds[0] === g.itemIds[0] && /"codigo"/.test(mensagemDaRodada(sT, dT)) && montarDesempate(sT, ["areaTerreno"])[0].base === "ficha");
+const sN: any = { ...sT, respostas: { [conf.n]: { [g.ref]: { ...um, resposta: "nao_verificavel" } } } }, dN = montarNovaTentativa(sN, [g.ref])[0], sN2 = { ...sN, rodadas: [...rodadas, dN] };
+t("segunda chance: uma só, e a resposta dela vale", semSegundaChance(sN2, [g.ref]).length === 0 && comparar({ ...sN2, respostas: { ...sN.respostas, [dN.n]: { [g.ref]: um } } }, marcas, dados, textos).achados.length === 1);
+t("viu no desenho fica marcado como só palavra dele", comparar({ ...sT, respostas: { [conf.n]: { [g.ref]: { ...um, resposta: "conforme" } } } }, marcas, dados, textos).soPalavra === 1);
 console.log(falhas ? `\n${falhas} falha(s)` : "\nTudo certo"); process.exit(falhas ? 1 : 0);

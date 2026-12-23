@@ -12,6 +12,7 @@
 "use client";
 import SeloOffline from "@/components/offline/SeloOffline";
 import { apagarCopiasDoUsuario, guardarCopia, lerCopia } from "@/lib/offline/armazem";
+import { apagarTudo as apagarKitsContraAnalise } from "@/lib/mac-motor/slot5/cofreContraAnalise";
 import { ehQueda, enfileirar, identificarUsuario, pendenciaDoProcesso, valoresDe } from "@/lib/offline/fila";
 import CelularResponsavelTecnico from "@/components/comum/CelularResponsavelTecnico";
 import { useAuditoria } from "@/hooks/useAuditoria";
@@ -3167,7 +3168,7 @@ export default function LipAprovacaoProjeto() {
             className="mt-1 bg-[var(--bg-secondary)] hover:bg-[var(--bg-card-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] px-3 py-1.5 rounded text-sm font-medium transition-colors">
             🏠 Home
           </button>
-          <button onClick={async () => { if (uidOffline) await apagarCopiasDoUsuario(uidOffline); await fetch("/api/auth/logout", { method: "POST" }); router.push("/login"); }}
+          <button onClick={async () => { if (uidOffline) await apagarCopiasDoUsuario(uidOffline); apagarKitsContraAnalise(); await fetch("/api/auth/logout", { method: "POST" }); router.push("/login"); }}
             className="mt-1 bg-red-800 hover:bg-red-700 text-red-200 hover:text-[var(--text-primary)] px-3 py-1.5 rounded text-sm font-medium transition-colors">
             🚪 Sair
           </button>

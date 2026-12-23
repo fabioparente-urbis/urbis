@@ -29,7 +29,7 @@ export function numerarItens(itens: ItemChecklist[]): (ItemChecklist & { numero:
 export const VERSAO_ROTINA = 1;
 export const TAMANHO_RODADA = 30;
 
-export type TipoRodada = "inventario" | "fatos" | "ficha" | "exigencias" | "itens" | "desempate";
+export type TipoRodada = "inventario" | "fatos" | "ficha" | "exigencias" | "itens" | "desempate" | "repete";
 export type Referencia = {
   /** O que a IA devolve em `item`: "3.4", o id do cruzamento ou o nome do campo da ficha. */
   ref: string;
@@ -41,7 +41,9 @@ export type Referencia = {
   /** Item que, não conforme, leva ao indeferimento. */
   indefere?: boolean;
 };
-export type Rodada = { n: number; tipo: TipoRodada; titulo: string; porque: string; refs: Referencia[] };
+export type Rodada = { n: number; tipo: TipoRodada; titulo: string; porque: string; refs: Referencia[];
+  /** No tira-teima e na nova tentativa: que tipo de pergunta está sendo refeita. */
+  base?: TipoRodada };
 
 /** `digitalizada`: a folha é (quase toda) imagem. O URBIS não lê nem cobre o que está nela. */
 export type PaginaKit = { doc: string; folha: number; parte: number; partes: number; codigo: string; digitalizada?: boolean; sei?: { numero: string; pagina: number } };
@@ -53,6 +55,8 @@ export type Resposta = {
   /** Ampliação em que viu o detalhe; 0 ou ausente = folha inteira. */
   parte?: number;
   origem: "texto" | "desenho" | ""; trecho: string; motivo: string; correto?: string;
+  /** Só no tira-teima: o código desenhado na imagem em que viu. Prova de que olhou de novo. */
+  codigo?: string;
 };
 
 export type Sessao = {
@@ -62,6 +66,10 @@ export type Sessao = {
   /** O que NÃO foi ao ChatGPT: arquivos da pasta fora do kit e folhas tiradas na revisão. Fica só aqui. */
   foraDoKit?: { nome: string; porque: string }[];
   tiradas?: { tipo: string; folha: number }[];
+  /** Até onde a preparação já chegou. Sem isto (sessão antiga), vale o que já foi respondido. */
+  etapa?: "revisar" | "baixar" | "abrir" | "perguntar";
+  /** Quanto cada parte demorou, para saber se a rotina compensa. */
+  tempos?: { nome: string; ms: number }[];
   respostas: Record<number, Record<string, Resposta>>;
   /** Itens "Anexar…": dependem do processo inteiro, que o ChatGPT não recebe. */
   comVoce: { ref: string; texto: string; sistema: string }[];
@@ -181,18 +189,45 @@ export function montarRodadas(args: {
   return { rodadas, comVoce };
 }
 
-/** Rodada extra, para uma conversa NOVA: repete só os itens em que houve divergência, sem contar
- * o que foi respondido antes. Duas respostas iguais, sem uma ver a outra, valem muito mais. */
-export function montarDesempate(sessao: Sessao, itens: ItemChecklist[], refs: string[], termos: string[] = []): Rodada | null {
-  const alvo = new Set(refs);
-  const lista = numerarItens(itens).filter((i) => alvo.has(i.numero)).map((i): Referencia => ({
-    ref: i.numero, texto: ocultarPessoais(limpar(i.texto), termos), grupo: i.grupo, itemIds: [i.id],
-  })).slice(0, TAMANHO_RODADA);
-  if (!lista.length) return null;
-  return {
-    n: Math.max(...sessao.rodadas.map((r) => r.n)) + 1, tipo: "desempate", titulo: "Tira-teima em conversa nova",
-    porque: "Repete só os itens em que ele discordou, sem mostrar a resposta anterior.", refs: lista,
-  };
+const ehExtra = (r: Rodada) => r.tipo === "desempate" || r.tipo === "repete";
+
+/** Rodadas extras com perguntas que já foram feitas. Partem do que foi perguntado, e não do checklist
+ * de agora: se um item sair do checklist, a numeração anda e a pergunta iria para o item errado. */
+function refazer(sessao: Sessao, refs: string[], tipo: "desempate" | "repete", titulo: string, porque: string): Rodada[] {
+  const alvo = new Set(refs), porBase = new Map<TipoRodada, Referencia[]>();
+  for (const r of sessao.rodadas) {
+    if (ehExtra(r) || r.tipo === "inventario" || r.tipo === "fatos") continue;
+    const base: TipoRodada = r.tipo === "exigencias" ? "itens" : r.tipo;
+    for (const x of r.refs) if (alvo.has(x.ref)) {
+      // No tira-teima não vai o texto do analista: a pergunta tem de ser a do checklist, limpa.
+      const { sistema: _fora, ...limpa } = x;
+      porBase.set(base, [...(porBase.get(base) ?? []), tipo === "desempate" ? { ...limpa, texto: x.texto.split("\n   AFIRMAÇÃO A CONFERIR:")[0] } : limpa]);
+    }
+  }
+  let n = Math.max(...sessao.rodadas.map((r) => r.n));
+  const saida = [...porBase.entries()].flatMap(([base, l]) => fatiar(l, TAMANHO_RODADA).map((x): Rodada => ({ n: ++n, tipo, base, titulo, porque, refs: x })));
+  return saida.length > 1 ? saida.map((r, i) => ({ ...r, titulo: `${titulo} (${i + 1} de ${saida.length})` })) : saida;
+}
+
+/** Para uma conversa NOVA: repete só o que deu divergência, sem contar o que foi respondido antes.
+ * Duas respostas iguais, sem uma ver a outra, valem muito mais. */
+export const montarDesempate = (sessao: Sessao, refs: string[]) =>
+  refazer(sessao, refs, "desempate", "Tira-teima em conversa nova", "Repete só o que ele discordou, sem mostrar a resposta anterior.");
+
+/** O que ele não conseguiu verificar e ainda não teve segunda chance. */
+export function semSegundaChance(sessao: Sessao, refs: string[]): string[] {
+  const ja = new Set(sessao.rodadas.filter((r) => r.tipo === "repete").flatMap((r) => r.refs.map((x) => x.ref)));
+  return refs.filter((x) => !ja.has(x));
+}
+export const montarNovaTentativa = (sessao: Sessao, refs: string[]) =>
+  refazer(sessao, semSegundaChance(sessao, refs), "repete", "Olhar de novo o que não viu", "Ele disse que não conseguiu verificar. Peço para abrir as ampliações.");
+
+/** A resposta que vale: se não conseguiu verificar na primeira vez, a da nova tentativa. */
+function respostaDe(sessao: Sessao, rod: Rodada, ref: string): Resposta | undefined {
+  const r = sessao.respostas[rod.n]?.[ref];
+  if (r?.resposta !== "nao_verificavel") return r;
+  return sessao.rodadas.filter((x) => x.tipo === "repete").map((x) => sessao.respostas[x.n]?.[ref])
+    .find((x) => x && x.resposta !== "nao_verificavel") ?? r;
 }
 
 // ── Mensagens ────────────────────────────────────────────────────────────────
@@ -208,7 +243,7 @@ const REGRAS = `REGRAS (valem para a conversa inteira)
 8. Não aponte diferença de grafia, acento ou abreviação que dá para entender: isso não é erro.
 9. ${REGRAS_DO_SLOT}`;
 
-const PROVA = `Como provar cada resposta:
+const PROVA_BASE = `Como provar cada resposta:
 - "doc": o código do documento no alto da imagem (D1, D2…). "folha": o número da folha escrito ali.
 - "parte": o número da ampliação em que viu ("ampliação 3 de 6" = 3), ou 0 se viu na folha inteira. Detalhe pequeno de desenho: olhe a ampliação.
 - "origem": "texto" se leu escrito; "desenho" se concluiu olhando o desenho.
@@ -217,7 +252,11 @@ const PROVA = `Como provar cada resposta:
 
 const CORPO_ITEM = `{"item":"3.4","resposta":"conforme","doc":"D1","folha":2,"parte":0,"origem":"texto","trecho":"copiado da folha","motivo":"uma frase"}`;
 
+const PROVA_CODIGO = `
+- "codigo": as 4 letras ou números desenhados na faixa do alto da imagem em que você viu. Só existem no desenho. Sem ele, a resposta não vale.`;
+
 function moldura(sessao: Sessao, r: Rodada, exemplo: string): string {
+  if (r.tipo === "desempate") exemplo = exemplo.replace('"doc":', '"codigo":"ABCD","doc":');
   return `Responda com UM bloco de código json e nada mais, neste formato:
 \`\`\`json
 {"pacote":"${sessao.pacote}","rodada":${r.n},"avisos":[],"respostas":[
@@ -258,11 +297,15 @@ Responda com UM bloco de código json e nada mais:
       return `${cab}${x.ref} — ${x.texto}`;
     }).join("\n");
   })();
+  const tipo = r.base ?? r.tipo;
+  const PROVA = r.tipo === "desempate" ? PROVA_BASE + PROVA_CODIGO : PROVA_BASE;
   const abre = r.tipo === "desempate"
     ? `Você é um ${PAPEL}. Anexei o kit de um processo.\n\n${REGRAS}\n\nDOCUMENTOS DO KIT\n${docs}${medidas}\n\n`
+    : r.tipo === "repete"
+    ? `Rodada ${r.n}. Valem as mesmas regras. Você disse que não conseguiu verificar o que está abaixo. Olhe de novo, uma imagem por vez: primeiro a folha inteira, depois cada ampliação. Se continuar sem ver, "nao_verificavel" continua sendo a resposta certa.\n\n`
     : `Rodada ${r.n}. Valem as mesmas regras. Olhe as imagens do kit de novo antes de responder.\n\n`;
 
-  if (r.tipo === "fatos") {
+  if (tipo === "fatos") {
     return `${abre}Nesta rodada você só LÊ valores e diz onde estão. Não compare documentos, não calcule e não conclua nada.
 "lido" (preencha "valor" exatamente como está escrito; em pergunta de sim ou não, "SIM" ou "NÃO") · "nao_verificavel" se não estiver escrito ou não der para ler.
 Cada valor vem do documento que a pergunta pede. Nunca copie de outro.
@@ -274,7 +317,7 @@ ${moldura(sessao, rr, `{"item":"${refs[0].ref}","resposta":"lido","valor":"123,4
 VALORES
 ${bloco}`;
   }
-  if (r.tipo === "ficha") {
+  if (tipo === "ficha") {
     return `${abre}Estes valores foram anotados na ficha do processo. Para cada campo, confira nos documentos.
 "confere" · "diverge" (preencha "correto") · "nao_verificavel". Diferença só de escrita (533 e 533,00) é "confere".
 
@@ -308,6 +351,7 @@ const VALIDAS: Record<TipoRodada, string[]> = {
   exigencias: ["conforme", "nao_conforme", "nao_aplica", "nao_verificavel"],
   itens: ["conforme", "nao_conforme", "nao_aplica", "nao_verificavel"],
   desempate: ["conforme", "nao_conforme", "nao_aplica", "nao_verificavel"],
+  repete: ["conforme", "nao_conforme", "nao_aplica", "nao_verificavel"],
 };
 
 function acharJson(texto: string): any | null {
@@ -321,17 +365,16 @@ function acharJson(texto: string): any | null {
 }
 
 export type Leitura =
-  | { ok: false; erro: string }
+  /** `pedido`: o que mandar ao ChatGPT para ele consertar a resposta. */
+  | { ok: false; erro: string; pedido?: string }
   | { ok: true; codigos?: string[]; respostas: Record<string, Resposta>; faltando: string[]; recusadas: { ref: string; porque: string }[]; avisos: string[] };
 
 export function lerResposta(sessao: Sessao, rodada: Rodada, texto: string): Leitura {
   const j = acharJson(texto);
   if (!j) {
-    return {
-      ok: false, erro: /[{[]/.test(texto)
-        ? "A resposta veio cortada ou fora do formato. Peça no ChatGPT: “repita a resposta inteira, só o bloco json”, e cole de novo."
-        : "Não achei o bloco de resposta. No ChatGPT, use o botão de copiar do quadro de código e cole aqui.",
-    };
+    return /"(pacote|respostas|codigos|item)"/.test(texto)
+      ? { ok: false, erro: "A resposta veio cortada ou fora do formato.", pedido: `A resposta da rodada ${rodada.n} veio cortada ou fora do formato. Repita a resposta INTEIRA da rodada ${rodada.n}, em um único bloco de código json, sem nenhum texto fora dele.` }
+      : { ok: false, erro: "O que está copiado não é a resposta do ChatGPT. Lá, use o botão de copiar do quadro de código." };
   }
   if (String(j.pacote).trim().toUpperCase() !== sessao.pacote) {
     return { ok: false, erro: "Esta resposta é de outro processo ou de um pacote antigo. Confira se está na conversa certa do ChatGPT." };
@@ -357,7 +400,7 @@ export function lerResposta(sessao: Sessao, rodada: Rodada, texto: string): Leit
     const ref = String(b?.item ?? "").trim();
     if (!refs.has(ref)) { recusadas.push({ ref: ref || "(vazio)", porque: "não faz parte desta rodada" }); continue; }
     let resposta = String(b?.resposta ?? "").trim().toLowerCase();
-    if (!VALIDAS[rodada.tipo].includes(resposta)) { recusadas.push({ ref, porque: `resposta "${b?.resposta}" não existe` }); continue; }
+    if (!VALIDAS[rodada.base ?? rodada.tipo].includes(resposta)) { recusadas.push({ ref, porque: `resposta "${b?.resposta}" não existe` }); continue; }
     if (respostas[ref]) {
       if (respostas[ref].resposta !== resposta) repetidos.add(ref);
       continue;
@@ -367,6 +410,7 @@ export function lerResposta(sessao: Sessao, rodada: Rodada, texto: string): Leit
     const r: Resposta = {
       ref, resposta, doc: String(b?.doc ?? "").trim().toUpperCase(), folha: Number.isFinite(folha) ? folha : null, ...(parte > 0 ? { parte } : {}),
       origem: /desenho/i.test(b?.origem) ? "desenho" : /texto/i.test(b?.origem) ? "texto" : "",
+      ...(b?.codigo ? { codigo: String(b.codigo).trim().toUpperCase() } : {}),
       trecho: limpar(b?.trecho).slice(0, 400), motivo: limpar(b?.motivo).slice(0, 400),
       ...(b?.correto || b?.valor ? { correto: limpar(rodada.tipo === "fatos" ? b.valor : b.correto).slice(0, 160) } : {}),
     };
@@ -391,7 +435,7 @@ export function lerResposta(sessao: Sessao, rodada: Rodada, texto: string): Leit
 
 /** Texto de cada folha, lido do PDF pelo próprio URBIS. Fica só na memória do navegador. */
 export type TextoDasFolhas = Record<string, string[]>;
-export type Prova = "encontrado" | "outra_folha" | "nao_encontrado" | "olho" | "folha_nao_vista" | "sem_pasta";
+export type Prova = "encontrado" | "fraco" | "so_motivo" | "outra_folha" | "nao_encontrado" | "olho" | "folha_nao_vista" | "sem_pasta";
 
 /** O SEI carimba em toda folha, até na escaneada, um rodapé digital: "Título (8898330)  SEI
  * 25.28.000001552-8 / pg. 99". Ele não é conteúdo: não prova nada nem torna a folha legível. */
@@ -406,19 +450,31 @@ export function letrasUteis(texto: string): number {
 const normalizar = (s: string) =>
   ` ${s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
 
-function contem(pagina: string, trecho: string): boolean {
+/** Igual a `normalizar`, mas "1.410,13" é UM número: senão "410,13" seria achado dentro dele. */
+const normalizarNumeros = (s: string) =>
+  normalizar(s.replace(/(\d)\.(?=\d{3}(?!\d))/g, "$1").replace(/(\d)[.,](?=\d{1,2}(?!\d))/g, "$1v"));
+
+/** "sim": o trecho está lá, na ordem, e diz alguma coisa. "fraco": só "25", "sim" ou palavras soltas,
+ * que se acham em qualquer prancha e não provam nada. */
+function achar(pagina: string, trecho: string): "sim" | "fraco" | "nao" {
   const p = normalizar(pagina), t = normalizar(trecho);
-  if (t.trim().length < 2) return false;
-  if (p.includes(t)) return true;
-  const junto = t.replace(/ /g, "");
-  if (junto.length >= 12 && p.replace(/ /g, "").includes(junto)) return true;
-  // Prancha de CAD embaralha a ordem do texto: aceita todas as palavras na folha, se forem 4 ou mais.
+  if (t.trim().length < 2) return "nao";
+  const pn = normalizarNumeros(pagina), tn = normalizarNumeros(trecho);
+  const colado = tn.replace(/ /g, ""), digitos = (colado.match(/\d/g) ?? []).length;
+  if (pn.includes(tn) || (colado.length >= 12 && pn.replace(/ /g, "").includes(colado))) {
+    const palavras = tn.trim().split(" "), temNome = palavras.some((w) => /[a-z]{3,}/.test(w));
+    return digitos >= 5 || (temNome && (palavras.length >= 3 || digitos > 0)) ? "sim" : "fraco";
+  }
+  if (p.includes(t)) return "fraco";
+  // Prancha de CAD embaralha a ordem do texto: todas as palavras na folha é indício, não prova.
   const palavras = [...new Set(t.trim().split(" "))];
-  return palavras.length >= 4 && palavras.every((w) => p.includes(` ${w} `));
+  return palavras.length >= 4 && palavras.every((w) => p.includes(` ${w} `)) ? "fraco" : "nao";
 }
+const PROVA_DE = { sim: "encontrado", fraco: "fraco", nao: "nao_encontrado" } as const;
 
 export function conferirProva(sessao: Sessao, r: Resposta, textos: TextoDasFolhas | null): Prova {
-  if (r.doc === "MATRICULA") return contem(sessao.medidasLote, r.trecho) ? "encontrado" : "nao_encontrado";
+  if (r.doc === "MATRICULA") return PROVA_DE[achar(sessao.medidasLote, r.trecho)];
+  if (r.resposta === "nao_aplica" && !r.doc) return "so_motivo";
   const paginas = sessao.paginas.filter((p) => p.doc === r.doc && p.folha === r.folha);
   if (!paginas.length) return "nao_encontrado"; // citou folha que não existe
   const vistos = new Set(sessao.codigosVistos ?? []);
@@ -430,10 +486,11 @@ export function conferirProva(sessao: Sessao, r: Resposta, textos: TextoDasFolha
   const doc = textos[r.doc] ?? [];
   const folha = doc[(r.folha ?? 0) - 1] ?? "";
   if (letrasUteis(folha) < 20) return "olho"; // folha digitalizada: sem texto para conferir
-  if (contem(semRodapeSei(folha), r.trecho)) return "encontrado";
+  const achou = achar(semRodapeSei(folha), r.trecho);
+  if (achou !== "nao") return PROVA_DE[achou];
   // Imagem com um carimbo digital por cima: o trecho pode estar na imagem, onde o URBIS não lê.
   if (paginas.some((p) => p.digitalizada)) return "olho";
-  return doc.some((p) => contem(semRodapeSei(p), r.trecho)) ? "outra_folha" : "nao_encontrado";
+  return doc.some((p) => achar(semRodapeSei(p), r.trecho) === "sim") ? "outra_folha" : "nao_encontrado";
 }
 
 /** "Vistoria, SEI 8898330, pág. 99": como o analista acha a folha no processo. */
@@ -448,11 +505,12 @@ export function ondeEsta(sessao: Sessao, r: { doc: string; folha: number | null;
 
 // ── Comparação com o MAC ─────────────────────────────────────────────────────
 
+export type Tira = "confirmou" | "sem_prova" | "mudou" | "nao_viu" | null;
 export type Achado = {
   ref: string; itemId: string; texto: string; grupo: string; gravidade: "GRAVE" | "MEDIO"; indefere: boolean;
   atual: string; proposta: StatusMac; mudouDepois: boolean; resposta: Resposta; prova: Prova;
   /** Resultado do tira-teima, quando houve. */
-  desempate: "confirmou" | "mudou" | "nao_viu" | null;
+  desempate: Tira;
 };
 /** Um valor (ou vários do mesmo grupo) lido nos documentos, já comparado pelo URBIS. */
 export type Cruzamento = {
@@ -462,8 +520,10 @@ export type Cruzamento = {
 export type Comparacao = {
   achados: Achado[];
   cruzamentos: Cruzamento[];
-  ficha: { campo: string; rotulo: string; anotado: string; resposta: Resposta; prova: Prova }[];
+  ficha: { campo: string; rotulo: string; anotado: string; resposta: Resposta; prova: Prova; desempate: Tira }[];
   concorda: number;
+  /** Dos que concordaram, os que o URBIS não pôde conferir no texto do PDF: valem a palavra dele. */
+  soPalavra: number;
   /** Concordou, mas a prova não existe: não pode passar por concordância. */
   semProva: { ref: string; texto: string; marca: string; resposta: Resposta; prova: Prova }[]; naoVerificou: { ref: string; texto: string; motivo: string }[]; respondidos: number; total: number;
 };
@@ -507,31 +567,41 @@ export function cruzar(sessao: Sessao, dados: Record<string, any>, textos: Texto
   }).sort((a, b) => Number(b.alertas.length > 0) - Number(a.alertas.length > 0));
 }
 
-/** O URBIS procurou e não achou. "Não se aplica" pode vir sem prova: o motivo basta. */
-const provaFalha = (r: Resposta, prova: Prova) =>
-  (prova === "nao_encontrado" || prova === "folha_nao_vista") && !(r.resposta === "nao_aplica" && !r.doc);
+/** Repetir a resposta só vale se ele provar, na conversa nova, que olhou a folha outra vez. */
+function julgarTira(sessao: Sessao, antes: Resposta, t: Resposta | undefined, textos: TextoDasFolhas | null): Tira {
+  if (!t) return null;
+  if (t.resposta === "nao_verificavel") return "nao_viu";
+  if (t.resposta !== antes.resposta || normalizarNumeros(t.correto ?? "") !== normalizarNumeros(antes.correto ?? "")) return "mudou";
+  if (t.doc !== "MATRICULA" && !sessao.paginas.some((p) => p.doc === t.doc && p.folha === t.folha && p.codigo === t.codigo)) return "sem_prova";
+  const prova = conferirProva({ ...sessao, codigosVistos: sessao.paginas.map((p) => p.codigo) }, t, textos);
+  return prova === "nao_encontrado" ? "sem_prova" : "confirmou";
+}
+
+/** O URBIS procurou e não achou. */
+const provaFalha = (prova: Prova) =>
+  (prova === "nao_encontrado" || prova === "folha_nao_vista");
 
 export function comparar(sessao: Sessao, marcasAtuais: Record<string, string | null>, dados: Record<string, any>, textos: TextoDasFolhas | null): Comparacao {
-  const c: Comparacao = { achados: [], cruzamentos: cruzar(sessao, dados, textos), ficha: [], concorda: 0, semProva: [], naoVerificou: [], respondidos: 0, total: 0 };
+  const c: Comparacao = { achados: [], cruzamentos: cruzar(sessao, dados, textos), ficha: [], concorda: 0, soPalavra: 0, semProva: [], naoVerificou: [], respondidos: 0, total: 0 };
   const tira: Record<string, Resposta> = {};
   for (const r of sessao.rodadas.filter((x) => x.tipo === "desempate")) Object.assign(tira, sessao.respostas[r.n] ?? {});
 
   const concordou = (ref: Referencia, r: Resposta, prova: Prova) => {
-    if (provaFalha(r, prova)) c.semProva.push({ ref: ref.ref, texto: ref.texto, marca: r.resposta, resposta: r, prova });
-    else c.concorda++;
+    if (provaFalha(prova)) c.semProva.push({ ref: ref.ref, texto: ref.texto, marca: r.resposta, resposta: r, prova });
+    else { c.concorda++; if (prova !== "encontrado") c.soPalavra++; }
   };
 
   for (const rod of sessao.rodadas) {
-    if (rod.tipo === "inventario" || rod.tipo === "desempate" || rod.tipo === "fatos") continue;
+    if (rod.tipo === "inventario" || ehExtra(rod) || rod.tipo === "fatos") continue;
     for (const ref of rod.refs) {
       c.total++;
-      const r = sessao.respostas[rod.n]?.[ref.ref];
+      const r = respostaDe(sessao, rod, ref.ref);
       if (!r) continue;
       c.respondidos++;
       if (r.resposta === "nao_verificavel") { c.naoVerificou.push({ ref: ref.ref, texto: ref.texto, motivo: r.motivo }); continue; }
       const prova = conferirProva(sessao, r, textos);
       if (rod.tipo === "ficha") {
-        if (r.resposta === "diverge") c.ficha.push({ campo: ref.ref, anotado: ref.texto.replace(/^.*?anotado: /, ""), rotulo: ref.texto.match(/^(.*?); anotado: /)?.[1] ?? ref.ref, resposta: r, prova });
+        if (r.resposta === "diverge") c.ficha.push({ campo: ref.ref, anotado: ref.texto.replace(/^.*?anotado: /, ""), rotulo: ref.texto.match(/^(.*?); anotado: /)?.[1] ?? ref.ref, resposta: r, prova, desempate: julgarTira(sessao, r, tira[ref.ref], textos) });
         else concordou(ref, r, prova);
         continue;
       }
@@ -539,14 +609,13 @@ export function comparar(sessao: Sessao, marcasAtuais: Record<string, string | n
       const atual = marcasAtuais[itemId] ?? "em_branco";
       if (atual === r.resposta) { concordou(ref, r, prova); continue; }
       const proposta = r.resposta as StatusMac;
-      const t = tira[ref.ref];
       c.achados.push({
         ref: ref.ref, itemId, texto: ref.texto, grupo: ref.grupo ?? "", atual, proposta, resposta: r, prova,
         // Grave é o que deixa irregularidade passar; cobrar a mais atrasa, mas não aprova obra errada.
         indefere: !!ref.indefere,
         gravidade: ref.indefere || (atual === "conforme" && proposta === "nao_conforme") || (atual === "nao_aplica" && proposta === "nao_conforme") ? "GRAVE" : "MEDIO",
         mudouDepois: atual !== ref.sistema,
-        desempate: !t ? null : t.resposta === "nao_verificavel" ? "nao_viu" : t.resposta === proposta ? "confirmou" : "mudou",
+        desempate: julgarTira(sessao, r, tira[ref.ref], textos),
       });
     }
   }
@@ -562,8 +631,11 @@ const DIZ: Record<string, string> = {
   conforme: "Conforme", nao_conforme: "Não Conforme", nao_aplica: "Não se Aplica", em_branco: "sem resposta",
   encontrado: "trecho encontrado no PDF", outra_folha: "trecho está em outra folha", nao_encontrado: "trecho NÃO encontrado no PDF",
   olho: "só dá para conferir olhando", folha_nao_vista: "não provou que viu a folha", sem_pasta: "trecho não conferido",
+  fraco: "só palavras soltas ou trecho curto", so_motivo: "só explicou, sem citar folha",
   aceito: "ACEITO", recusado: "MANTIDO COMO ESTAVA", visto: "JÁ VISTO",
 };
+
+const DIZ_TIRA = { confirmou: "repetiu a resposta e provou onde viu", sem_prova: "repetiu a resposta, mas SEM provar onde viu", mudou: "mudou de resposta", nao_viu: "não conseguiu ver" };
 
 /** Texto que o analista baixa e guarda no computador dele. Parte do que o MAC dizia quando o kit foi
  * montado, e não da marca de agora, para o que já foi aceito também aparecer. */
@@ -574,12 +646,12 @@ export function resumoEmTexto(sessao: Sessao, dados: Record<string, any>, textos
   const folhas = new Set(sessao.paginas.map(chave)), vistas = new Set(sessao.paginas.filter((p) => vistos.has(p.codigo)).map(chave));
   const tira: Record<string, Resposta> = {};
   for (const r of sessao.rodadas.filter((x) => x.tipo === "desempate")) Object.assign(tira, sessao.respostas[r.n] ?? {});
-  let respondidos = 0, total = 0, iguais = 0;
+  let respondidos = 0, total = 0, iguais = 0, palavra = 0;
   for (const rod of sessao.rodadas) {
-    if (rod.tipo === "inventario" || rod.tipo === "desempate" || rod.tipo === "fatos") continue;
+    if (rod.tipo === "inventario" || ehExtra(rod) || rod.tipo === "fatos") continue;
     for (const ref of rod.refs) {
       total++;
-      const r = sessao.respostas[rod.n]?.[ref.ref];
+      const r = respostaDe(sessao, rod, ref.ref);
       if (!r) continue;
       respondidos++;
       const texto = ref.texto.replace(/\s+/g, " ");
@@ -588,22 +660,23 @@ export function resumoEmTexto(sessao: Sessao, dados: Record<string, any>, textos
       const depois = rod.tipo === "ficha" ? r.correto ?? "" : DIZ[r.resposta];
       if (r.resposta === "confere" || r.resposta === ref.sistema) {
         const prova = conferirProva(sessao, r, textos);
-        if (provaFalha(r, prova)) fracas.push(`- ${ref.ref} ${texto.slice(0, 160)} (${DIZ[prova]}${r.trecho ? `: "${r.trecho}"` : ""})`); else iguais++;
+        if (provaFalha(prova)) fracas.push(`- ${ref.ref} ${texto.slice(0, 160)} (${DIZ[prova]}${r.trecho ? `: "${r.trecho}"` : ""})`); else { iguais++; if (prova !== "encontrado") palavra++; }
         continue;
       }
       const t = tira[ref.ref];
       l.push("", `${ref.ref} · ${rod.tipo === "ficha" ? "campo da ficha" : texto}`, `  Estava: ${antes} | ChatGPT: ${depois}`,
         `  Motivo: ${r.motivo || "não disse"}`,
         `  Prova: ${ondeEsta(sessao, r) || "sem documento"}${r.trecho ? `, "${r.trecho}"` : ""} (${DIZ[conferirProva(sessao, r, textos)]})`,
-        ...(t ? [`  Tira-teima: ${t.resposta === "nao_verificavel" ? "não conseguiu ver" : t.resposta === r.resposta ? "repetiu a resposta" : "mudou de resposta"}`] : []),
+        ...(t ? [`  Tira-teima: ${DIZ_TIRA[julgarTira(sessao, r, t, textos)!]}`] : []),
         `  Decisão: ${DIZ[sessao.decisoes[ref.ref]] ?? "sem decisão"}`);
     }
   }
   return ocultarPessoais([
     "CONTRA-ANÁLISE COM O CHATGPT · REGULARIZAÇÃO SEI", `Processo ${sessao.codigo} · Análise ${sessao.numeroAnalise} · pacote ${sessao.pacote}`,
-    `Kit montado em ${new Date(sessao.criadoEm).toLocaleString("pt-BR")}`, "",
+    `Kit montado em ${new Date(sessao.criadoEm).toLocaleString("pt-BR")}`,
+    ...(sessao.tempos?.length ? [`Tempo: ${sessao.tempos.map((x) => `${x.nome} ${Math.max(1, Math.round(x.ms / 60000))} min`).join(" · ")} (pausa longa conta só 20 min)`] : []), "",
     `Folhas que ele provou ter visto: ${sessao.codigosVistos ? vistas.size : 0} de ${folhas.size}`,
-    `Respondidos: ${respondidos} de ${total} · concordou: ${iguais} · concordou sem prova: ${fracas.length} · não verificou: ${pular.length}`,
+    `Respondidos: ${respondidos} de ${total} · concordou: ${iguais} (${palavra} só pela palavra dele) · concordou sem prova: ${fracas.length} · não verificou: ${pular.length}`,
     "", "ÁREAS, DATAS E NÚMEROS",
     ...cruzar(sessao, dados, textos).flatMap((x) => ["", x.titulo,
       ...x.valores.map((v) => `  ${v.rotulo}: ${v.valor ?? "não leu"}${v.resposta ? ` (${ondeEsta(sessao, v.resposta)})` : ""}`), ...x.alertas.map((a) => `  ATENÇÃO: ${a}`)]),
