@@ -40,6 +40,13 @@ export function montarAvisos(eventos: EventoMobile[], pendentes: Pendente[]): Av
     por((e) => e.acao === "MOBILE_CONSULTA" && e.detalhe?.encontrado === false, "nao_encontrados", REGRAS.naoEncontrados, (n) => `${quem} consultou ${n} números que não existem ou não pode ver.`);
     por((e) => e.acao === "MOBILE_ENTROU" && (horaGoiania(e.criado_em) >= REGRAS.noiteDe || horaGoiania(e.criado_em) < REGRAS.noiteAte), "noite", 1, (n) => `${quem} entrou pelo celular entre 22h e 6h (${vezes(n)}).`);
   }
+  // Fase E: toda concessão do nível de análise avisa os Administradores, inclusive quem concedeu.
+  for (const e of ordem.filter((x) => ["MOBILE_ANALISE_CONCEDIDA", "MOBILE_ANALISE_RENOVADA", "MOBILE_ANALISE_LIGADA"].includes(x.acao))) {
+    const por = e.analista_nome || "Um Administrador";
+    const texto = e.acao === "MOBILE_ANALISE_LIGADA" ? `${por} ligou a análise pelo celular.`
+      : `${por} ${e.acao === "MOBILE_ANALISE_RENOVADA" ? "renovou" : "deu"} a permissão de análise pelo celular a ${String(e.detalhe?.pessoa_nome ?? "uma pessoa")}.`;
+    avisos.push({ tipo: "analise", texto, quando: e.criado_em });
+  }
   return avisos.sort((a, b) => Date.parse(b.quando) - Date.parse(a.quando));
 }
 
@@ -55,7 +62,7 @@ export async function lerAvisos(adminId: string): Promise<{ avisos: Aviso[]; ate
   const campos = "criado_em, acao, analista_id, analista_nome, detalhe";
   const [ev, perdidas, pend] = await Promise.all([
     supabaseAdmin.from("auditoria_eventos").select(campos).eq("modulo", "MOBILE")
-      .in("acao", ["MOBILE_LIMITE_CONSULTAS", "MOBILE_ENTRADA_RECUSADA", "MOBILE_ENTROU"]).gt("criado_em", desde).lte("criado_em", ate).order("criado_em", { ascending: false }).limit(500),
+      .in("acao", ["MOBILE_LIMITE_CONSULTAS", "MOBILE_ENTRADA_RECUSADA", "MOBILE_ENTROU", "MOBILE_ANALISE_CONCEDIDA", "MOBILE_ANALISE_RENOVADA", "MOBILE_ANALISE_LIGADA"]).gt("criado_em", desde).lte("criado_em", ate).order("criado_em", { ascending: false }).limit(500),
     supabaseAdmin.from("auditoria_eventos").select(campos).eq("modulo", "MOBILE").eq("acao", "MOBILE_CONSULTA")
       .eq("detalhe->>encontrado", "false").gt("criado_em", desde).lte("criado_em", ate).order("criado_em", { ascending: false }).limit(500),
     // Pendente não some ao marcar como visto: some quando for aprovado ou recusado.

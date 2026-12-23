@@ -70,7 +70,10 @@ export type AcaoMOBILE =
   | 'MOBILE_ENTROU' | 'MOBILE_ENTRADA_RECUSADA' | 'MOBILE_SAIU'
   /** Fase 2: consulta por número exato, nome do requerente revelado e limite estourado. */
   | 'MOBILE_CONSULTA' | 'MOBILE_NOME_VISTO' | 'MOBILE_LIMITE_CONSULTAS'
-  | 'MOBILE_AVISOS_VISTOS';
+  | 'MOBILE_AVISOS_VISTOS'
+  /** Fase E (23/12/2026): nível "Consulta e análise" e o interruptor próprio. */
+  | 'MOBILE_ANALISE_CONCEDIDA' | 'MOBILE_ANALISE_RENOVADA' | 'MOBILE_ANALISE_RETIRADA'
+  | 'MOBILE_ANALISE_LIGADA' | 'MOBILE_ANALISE_DESLIGADA';
 
 export type AcaoAuditoria =
   | AcaoLIP | AcaoMAC | AcaoDESPACHO | AcaoLOGRADOURO | AcaoSISTEMA | AcaoURBI | AcaoADMIN | AcaoMOBILE;

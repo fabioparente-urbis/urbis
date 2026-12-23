@@ -1,6 +1,6 @@
 # URBIS MOBILE — plano (foco em segurança)
 
-**Versão:** 1.5 (Fases 1 e 2 em produção; avisos da camada 9 em produção; Fase E — análise pelo celular — em plano)
+**Versão:** 1.6 (Fases 1 e 2 em produção; avisos da camada 9 em produção; Fase E aprovada, etapa E1 no código)
 **Data:** 23/12/2026
 **Pedidos do Fábio (25/10):**
 1. versão do URBIS para instalar na tela de início do celular (iPhone de preferência), botão
@@ -437,7 +437,7 @@ marca d'água com o nome de quem consulta; ao sair, vencer ou derrubar, o conte�
 **Ficou de fora:** aviso ativo ao administrador quando o limite estoura (hoje só evento
 `MOBILE_LIMITE_CONSULTAS` no MAP); aviso "tela para computador" só em `/mobile`.
 
-### 6.5 Fase E — análise pelo celular, para poucos (PLANO, 23/12/2026; nada implementado)
+### 6.5 Fase E — análise pelo celular, para poucos (APROVADA 23/12/2026; etapa E1 no código)
 
 **Pedido do Fábio (23/12/2026):** "eu importava tudo, preparava tudo, vários processos pelo computador
 e depois só fazia as análises pelo celular". E depois: "na tela de configuração de usuários, mobile,
@@ -579,6 +579,17 @@ uma decisão própria depois (página a página, sem baixar, com marca d'água).
 
 #### E.8 Etapas
 
+**E1 no código (23/12/2026):** tabela `mobile_analistas` e colunas `analise_ativo`/`analise_teto` no
+`mobile_config` (migration `2026_12_23_mobile_fase_e1_niveis.sql`, só acrescenta); `lib/mobile/niveis.ts`
+(`nivelDe`: na dúvida, "consulta"); rota `/api/mobile-painel/analise` (dar, renovar, tirar; só
+Administrador; pessoa ativa e já autorizada a consultar; teto conferido antes e depois de gravar, para
+dois Administradores ao mesmo tempo não passarem do limite); interruptor próprio em
+`/api/mobile-painel/config` (`{ analise }`), nascendo desligado; retirar a consulta retira a análise;
+avisos aos Administradores a cada concessão, renovação e ao ligar. Página MOBILE: nível e validade de
+cada pessoa, "Dar análise", "Renovar", "Tirar análise", contagem "X de 3" e o interruptor. Sem a
+migration, a página segue funcionando como antes. 125 provas. Ninguém consegue analisar pelo celular
+ainda: isso só chega na E4.
+
 | Etapa | O que entrega | Muda o computador? |
 |---|---|---|
 | E1 | três níveis de acesso, teto, validade, avisos | só a página MOBILE |
@@ -596,6 +607,9 @@ Precisa de migration (nível de acesso, teto, validade e a tabela de liberaçõe
 autorização.
 
 #### E.9 Decisões do Fábio
+
+> **APROVADAS (Fábio, 23/12/2026: "Aprovo as 8")** — as 8 recomendações abaixo valem como estão. O
+> CLAUDE.md (item 3 da conferência do Mobile) foi atualizado na mesma entrega da E1.
 
 1. **Aprovar a mudança da regra** "celular só leitura" para quem tiver o nível "Consulta e análise"?
 2. **Teto de pessoas:** 3 (recomendado)?
@@ -732,3 +746,4 @@ robô. Se um dia for feito:
 | 1.3 | 18/12/2026 | Consulta de processo real conferida no iPhone. Busca passa a comparar só os dígitos, sem depender do formato do número, e o assunto vem sempre do cadastro (pedidos do Fábio) |
 | 1.4 | 18/12/2026 | Camada 9: avisos de segurança ao Administrador na Home e na página MOBILE. Tentativa de celular não reconhecido passa a ficar no MAP. 104 provas |
 | 1.5 | 23/12/2026 | Seção 6.5: plano da Fase E (análise pelo celular), pedido do Fábio. Três níveis de acesso, liberação por processo no computador, proteções, falhas corrigidas, ideias novas, etapas E1-E6 e 8 decisões. Nada implementado |
+| 1.6 | 23/12/2026 | Fábio aprovou as 8 decisões da Fase E. Etapa E1 no código: três níveis, teto de 3, validade de 90 dias, interruptor próprio desligado, avisos. CLAUDE.md atualizado com a exceção aprovada |

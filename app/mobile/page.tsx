@@ -9,8 +9,8 @@ import AvisosMobile from "@/components/mobile/AvisosMobile";
 type Meu = { id: string; nome: string; situacao: "pendente" | "aprovado"; criado_em: string; ultimo_uso: string | null };
 type Convite = { origem_ip: string | null; origem_navegador: string | null; criado_em: string };
 type Todo = Meu & { usuario_id: string; mobile_convites: Convite | Convite[] | null };
-type Pessoa = { id: string; nome: string; autorizado: boolean };
-type Estado = { ativo: boolean; autorizado: boolean; admin: boolean; meus: Meu[]; todos?: Todo[]; pessoas?: Pessoa[] };
+type Pessoa = { id: string; nome: string; autorizado: boolean; analiseVence?: string | null };
+type Estado = { ativo: boolean; autorizado: boolean; admin: boolean; meus: Meu[]; todos?: Todo[]; pessoas?: Pessoa[]; analise?: { ativo: boolean; teto: number } | null };
 
 const ERROS: Record<string, string> = {
   SESSAO_EXPIRADA: "Sua sessão expirou. Entre de novo no URBIS.",
@@ -18,6 +18,9 @@ const ERROS: Record<string, string> = {
   SEM_ACESSO: "O acesso pelo celular ainda não foi liberado para você.",
   NAO_PENDENTE: "Este celular não está mais aguardando aprovação.",
   INDISPONIVEL: "O módulo Mobile ainda não está pronto no banco de dados.",
+  TETO_ATINGIDO: "Já há o máximo de pessoas com análise pelo celular. Tire de alguém antes de dar a outra pessoa.",
+  SEM_CONSULTA: "Marque primeiro a pessoa em \"Quem pode usar\".",
+  PESSOA_INVALIDA: "Esta pessoa não está ativa no URBIS.",
 };
 const quando = (d: string | null) => (d ? new Date(d).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "nunca");
 const caixa = "bg-[var(--bg-primary)] border border-[var(--border)] rounded-lg shadow-sm p-5 space-y-3";
@@ -32,6 +35,7 @@ export default function MobilePage() {
   const [qr, setQr] = useState<{ img: string; ate: string } | null>(null);
   const [endereco, setEndereco] = useState("");
   const [noCelular, setNoCelular] = useState(false);
+  const [agora] = useState(() => Date.now());
 
   const carregar = useCallback(async () => {
     const j = await fetch("/api/mobile-painel/estado", { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
@@ -59,6 +63,14 @@ export default function MobilePage() {
     if (j.ok) setQr({ img: j.qr, ate: j.expiraEm });
   }
   const derrubar = (a: Meu) => { if (confirm(`Desconectar "${a.nome}"? Ele para de abrir na hora e só volta com novo cadastro.`)) enviar("aparelho", { id: a.id, acao: "derrubar" }); };
+  const valida = (p: Pessoa) => !!p.analiseVence && Date.parse(p.analiseVence) > agora;
+  const dia = (d: string) => new Date(d).toLocaleDateString("pt-BR");
+  function analise(p: Pessoa, conceder: boolean) {
+    const texto = !conceder ? `Tirar de ${p.nome} a análise pelo celular? A consulta continua.`
+      : valida(p) ? `Renovar por mais 90 dias a análise pelo celular de ${p.nome}?`
+      : `Dar a ${p.nome} a análise pelo celular por 90 dias? Os outros Administradores serão avisados.`;
+    if (confirm(texto)) enviar("analise", { usuarioId: p.id, conceder });
+  }
   const nomeDe = (id: string) => e?.pessoas?.find((p) => p.id === id)?.nome ?? "pessoa inativa";
 
   return (
@@ -74,7 +86,7 @@ export default function MobilePage() {
         {erro && !noCelular && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">{erro}</p>}
         {!e && !erro && <p className="text-sm text-[var(--text-muted)]">Carregando…</p>}
 
-        {e?.admin && <AvisosMobile key={e.todos?.map((a) => a.id + a.situacao).join()} />}
+        {e?.admin && <AvisosMobile key={[e.todos?.map((a) => a.id + a.situacao).join(), e.analise?.ativo, e.pessoas?.map((p) => p.analiseVence).join()].join("|")} />}
 
         {e && (
           <section className={caixa}>
@@ -140,13 +152,41 @@ export default function MobilePage() {
 
             <section className={caixa}>
               <h2 className="font-bold">Quem pode usar</h2>
-              <p className="text-sm text-[var(--text-secondary)]">Desmarcar uma pessoa desconecta os celulares dela.</p>
+              <p className="text-sm text-[var(--text-secondary)]">
+                Marcada, a pessoa pode consultar pelo celular. Desmarcar desconecta os celulares dela.
+                {e.analise && " A análise pelo celular é para pouquíssimas pessoas."}
+              </p>
               {e.pessoas?.map((p) => (
-                <label key={p.id} className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={p.autorizado} disabled={ocupado} onChange={() => enviar("autorizar", { usuarioId: p.id, autorizado: !p.autorizado })} /> {p.nome}
-                </label>
+                <div key={p.id} className="flex items-center justify-between gap-3 text-sm min-h-9">
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" checked={p.autorizado} disabled={ocupado} onChange={() => enviar("autorizar", { usuarioId: p.id, autorizado: !p.autorizado })} /> {p.nome}
+                    {e.analise && p.autorizado && (
+                      <span className="text-[var(--text-secondary)]">
+                        · {valida(p) ? `consulta e análise até ${dia(p.analiseVence!)}` : p.analiseVence ? `análise vencida em ${dia(p.analiseVence)}` : "só consulta"}
+                      </span>
+                    )}
+                  </label>
+                  {e.analise && p.autorizado && (
+                    <div className="flex gap-2 shrink-0">
+                      {valida(p) && <button className={perigo} disabled={ocupado} onClick={() => analise(p, false)}>Tirar análise</button>}
+                      <button className={botao} disabled={ocupado} onClick={() => analise(p, true)}>{valida(p) ? "Renovar" : "Dar análise"}</button>
+                    </div>
+                  )}
+                </div>
               ))}
             </section>
+
+            {e.analise && (
+              <section className={caixa}>
+                <h2 className="font-bold">Análise pelo celular: {e.analise.ativo ? "ligada" : "desligada"}</h2>
+                <p className="text-sm text-[var(--text-secondary)]">
+                  {e.pessoas?.filter(valida).length ?? 0} de {e.analise.teto} pessoas com a permissão.
+                  A permissão vale 90 dias. Desligar tira a análise de todos na hora e mantém a consulta.
+                  O celular nunca emite documento nem usa número.
+                </p>
+                <button className={e.analise.ativo ? perigo : botao} disabled={ocupado} onClick={() => enviar("config", { analise: !e.analise!.ativo })}>{e.analise.ativo ? "Desligar" : "Ligar"}</button>
+              </section>
+            )}
           </>
         )}
       </div>

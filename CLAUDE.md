@@ -157,10 +157,14 @@ Conferir, nesta ordem:
    sessão/login? Se sim, avisar ANTES de implementar — o mobile depende da Fase S do plano.
 2. **Celular vê?** O dado novo deveria aparecer na consulta do celular (plano: seção 5 e "Camada 5" da seção 4)?
    Se sim, anotar como pendência do mobile; se for dado pessoal, dizer como mascarar.
-3. **Celular nunca faz:** a mudança cria ação de emitir, consumir número, apagar, configurar ou
-   marcar checklist? Essas ficam **só no computador** — nunca expor em `/api/mobile/*`. A
-   primeira versão do Mobile é **só leitura**: qualquer função que altere dado pelo celular
-   (tag, foto, outra) precisa de avaliação de segurança própria, aprovada pelo Fábio, antes.
+3. **Celular nunca faz:** a mudança cria ação de emitir, consumir número, apagar, configurar,
+   criar/zerar/copiar análise ou chamar a IA? Essas ficam **só no computador** — nunca expor em
+   `/api/mobile/*`. Para quase todos, o Mobile é **só leitura**. Única exceção aprovada (Fábio,
+   23/12/2026, plano `docs/URBIS_MOBILE_PLANO.md` seção 6.5, "Fase E"): **marcar itens e escrever
+   observações da análise já aberta**, só para quem tiver o nível "Consulta e análise" (no máximo 3
+   pessoas, 90 dias) e só nos processos liberados no computador; começa pelo Slot 5. Qualquer outra
+   função que altere dado pelo celular (tag, foto, outra) precisa de avaliação de segurança própria,
+   aprovada pelo Fábio, antes.
 4. **Rotas do mobile:** se mexeu em tabela comum lida pelo celular (`processos`, MDP, MRP, MAP,
    MHD, tags), conferir que as rotas `/api/mobile/*` (quando existirem) continuam certas.
 5. **Tela:** tela nova do computador aberta no celular deve mostrar "esta tela é para computador",
