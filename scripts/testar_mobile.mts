@@ -204,7 +204,7 @@ try {
   ok("token não fica em claro no banco", !bd.mobile_sessoes.some((s) => e1.ck.includes(s.token_hash)));
   ok("prova do Face ID não serve duas vezes", (await ch("/api/mobile/entrar/verificar", { corpo: e1.corpo })).j.erro === "DESAFIO_INVALIDO");
   const s1 = await sessao(e1.ck);
-  ok("sessão responde só nome, aparelho e prazo, sem guardar", s1.j.nome === "Ana Teste" && Object.keys(s1.j).sort().join() === "aparelho,expiraEm,nome,ok" && s1.h.get("cache-control") === "no-store", s1.j);
+  ok("sessão responde só nome, aparelho, prazo e nível, sem guardar", s1.j.nome === "Ana Teste" && Object.keys(s1.j).sort().join() === "aparelho,expiraEm,nivel,nome,ok" && s1.h.get("cache-control") === "no-store", s1.j);
 
   console.log("\n── separação computador × celular ──");
   const tok = e1.ck.split("=")[1];
@@ -427,6 +427,47 @@ try {
   ok("nível retirado da analista: selo some", !(await selo()).has("S5-0001") && (await ver("S5-0001")).j.disponivel === false);
   ok("nada foi apagado: tudo fica no histórico", bd.mobile_liberacoes.length >= 4);
   await painel("config", { analise: false });
+
+  console.log("\n── fila e análise no celular, só para ver (Fase E, E3) ──");
+  bd.mobile_config[0].ativo = true;
+  bd.auditoria_eventos = bd.auditoria_eventos.filter((x) => !String(x.acao).startsWith("MOBILE_CONSULTA") && x.acao !== "MOBILE_NOME_VISTO");
+  const novoCelular = (dono: string) => {
+    const ap = { id: crypto.randomUUID(), usuario_id: dono, nome: "Celular E3", situacao: "aprovado", credencial_id: crypto.randomUUID(), criado_em: agora(), ultimo_uso: null };
+    bd.mobile_aparelhos.push(ap); const ck = crypto.randomBytes(32).toString("base64url");
+    bd.mobile_sessoes.push({ id: crypto.randomUUID(), aparelho_id: ap.id, usuario_id: dono, token_hash: sha(ck).toString("hex"), criada_em: agora(), expira_em: new Date(Date.now() + 12 * 3600_000).toISOString(), ultimo_uso: agora(), encerrada_em: null });
+    return "urbis_mobile=" + ck;
+  };
+  const celAna = novoCelular(ANA), celBia = novoCelular(BIA);
+  const fila = (cookie = celAna) => ch("/api/mobile/fila", { cookie });
+  const verAnalise = (codigo: unknown, cookie = celAna, origem = URL_APP) => ch("/api/mobile/slot-05/analise", { corpo: { codigo }, cookie, origem });
+  ok("sem o nível: o celular só oferece consulta", (await sessao(celAna)).j.nivel === "consulta" && (await fila()).j.erro === "SEM_NIVEL" && (await verAnalise("S5-0001")).j.erro === "SEM_NIVEL");
+  await painel("config", { analise: true }); await dar(ANA); await dar(BIA);
+  ok("com o nível: o celular oferece a fila", (await sessao(celAna)).j.nivel === "analise");
+  ok("liberação feita antes de perder o nível volta a valer", (await fila()).j.fila?.length === 1);
+  await liberar("S5-0003", "liberar", adm);
+  A2.itens = { it1: "conforme", it2: "inventado", it9: "conforme" }; A2.observacoes_por_item = { it1: "Conferido na planta." }; A2.observacoes = "Geral de teste";
+  const antes = JSON.stringify(bd.analises_mac);
+  const f1 = await fila();
+  ok("fila mostra só os processos liberados para a pessoa", f1.j.fila?.map((x: Linha) => x.numero).join() === "S5-0001" && (await fila(celBia)).j.fila?.map((x: Linha) => x.numero).join() === "S5-0003", [f1.j]);
+  ok("fila conta só marcas válidas de itens ativos", f1.j.fila?.[0]?.marcados === 1 && f1.j.fila?.[0]?.total === 3 && f1.j.fila?.[0]?.numeroAnalise === 2, f1.j);
+  const an1 = await verAnalise("S5-0001");
+  ok("análise liberada abre com os itens como estão no computador", an1.j.ok && an1.j.itens?.length === 3 && an1.j.itens[0].status === "conforme" && an1.j.itens[1].status === null && an1.j.itens[0].obs === "Conferido na planta." && an1.j.observacoes === "Geral de teste", an1.j);
+  ok("nenhum dado pessoal sai na análise nem na fila", !PROIBIDOS.some((x) => JSON.stringify(an1.j).includes(x) || JSON.stringify(f1.j).includes(x)) && !/MARIA DE TESTE/.test(JSON.stringify(an1.j)));
+  ok("abrir a análise vai para o MAP", bd.auditoria_eventos.some((x) => x.acao === "MOBILE_ANALISE_VISTA" && x.processo_codigo === "S5-0001" && x.analista_id === ANA));
+  ok("processo de outra pessoa não abre", (await verAnalise("S5-0003")).j.erro === "NAO_LIBERADO" && (await verAnalise("S5-0001", celBia)).j.erro === "NAO_LIBERADO");
+  ok("processo não liberado não abre", (await verAnalise("S5-0002")).j.erro === "NAO_LIBERADO" && (await verAnalise("25.5.000000001-1")).j.erro === "NAO_LIBERADO");
+  ok("pedido malformado é recusado", (await verAnalise(123)).s === 400 && (await verAnalise("x".repeat(80))).s === 400);
+  ok("sessão do computador não abre a análise do celular", (await fila(adm)).s === 401 && (await verAnalise("S5-0001", ana)).s === 401);
+  ok("outro site não abre", (await verAnalise("S5-0001", celAna, "https://falso.test")).s === 403);
+  ok("ver não altera nada na análise", JSON.stringify(bd.analises_mac) === antes);
+  await liberar("S5-0001", "retirar");
+  ok("retirada no computador: o celular perde na hora", (await verAnalise("S5-0001")).j.erro === "NAO_LIBERADO" && (await fila()).j.fila?.length === 0);
+  await liberar("S5-0001");
+  for (let i = 0; i < 16; i++) bd.auditoria_eventos.push({ id: "lim" + i, modulo: "MOBILE", acao: "MOBILE_ANALISE_VISTA", analista_id: ANA, criado_em: agora(), detalhe: {} });
+  ok("abrir análise conta no limite de consultas", (await verAnalise("S5-0001")).s === 429);
+  bd.auditoria_eventos = bd.auditoria_eventos.filter((x) => !String(x.id).startsWith("lim"));
+  await painel("config", { analise: false });
+  ok("análise desligada: o celular volta a só consultar", (await sessao(celAna)).j.nivel === "consulta" && (await fila()).j.erro === "SEM_NIVEL");
 
   console.log("\n── página /m ──");
   const pag = await fetch(URL_APP + "/m"); const html = await pag.text();
