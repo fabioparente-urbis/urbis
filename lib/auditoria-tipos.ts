@@ -75,7 +75,9 @@ export type AcaoMOBILE =
   | 'MOBILE_ANALISE_CONCEDIDA' | 'MOBILE_ANALISE_RENOVADA' | 'MOBILE_ANALISE_RETIRADA'
   | 'MOBILE_ANALISE_LIGADA' | 'MOBILE_ANALISE_DESLIGADA'
   /** Fase E, etapa E2: processo liberado no computador para análise no celular. */
-  | 'MOBILE_PROCESSO_LIBERADO' | 'MOBILE_LIBERACAO_RETIRADA';
+  | 'MOBILE_PROCESSO_LIBERADO' | 'MOBILE_LIBERACAO_RETIRADA'
+  /** Fase E, etapa E3: fila e análise vistas no celular (só leitura). */
+  | 'MOBILE_FILA_VISTA' | 'MOBILE_ANALISE_VISTA';
 
 export type AcaoAuditoria =
   | AcaoLIP | AcaoMAC | AcaoDESPACHO | AcaoLOGRADOURO | AcaoSISTEMA | AcaoURBI | AcaoADMIN | AcaoMOBILE;

@@ -26,6 +26,12 @@
     if (tambemNumero) $("numero").value = "";
   }
 
+  /** Tira da tela a fila e a análise (Fase E). Chamado quando a sessão cai e ao trocar de tela. */
+  function limparAnalise() {
+    pedido++;
+    for (const id of ["fila", "analise"]) { $(id).replaceChildren(); $(id).hidden = true; }
+  }
+
   function tela({ titulo, texto = "", passos = [], principal, secundario }) {
     $("titulo").textContent = titulo;
     $("texto").textContent = texto;
@@ -76,6 +82,8 @@
     aberto = false;
     clearTimeout(relogio);
     limparConsulta(true);
+    limparAnalise();
+    $("irFila").hidden = true;
     $("busca").hidden = true;
     $("marca").replaceChildren();
     $("marca").hidden = true;
@@ -112,6 +120,8 @@
     tela({ titulo: "Olá, " + s.nome.split(" ")[0], texto: `${s.aparelho} conectado até ${ate}`, secundario: ["Sair", sair] });
     $("app").classList.add("aberto");
     $("busca").hidden = false;
+    // Só oferece; quem decide de verdade é o servidor, a cada pedido.
+    $("irFila").hidden = s.nivel !== "analise";
     $("marca").replaceChildren(...Array.from({ length: 60 }, () => el("span", s.nome)));
     $("marca").hidden = false;
   }
@@ -217,6 +227,118 @@
       $("consultar").textContent = "Consultar";
     }
   }
+
+  /* ── Fase E, etapa E3: fila e análise, SÓ PARA VER ─────────────────────────────── */
+  const ROTULO = { conforme: "✅ Conforme", nao_conforme: "❌ Não conforme", nao_aplica: "⬜ Não se aplica" };
+  const AVISOS_ANALISE = {
+    SEM_NIVEL: "A análise pelo celular não está liberada para você. Fale com o Administrador.",
+    NAO_LIBERADO: "Este processo não está mais liberado para o celular. Ele pode ter sido retirado, vencido ou recebido documento.",
+    MUITAS_CONSULTAS: AVISOS.MUITAS_CONSULTAS, INDISPONIVEL: AVISOS.INDISPONIVEL,
+  };
+  const diaMes = (iso) => new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+
+  function modoConsulta() {
+    limparAnalise();
+    $("busca").hidden = false;
+    $("irFila").hidden = false;
+  }
+
+  function falhaAnalise(e) {
+    const cod = (e && e.codigo) || "INDISPONIVEL";
+    if (!AVISOS_ANALISE[cod]) return fechar(cod);
+    limparAnalise();
+    const voltar = el("button", "Voltar à consulta", "leve");
+    voltar.type = "button";
+    voltar.onclick = modoConsulta;
+    $("fila").replaceChildren(el("p", AVISOS_ANALISE[cod], "nota"), voltar);
+    $("fila").hidden = false;
+  }
+
+  async function abrirFila() {
+    limparConsulta(true);
+    limparAnalise();
+    $("busca").hidden = true;
+    $("irFila").hidden = true;
+    const meu = pedido;
+    $("fila").replaceChildren(el("p", "Carregando…", "nota"));
+    $("fila").hidden = false;
+    try {
+      const r = await chamar("fila");
+      contarParado();
+      if (meu !== pedido || !aberto) return;
+      const voltar = el("button", "Voltar à consulta", "leve");
+      voltar.type = "button";
+      voltar.onclick = modoConsulta;
+      const cartoes = r.fila.map((p) => {
+        const b = el("button", "", "cartao");
+        b.type = "button";
+        b.append(el("span", p.assunto), el("strong", p.numero),
+          el("span", `Análise ${p.numeroAnalise ?? "?"} · ${p.marcados} de ${p.total} itens marcados · até ${diaMes(p.venceEm)}`));
+        b.onclick = () => abrirAnalise(p.numero);
+        return b;
+      });
+      $("fila").replaceChildren(el("h2", "Minha fila de análise"),
+        el("p", r.fila.length ? "Processos liberados para você no computador." : "Nenhum processo liberado para você. A liberação é feita no computador, na tela do MAC.", "nota"),
+        ...cartoes, voltar);
+    } catch (e) { if (meu === pedido) falhaAnalise(e); }
+  }
+
+  async function abrirAnalise(numero) {
+    limparAnalise();
+    const meu = pedido;
+    $("analise").replaceChildren(el("p", "Carregando…", "nota"));
+    $("analise").hidden = false;
+    try {
+      const r = await chamar("slot-05/analise", { codigo: numero });
+      contarParado();
+      if (meu !== pedido || !aberto) return;
+      desenharAnalise(r);
+    } catch (e) { if (meu === pedido) falhaAnalise(e); }
+  }
+
+  function desenharAnalise(r) {
+    const voltar = el("button", "Voltar à fila", "leve");
+    voltar.type = "button";
+    voltar.onclick = abrirFila;
+    const barra = el("div", "", "barra");
+    const cheio = document.createElement("i");
+    cheio.style.width = `${r.total ? Math.round((100 * r.marcados) / r.total) : 0}%`; // CSSOM: permitido pela CSP
+    barra.append(cheio);
+    const filtro = el("label", "", "filtro");
+    const caixa = Object.assign(document.createElement("input"), { type: "checkbox" });
+    filtro.append(caixa, document.createTextNode("Só os que faltam marcar"));
+
+    const grupos = new Map();
+    for (const i of r.itens) { if (!grupos.has(i.grupo)) grupos.set(i.grupo, []); grupos.get(i.grupo).push(i); }
+    const blocos = [...grupos].map(([nome, lista]) => {
+      const d = document.createElement("details");
+      const sum = document.createElement("summary");
+      sum.append(document.createTextNode(nome), el("span", `${lista.filter((i) => i.status).length} de ${lista.length}`));
+      d.append(sum, ...lista.map((i) => {
+        const linha = el("div", "", "item");
+        linha.dataset.falta = i.status ? "" : "1";
+        linha.append(el("p", i.texto), el("span", ROTULO[i.status] || "Falta marcar", "estado " + (i.status || "")));
+        if (i.obs) linha.append(el("p", i.obs, "obs"));
+        return linha;
+      }));
+      d.dataset.completo = lista.every((i) => i.status) ? "1" : "";
+      return d;
+    });
+    caixa.onchange = () => {
+      for (const d of blocos) {
+        d.hidden = caixa.checked && d.dataset.completo === "1";
+        for (const linha of d.querySelectorAll(".item")) linha.hidden = caixa.checked && !linha.dataset.falta;
+      }
+    };
+    const cab = [el("p", "Aprovação de Projeto", "nota"), el("h2", r.numero),
+      el("p", `Análise ${r.numeroAnalise} · ${r.marcados} de ${r.total} itens marcados · liberada até ${diaMes(r.venceEm)}`, "nota"), barra];
+    if (r.lip.areaTotal) cab.push(el("p", `Área total no LIP: ${r.lip.areaTotal} m²`, "nota"));
+    if (r.lip.pendentes) cab.push(el("p", `${r.lip.pendentes} campo(s) do LIP com pendência.`, "nota"));
+    cab.push(el("p", "Só para ver. Marcar pelo celular chega na próxima etapa.", "nota"), filtro);
+    $("analise").replaceChildren(...cab, ...blocos, ...(r.observacoes ? [el("p", "Observação geral: " + r.observacoes, "nota")] : []), voltar);
+  }
+
+  $("irFila").addEventListener("click", () => executar(abrirFila));
 
   async function sair() {
     await chamar("sair", {});

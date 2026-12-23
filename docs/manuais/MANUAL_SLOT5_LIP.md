@@ -1,6 +1,6 @@
 # Manual do LIP — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.83
+**Versão:** 1.84
 **Data:** 2026-12-23
 **Módulo:** LIP — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -1472,6 +1472,7 @@ Processo já lido só recebe os novos campos quando a pasta for lida de novo ou 
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.84 | 2026-12-23 | Nenhuma mudança na ficha. Conferido contra o MAC da mesma data (seção 3.7): o celular, só para ver, mostra do LIP apenas a área total e quantos campos estão vazios, com X ou em rascunho; nome, endereço e CPF nunca vão ao celular |
 | 1.83 | 2026-12-23 | Nenhuma mudança na ficha. Conferido contra o MAC da mesma data (seção 3.7 do `MANUAL_SLOT5_MAC.md`): o botão "Liberar para análise no celular" só exige que o LIP tenha sido salvo; campo com X continua sendo pendência legítima e não impede |
 | 1.82 | 2026-12-23 | Nenhuma mudança na ficha. Conferido contra o MAC da mesma data (seção 37): na contra-análise, valor da ficha com que o ChatGPT concorda sem prova passa a ser mostrado à parte |
 | 1.81 | 2026-12-22 | Nenhuma mudança na ficha. Conferido contra o MAC da mesma data (seção 37): a contra-análise passa a listar os campos com X e NP, que não são perguntados, e usa a ficha para avisar documento não marcado |

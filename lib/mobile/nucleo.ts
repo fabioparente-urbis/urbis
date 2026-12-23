@@ -183,11 +183,11 @@ export const CONSULTAS_HORA = 120;
  * enxergarem. Sem registro gravado não há resposta: nenhum dado sai do URBIS sem rastro.
  */
 export async function registrarConsulta(
-  s: SessaoMobile, req: NextRequest, acao: "MOBILE_CONSULTA" | "MOBILE_NOME_VISTO", processoCodigo: string | null, detalhe: Record<string, unknown>,
+  s: SessaoMobile, req: NextRequest, acao: "MOBILE_CONSULTA" | "MOBILE_NOME_VISTO" | "MOBILE_FILA_VISTA" | "MOBILE_ANALISE_VISTA", processoCodigo: string | null, detalhe: Record<string, unknown>,
 ): Promise<NextResponse | null> {
   if (!(await registrarMap(s.usuario, acao, { ...detalhe, aparelho_id: s.aparelhoId, ip: ipDe(req) }, processoCodigo))) return recusar(503, "INDISPONIVEL");
   const contar = (min: number) => supabaseAdmin.from("auditoria_eventos").select("id", { count: "exact", head: true })
-    .eq("analista_id", s.usuario.id).in("acao", ["MOBILE_CONSULTA", "MOBILE_NOME_VISTO"]).gte("criado_em", daqui(-min));
+    .eq("analista_id", s.usuario.id).in("acao", ["MOBILE_CONSULTA", "MOBILE_NOME_VISTO", "MOBILE_FILA_VISTA", "MOBILE_ANALISE_VISTA"]).gte("criado_em", daqui(-min));
   const [m, h] = await Promise.all([contar(1), contar(60)]);
   if (m.error || h.error) return recusar(503, "INDISPONIVEL");
   if ((m.count ?? 0) <= CONSULTAS_MINUTO && (h.count ?? 0) <= CONSULTAS_HORA) return null;

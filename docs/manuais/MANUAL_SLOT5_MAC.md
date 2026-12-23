@@ -1,6 +1,6 @@
 # Manual do MAC — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.84
+**Versão:** 1.85
 **Data:** 2026-12-23
 **Módulo:** MAC — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -306,8 +306,11 @@ ligada. Para todos os outros, a tela fica exatamente como antes.
   a anterior. Nada é apagado: a tabela `mobile_liberacoes` guarda quem liberou e quem retirou, e o MAP
   registra `MOBILE_PROCESSO_LIBERADO` e `MOBILE_LIBERACAO_RETIRADA`.
 - Rota própria do Slot 5: `/api/mac/slot-05/celular`.
-- **Nesta etapa o celular ainda não mostra nem marca nada.** Marcar itens e escrever observações pelo
-  celular chega na etapa E4 do plano (`docs/URBIS_MOBILE_PLANO.md`, seção 6.5). Emitir, usar número,
+- **No celular, por enquanto, só para ver** (etapa E3, 23/12/2026): em "Minha fila de análise" aparecem os
+  processos liberados para a pessoa, com "N de M itens marcados"; dentro, os itens por grupo com a marca e a
+  observação que estão no computador, e "Só os que faltam marcar". Rota própria `/api/mobile/slot-05/analise`.
+  Do LIP, só a área total e quantos campos têm pendência (nada de nome, endereço ou CPF). Marcar itens e
+  escrever observações pelo celular chega na etapa E4 do plano (`docs/URBIS_MOBILE_PLANO.md`, seção 6.5). Emitir, usar número,
   apagar, zerar, copiar análise e chamar a IA continuam só no computador.
 
 ## 4. O motor de execução (`lib/mac-motor/slot5/`)
@@ -1775,6 +1778,7 @@ decisão. Baixe antes de "Encerrar e apagar". CPF, contatos e os nomes que você
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.85 | 2026-12-23 | Seção 3.7: o celular passa a mostrar, só para ver, a fila de processos liberados e os itens da análise com marca e observação. Conferido contra o LIP: a ficha não mudou; do LIP, o celular mostra só a área total e a contagem de pendências |
 | 1.84 | 2026-12-23 | Seção 3.7 (nova): botão "Liberar para análise no celular", selo na Pilha e quando a liberação acaba. Conferido contra o LIP: a ficha não mudou; só exige o LIP salvo para liberar |
 | 1.83 | 2026-12-23 | Seção 37 (contra-análise): revisão obrigatória folha a folha com tarja à mão; concordância sem prova separada; pergunta neutra; filtros e não se aplica antes das exigências; lista do que não foi ao ChatGPT; ampliação citada na prova. Conferido contra o LIP |
 | 1.82 | 2026-12-22 | Seção 37 (contra-análise): aviso de imagem folha por folha, sem se enganar com rodapé do SEI ou assinatura digital; certidão sem nome bloqueada como matrícula; aceita PNG e JPG; aviso de documento que a ficha pede; X e NP listados; aceite só conta com gravação confirmada; "Já vi"; resumo para baixar. Conferido contra o LIP: a ficha não mudou |

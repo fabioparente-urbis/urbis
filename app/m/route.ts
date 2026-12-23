@@ -29,6 +29,9 @@ const HTML = `<!DOCTYPE html>
   <h1 id="titulo">Verificando…</h1>
   <p id="texto"></p>
   <ol id="passos" hidden></ol>
+  <button id="irFila" class="leve" hidden>Minha fila de análise</button>
+  <section id="fila" hidden></section>
+  <section id="analise" hidden></section>
   <form id="busca" hidden>
     <label for="numero">Número do processo</label>
     <input id="numero" name="numero" type="text" inputmode="numeric" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="40" placeholder="Número completo">

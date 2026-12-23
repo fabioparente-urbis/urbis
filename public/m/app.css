@@ -40,4 +40,24 @@ dd:last-child { margin-bottom:0; }
 dd button { min-height:44px; margin-top:4px; padding:0 14px; font-size:16px; background:var(--fundo); color:var(--texto); border:1px solid var(--suave); }
 #resumo > button { width:100%; background:var(--fundo); color:var(--texto); border:1px solid var(--suave); }
 #marca { position:fixed; inset:-20%; display:flex; flex-wrap:wrap; align-content:space-around; justify-content:space-around; gap:56px 40px; transform:rotate(-24deg); opacity:.07; pointer-events:none; overflow:hidden; font-size:15px; font-weight:600; }
+#fila, #analise { display:flex; flex-direction:column; gap:8px; margin-top:4px; }
+#fila h2, #analise h2 { margin:8px 0 0; font-size:20px; overflow-wrap:anywhere; }
+#fila .nota, #analise .nota { text-align:left; font-size:15px; }
+.cartao { text-align:left; padding:14px 16px; background:var(--leve); color:var(--texto); font-weight:400; }
+.cartao strong { display:block; font-size:18px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.cartao span { display:block; font-size:15px; color:var(--suave); }
+.barra { height:8px; border-radius:4px; background:var(--leve); overflow:hidden; }
+.barra i { display:block; height:100%; background:var(--verde); }
+.filtro { display:flex; align-items:center; gap:10px; font-weight:400; min-height:44px; }
+.filtro input { width:24px; min-height:24px; height:24px; }
+details { border-radius:14px; background:var(--leve); }
+summary { min-height:52px; padding:12px 16px; font-weight:600; display:flex; justify-content:space-between; gap:12px; align-items:center; cursor:pointer; }
+summary span { font-weight:400; color:var(--suave); white-space:nowrap; font-size:15px; }
+.item { padding:12px 16px; border-top:1px solid var(--fundo); }
+.item p { text-align:left; color:var(--texto); }
+.item .obs { margin-top:6px; font-size:15px; color:var(--suave); white-space:pre-wrap; }
+.estado { display:inline-block; margin-top:6px; padding:4px 10px; border-radius:8px; font-size:15px; font-weight:600; background:var(--fundo); color:var(--suave); }
+.estado.conforme { background:#d3e8c8; color:#23401a; }
+.estado.nao_conforme { background:#f3d3cf; color:#6b1a12; }
+.estado.nao_aplica { background:#d5e3f5; color:#143a66; }
 #cortina { position:fixed; inset:0; background:var(--fundo); }
