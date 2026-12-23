@@ -61,3 +61,12 @@ summary span { font-weight:400; color:var(--suave); white-space:nowrap; font-siz
 .estado.nao_conforme { background:#f3d3cf; color:#6b1a12; }
 .estado.nao_aplica { background:#d5e3f5; color:#143a66; }
 #cortina { position:fixed; inset:0; background:var(--fundo); }
+.botoes { display:flex; gap:6px; margin-top:8px; }
+.botoes button.marca { flex:1; min-height:48px; margin:0; padding:0 4px; font-size:14px; font-weight:600; background:var(--fundo); color:var(--texto); border:1px solid var(--suave); }
+.marca.escolhida.conforme { background:#d3e8c8; color:#23401a; border-color:#23401a; }
+.marca.escolhida.nao_conforme { background:#f3d3cf; color:#6b1a12; border-color:#6b1a12; }
+.marca.escolhida.nao_aplica { background:#d5e3f5; color:#143a66; border-color:#143a66; }
+.item textarea { width:100%; margin-top:8px; padding:10px; border:1px solid var(--suave); border-radius:10px; background:var(--fundo); color:var(--texto); font:inherit; font-size:16px; resize:vertical; }
+button.pequeno { min-height:44px; width:100%; font-size:15px; }
+.item .alerta { margin-top:6px; padding:8px 10px; border-radius:10px; background:#f7e3b5; color:#573c00; font-size:15px; }
+.item.gravando { opacity:.6; }

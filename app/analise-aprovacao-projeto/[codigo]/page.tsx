@@ -291,6 +291,7 @@ function origemDoItem(fonte: string | undefined): { icone: string; rotulo: strin
   const legivel = fonte.replace(/ §R:.+$/, "");
   if (legivel.startsWith("Filtro")) return { icone: "🎛️", rotulo: legivel };
   if (legivel.startsWith("IA")) return { icone: "🤖", rotulo: legivel };
+  if (legivel.startsWith("Celular")) return { icone: "📱", rotulo: `Marcado pelo celular (${legivel.replace(/^Celular — /, "")})` };
   return { icone: "✍️", rotulo: legivel === "manual" ? "Marcado manualmente" : legivel };
 }
 

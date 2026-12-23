@@ -1,6 +1,6 @@
 # URBIS MOBILE — plano (foco em segurança)
 
-**Versão:** 1.8 (Fases 1 e 2 em produção; Fase E aprovada: E1 e E2 em produção, E3 no código)
+**Versão:** 1.9 (Fases 1 e 2 em produção; Fase E aprovada: E1 a E3 em produção, E4 no código)
 **Data:** 23/12/2026
 **Pedidos do Fábio (25/10):**
 1. versão do URBIS para instalar na tela de início do celular (iPhone de preferência), botão
@@ -437,7 +437,7 @@ marca d'água com o nome de quem consulta; ao sair, vencer ou derrubar, o conte�
 **Ficou de fora:** aviso ativo ao administrador quando o limite estoura (hoje só evento
 `MOBILE_LIMITE_CONSULTAS` no MAP); aviso "tela para computador" só em `/mobile`.
 
-### 6.5 Fase E — análise pelo celular, para poucos (APROVADA 23/12/2026; E1 e E2 em produção, E3 no código)
+### 6.5 Fase E — análise pelo celular, para poucos (APROVADA 23/12/2026; E1 a E3 em produção, E4 no código)
 
 **Pedido do Fábio (23/12/2026):** "eu importava tudo, preparava tudo, vários processos pelo computador
 e depois só fazia as análises pelo celular". E depois: "na tela de configuração de usuários, mobile,
@@ -607,7 +607,18 @@ liberado para a pessoa; itens por grupo com marca e observação; do LIP só a �
 pendências). Ver a fila e abrir a análise vão para o MAP (`MOBILE_FILA_VISTA`, `MOBILE_ANALISE_VISTA`) e contam
 no mesmo limite das consultas. Ver não grava nada na análise. Tela `/m`: botão "Minha fila de análise", cartões,
 barra de progresso, grupos que abrem e fecham, "Só os que faltam marcar"; tudo some da tela quando a sessão cai.
-166 provas. Manuais do Slot 5 atualizados.
+166 provas. Manuais do Slot 5 atualizados. **E3 em produção em 23/12/2026** (PR #125).
+
+**E4 no código (23/12/2026), com migration `2026_12_23_mobile_fase_e4_alteracoes.sql` (tabela
+`mobile_alteracoes`):** `/api/mobile/slot-05/marcar` grava UMA mudança por pedido (marca ou observação de um
+item ativo). Travas no servidor: sessão + nível + liberação da própria pessoa; Face ID com no máximo 15 min
+(senão `CONFIRMAR` e a tela pede de novo); `antes` igual ao banco (senão `CONFLITO` com o valor atual); gravação
+condicionada a `atualizado_em` e a não haver documento nem exclusão; 60 mudanças/min. Fonte do item:
+"Celular — nome" (ícone 📱 no computador). Cada mudança vai para `mobile_alteracoes` (com o valor de antes),
+`mac_historico` e MAP (`MOBILE_ITEM_ALTERADO`). No computador, `/api/mac/slot-05/celular` lista o que veio do
+celular e desfaz (`acao: "desfazer"`), só se o item ainda estiver como o celular deixou e sem documento;
+`MOBILE_ALTERACAO_DESFEITA`. A tela do computador junta pela `base` (mesclarAnalise), então não apaga o que veio
+do celular. 187 provas. Falta: E5 (prova no iPhone).
 
 | Etapa | O que entrega | Muda o computador? |
 |---|---|---|
@@ -768,3 +779,4 @@ robô. Se um dia for feito:
 | 1.6 | 23/12/2026 | Fábio aprovou as 8 decisões da Fase E. Etapa E1 no código: três níveis, teto de 3, validade de 90 dias, interruptor próprio desligado, avisos. CLAUDE.md atualizado com a exceção aprovada |
 | 1.7 | 23/12/2026 | E1 em produção. E2 no código: liberação por processo no MAC do Slot 5, selo na Pilha, liberação que acaba sozinha; manuais do Slot 5 atualizados |
 | 1.8 | 23/12/2026 | E2 em produção. E3 no código: fila e análise no celular, só para ver, com as mesmas travas de nível, liberação, MAP e limite |
+| 1.9 | 23/12/2026 | E3 em produção. E4 no código: marcar pelo celular, ver e desfazer no computador, tabela mobile_alteracoes |

@@ -26,7 +26,7 @@ const bd: Record<string, Linha[]> = {
     { id: ANA, nome: "Ana Teste", email: "ana@exemplo.test", perfil: "Analista", perfis: ["Analista"], status: "Ativo", gerencia: null },
     ...[[BIA, "Bia"], [CAI, "Caio"], [DUD, "Duda"], [INA, "Ina"]].map(([id, nome]) => ({ id, nome: nome + " Teste", email: nome + "@exemplo.test", perfil: "Analista", perfis: ["Analista"], status: id === INA ? "Inativo" : "Ativo", gerencia: null })),
   ],
-  mobile_config: [{ id: 1, ativo: false, analise_ativo: false, analise_teto: 3 }], mobile_autorizados: [], mobile_analistas: [], mobile_liberacoes: [],
+  mobile_config: [{ id: 1, ativo: false, analise_ativo: false, analise_teto: 3 }], mobile_autorizados: [], mobile_analistas: [], mobile_liberacoes: [], mobile_alteracoes: [], mac_historico: [],
   // Checklist mínimo do Slot 5, só para a tela do MAC abrir no modo --ver.
   mac_checklist_modelos: [{ id: "mod-s5", tipo_processo: "slot_05", dono_id: null }],
   mac_checklist_itens: [1, 2, 3].map((n) => ({ id: "it" + n, modelo_id: "mod-s5", texto: `Item de teste ${n}`, grupo: "Geral", ordem: n, ref: null, ativo: true })), mobile_convites: [], mobile_aparelhos: [],
@@ -466,6 +466,60 @@ try {
   for (let i = 0; i < 16; i++) bd.auditoria_eventos.push({ id: "lim" + i, modulo: "MOBILE", acao: "MOBILE_ANALISE_VISTA", analista_id: ANA, criado_em: agora(), detalhe: {} });
   ok("abrir análise conta no limite de consultas", (await verAnalise("S5-0001")).s === 429);
   bd.auditoria_eventos = bd.auditoria_eventos.filter((x) => !String(x.id).startsWith("lim"));
+
+  console.log("\n── marcar pelo celular (Fase E, E4) ──");
+  const marcar = (corpo: Linha, cookie = celAna, origem = URL_APP) => ch("/api/mobile/slot-05/marcar", { corpo: { codigo: "S5-0001", ...corpo }, cookie, origem });
+  const desfazerPc = (alteracaoId: string, cookie = ana) => ch(R, { corpo: { codigo: "S5-0001", acao: "desfazer", alteracaoId }, cookie });
+  const sessaoDe = (ck: string) => bd.mobile_sessoes.find((x) => x.token_hash === sha(ck.split("=")[1]).toString("hex"))!;
+  const m1 = await marcar({ itemId: "it2", campo: "status", valor: "nao_conforme", antes: null });
+  ok("marca pelo celular grava na análise liberada", m1.j.ok && A2.itens.it2 === "nao_conforme" && /^Celular — Ana/.test(A2.fontes?.it2), [m1.j, A2]);
+  ok("mudança vai para o MAP, para o histórico do item e para a lista de desfazer",
+    bd.auditoria_eventos.some((x) => x.acao === "MOBILE_ITEM_ALTERADO" && x.processo_codigo === "S5-0001")
+    && bd.mac_historico.some((x) => x.checklist_item_id === "it2" && x.status_novo === "nao_conforme" && x.analista_id === ANA)
+    && bd.mobile_alteracoes.length === 1 && bd.mobile_alteracoes[0].antes === null);
+  const cf1 = await marcar({ itemId: "it1", campo: "status", valor: "nao_aplica", antes: null });
+  ok("mudado no computador enquanto o celular olhava: não grava por cima e mostra o atual", cf1.s === 409 && cf1.j.erro === "CONFLITO" && cf1.j.atual === "conforme" && A2.itens.it1 === "conforme", cf1.j);
+  ok("marca inventada, item que não existe e texto gigante são recusados",
+    (await marcar({ itemId: "it1", campo: "status", valor: "aprovado", antes: "conforme" })).s === 400
+    && (await marcar({ itemId: "it99", campo: "status", valor: "conforme", antes: null })).s === 400
+    && (await marcar({ itemId: "it3", campo: "obs", valor: "x".repeat(4001), antes: null })).s === 400
+    && (await marcar({ itemId: "it3", campo: "observacoes", valor: "geral", antes: null })).s === 400);
+  ok("observação do item grava; a observação geral não muda", (await marcar({ itemId: "it3", campo: "obs", valor: "Falta a ART.", antes: null })).j.ok
+    && A2.observacoes_por_item.it3 === "Falta a ART." && A2.observacoes === "Geral de teste");
+  ok("outra pessoa, sessão do computador e outro site não gravam",
+    (await marcar({ itemId: "it2", campo: "status", valor: "conforme", antes: "nao_conforme" }, celBia)).j.erro === "NAO_LIBERADO"
+    && (await marcar({ itemId: "it2", campo: "status", valor: "conforme", antes: "nao_conforme" }, ana)).s === 401
+    && (await marcar({ itemId: "it2", campo: "status", valor: "conforme", antes: "nao_conforme" }, celAna, "https://falso.test")).s === 403
+    && A2.itens.it2 === "nao_conforme");
+  const sa = sessaoDe(celAna); const criada = sa.criada_em; sa.criada_em = new Date(Date.now() - 16 * 60_000).toISOString();
+  ok("Face ID com mais de 15 min: pede de novo antes de gravar", (await marcar({ itemId: "it2", campo: "status", valor: "conforme", antes: "nao_conforme" })).j.erro === "CONFIRMAR" && A2.itens.it2 === "nao_conforme");
+  ok("só ver continua sem pedir Face ID de novo", (await verAnalise("S5-0001")).j.ok);
+  sa.criada_em = criada;
+  A2.numero_despacho = "777";
+  ok("documento emitido: o celular para de gravar na hora", (await marcar({ itemId: "it2", campo: "status", valor: "conforme", antes: "nao_conforme" })).j.erro === "NAO_LIBERADO" && A2.itens.it2 === "nao_conforme");
+  ok("e o computador não desfaz em análise com documento", (await desfazerPc(bd.mobile_alteracoes[0].id)).s === 409);
+  A2.numero_despacho = null;
+  const vista = await ver("S5-0001");
+  ok("computador vê o que veio do celular, com o texto do item", vista.j.alteracoes?.length === 2 && vista.j.alteracoes.some((x: Linha) => x.itemTexto === "Item de teste 2" && x.depois === "nao_conforme" && x.quem === "Ana Teste"), vista.j);
+  ok("quem não é dono nem Administrador não vê nem desfaz", !(await ver("S5-0001", bia)).j.alteracoes?.length && (await desfazerPc(bd.mobile_alteracoes[0].id, bia)).j.ok !== true);
+  A2.itens.it2 = "conforme";
+  ok("item mudado depois no computador: desfazer não passa por cima", (await desfazerPc(bd.mobile_alteracoes[0].id)).j.erro === "MUDOU_DEPOIS" && A2.itens.it2 === "conforme");
+  A2.itens.it2 = "nao_conforme";
+  const df1 = await desfazerPc(bd.mobile_alteracoes[0].id);
+  ok("desfazer devolve como estava antes, sem apagar o registro", df1.j.ok && !("it2" in A2.itens) && !("it2" in (A2.fontes ?? {})) && !!bd.mobile_alteracoes[0].desfeita_em && bd.mobile_alteracoes.length === 2, [df1.j, A2]);
+  ok("desfazer vai para o MAP e para o histórico", bd.auditoria_eventos.some((x) => x.acao === "MOBILE_ALTERACAO_DESFEITA") && bd.mac_historico.some((x) => x.checklist_item_id === "it2" && x.status_novo === "limpo"));
+  ok("desfazer duas vezes não faz nada", (await desfazerPc(bd.mobile_alteracoes[0].id)).s === 404);
+  ok("desfazer a observação devolve o vazio", (await desfazerPc(bd.mobile_alteracoes[1].id)).j.ok && !A2.observacoes_por_item.it3);
+  ok("tocar de novo na marca: tira a marca", (await marcar({ itemId: "it1", campo: "status", valor: null, antes: "conforme" })).j.ok && !("it1" in A2.itens));
+  for (let i = 0; i < 60; i++) bd.mobile_alteracoes.push({ id: "lim" + i, usuario_id: ANA, criado_em: agora(), processo_codigo: "outro", desfeita_em: null });
+  ok("no máximo 60 mudanças por minuto", (await marcar({ itemId: "it1", campo: "status", valor: "conforme", antes: null })).s === 429);
+  bd.mobile_alteracoes = bd.mobile_alteracoes.filter((x) => !String(x.id).startsWith("lim"));
+  await liberar("S5-0001", "retirar");
+  ok("retirado do celular: para de gravar na hora", (await marcar({ itemId: "it1", campo: "status", valor: "conforme", antes: null })).j.erro === "NAO_LIBERADO");
+  await liberar("S5-0001");
+  await dar(ANA, false);
+  ok("sem o nível, o computador ainda vê e desfaz o que veio do celular", (await ver("S5-0001")).j.alteracoes?.length === 1 && (await desfazerPc(bd.mobile_alteracoes.find((x) => !x.desfeita_em)!.id)).j.ok && A2.itens.it1 === "conforme");
+  await dar(ANA);
   await painel("config", { analise: false });
   ok("análise desligada: o celular volta a só consultar", (await sessao(celAna)).j.nivel === "consulta" && (await fila()).j.erro === "SEM_NIVEL");
 
