@@ -1,6 +1,6 @@
 # Auditoria da contra-conferência com o ChatGPT
 
-**Versão:** 0.2 · **Data:** 23/12/2026 · Etapas 1 e 2 implementadas, ainda não publicadas. Etapas 3 e 4 pendentes.
+**Versão:** 0.3 · **Data:** 23/12/2026 · Etapas 1 e 2 juntadas no PR 124. Etapas 3 e 4 pendentes.
 
 Feita lendo o código do Slot 5 inteiro, rodando casos inventados e percorrendo a tela. Os Slots 1 e 2 têm o mesmo
 desenho; neles só foram conferidos os pontos marcados. Nunca houve teste com processo real nem com o ChatGPT.
@@ -71,3 +71,4 @@ analista, a não ser usando a API paga, que foi recusada.
 |---|---|---|
 | 0.1 | 23/12/2026 | Primeira auditoria |
 | 0.2 | 23/12/2026 | Etapas 1 e 2 escritas nos três slots. Ficou de fora: nome do campo da ficha no Slot 5 ainda é o interno |
+| 0.3 | 23/12/2026 | PR 124 juntado com o ok do Fábio. Próximo: teste curto no 48618 com o ChatGPT de verdade |
