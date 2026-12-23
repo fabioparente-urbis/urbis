@@ -18,7 +18,7 @@ export default function LogradouroPage() {
   const router = useRouter();
   const params = useParams();
   const searchParams = useSearchParams();
-  const codigo = params.codigo as string;
+  const codigo = decodeURIComponent(params.codigo as string); // número PED pode ter espaço ou barra
   /* Página compartilhada por LIP e pelas 3 telas de MAC (aceite-sei, regularização,
    * aprovação de projeto) — sem `voltar` explícito não há como saber quem chamou, e o padrão
    * antigo (sempre `/analise-regularizacao`) mandava até quem veio do Slot 5 de volta pro

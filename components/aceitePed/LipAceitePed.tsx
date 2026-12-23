@@ -16,7 +16,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import AvisoEnviadoSei from "@/components/mdp/AvisoEnviadoSei";
 import dynamic from "next/dynamic";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { perfilDe } from "@/lib/numeracao";
+import { numeracaoDoAssunto, perfilDe } from "@/lib/numeracao";
 import { avaliarMarcoTemporal, marcoTemporalDoTipo, type VeredictoMarcoTemporal } from "@/lib/aceitePed/marcoTemporal";
 import { juntarArquivosComoFile } from "@/lib/documentosSei/juntarArquivosLeitura";
 import { AJUDA_CAMPOS } from "@/lib/aceitePed/lip/lipAjuda";
@@ -360,7 +360,9 @@ export default function LipAceitePed() {
   const params = useParams();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const idUrl = (params?.id as string) ?? "";
+  // O número PED tem formato livre: com espaço ou barra ele chega codificado no endereço, e sem
+  // decodificar a ficha salvaria em outro processo ("PED%2012" em vez de "PED 12").
+  const idUrl = decodeURIComponent((params?.id as string) ?? "");
   // Ficha do Slot 4: o tipo é SEMPRE slot_04, qualquer que seja o `?tipo=` da URL.
   void searchParams;
   const tipoUrl: string = SLUG_ACEITE_PED;
@@ -544,9 +546,9 @@ export default function LipAceitePed() {
 
   const nomeAssunto = assuntosAtivos.find((a) => a.slug === tipoUrl)?.nome ?? null;
   // Como ESTE assunto numera seus processos (SEI x alvará/OS).
-  const perfilNum = perfilDe(assuntosAtivos.find((a) => a.slug === tipoUrl)?.numeracao);
+  const perfilNum = perfilDe(numeracaoDoAssunto(assuntosAtivos.find((a) => a.slug === tipoUrl)));
   // E como numera o assunto escolhido na caixa de navegação, que pode ser outro.
-  const perfilNumNavegacao = perfilDe(assuntosAtivos.find((a) => a.slug === tipoNavegacao)?.numeracao);
+  const perfilNumNavegacao = perfilDe(numeracaoDoAssunto(assuntosAtivos.find((a) => a.slug === tipoNavegacao)));
 
   useEffect(() => {
     // Sessão 4: LIP é parametrizado por assunto. Antes de buscar abas/campos,
@@ -605,7 +607,7 @@ export default function LipAceitePed() {
 
   async function carregarHistorico() {
     try {
-      const res = await fetch(`/api/aceite-ped/processo/historico?id=${idUrl}`);
+      const res = await fetch(`/api/aceite-ped/processo/historico?id=${encodeURIComponent(idUrl)}`);
       const meRes = await fetch("/api/auth/me");
       if (meRes.ok) { const meJson = await meRes.json(); const p = Array.isArray(meJson.data?.perfis) ? meJson.data.perfis : (meJson.data?.perfil ? [meJson.data.perfil] : []); setPerfisUsuario(p); }
       const json = await res.json();
@@ -2824,7 +2826,7 @@ export default function LipAceitePed() {
             </button>
             {ehSlot5 && (
               <button
-                onClick={() => router.push(`/logradouro/${encodeURIComponent(idUrl)}?voltar=${encodeURIComponent(`/lip-aceite-ped/${idUrl}`)}&rotulo=${encodeURIComponent("Voltar ao LIP")}`)}
+                onClick={() => router.push(`/logradouro/${encodeURIComponent(idUrl)}?voltar=${encodeURIComponent(`/lip-aceite-ped/${encodeURIComponent(idUrl)}`)}&rotulo=${encodeURIComponent("Voltar ao LIP")}`)}
                 title="Cadastro de Logradouros — largura de via, calçada e hierarquia viária"
                 className="px-4 py-2 rounded font-bold text-sm transition-colors bg-[var(--bg-secondary)] hover:bg-[var(--border)] text-[var(--text-primary)] border border-[var(--border-strong)]"
               >
@@ -2833,7 +2835,7 @@ export default function LipAceitePed() {
             )}
             {ehSlot5 && (
               <button
-                onClick={() => router.push(`/manuais/slot5?doc=lip&voltar=${encodeURIComponent(`/lip-aceite-ped/${idUrl}`)}&rotulo=${encodeURIComponent("Voltar ao LIP")}`)}
+                onClick={() => router.push(`/manuais/slot5?doc=lip&voltar=${encodeURIComponent(`/lip-aceite-ped/${encodeURIComponent(idUrl)}`)}&rotulo=${encodeURIComponent("Voltar ao LIP")}`)}
                 title="Manual de referência do LIP — Slot 5 (leitura na tela)"
                 className="px-4 py-2 rounded font-bold text-sm transition-colors bg-[var(--bg-secondary)] hover:bg-[var(--border)] text-[var(--text-primary)] border border-[var(--border-strong)]"
               >

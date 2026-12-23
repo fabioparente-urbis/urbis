@@ -12,7 +12,23 @@
 // 2026_07_25_assuntos_numeracao.sql.
 // ============================================================
 
-export type Numeracao = "sei" | "alvara";
+export type Numeracao = "sei" | "alvara" | "livre";
+
+/**
+ * Slots PED (3 e 4) aceitam QUALQUER formato de número (Fábio, 18/12/2026: ainda não começou a
+ * trabalhar com eles e não quer ficar travado por um formato que ninguém conhece). Vale pelo slug,
+ * por igualdade exata, e não por `assuntos.numeracao`, que segue "sei" no banco. Quando o formato
+ * do PED for conhecido, é aqui que se volta a restringir.
+ */
+const SLUGS_NUMERO_LIVRE = ["slot_03", "slot_04"];
+
+/** A família de numeração que vale para o assunto. */
+export function numeracaoDoAssunto(
+  assunto: { slug: string; numeracao?: string | null } | null | undefined,
+): string | null | undefined {
+  if (assunto && SLUGS_NUMERO_LIVRE.includes(assunto.slug)) return "livre";
+  return assunto?.numeracao;
+}
 
 export type FormatoNumero = {
   /** Rótulo do formato, usado nas mensagens de erro. */
@@ -52,6 +68,17 @@ export const PERFIS: Record<Numeracao, PerfilNumeracao> = {
       // Alvará e projeto são o mesmo número — 5 ou 6 dígitos.
       { nome: "alvará/projeto", re: /^\d{5,6}$/ },
       { nome: "ordem de serviço", re: /^\d{7,8}$/ },
+    ],
+  },
+  livre: {
+    rotulo: "Processo",
+    rotuloCurto: "processo",
+    exemplo: "Número do processo, em qualquer formato",
+    ajuda: "Qualquer formato, com pelo menos um número. Pode ter letras sem acento, espaço, ponto, traço, barra e sublinhado (até 40 caracteres).",
+    formatos: [
+      // Não é formato de processo, é só higiene: estes caracteres passam inteiros por endereço de
+      // página, filtro de busca e nome de arquivo. "~" é reservado ao arquivamento da Lixeira.
+      { nome: "livre", re: /^(?=.*\d)(?=.{1,40}$)[A-Za-z0-9](?:[A-Za-z0-9 ._\/-]*[A-Za-z0-9])?$/ },
     ],
   },
 };

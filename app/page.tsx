@@ -30,7 +30,7 @@ import {
 } from "lucide-react";
 import { isPerfilIrrestrito } from "@/lib/perfis";
 import AvisosMobile from "@/components/mobile/AvisosMobile";
-import { perfilDe, validarNumero, normalizarNumero } from "@/lib/numeracao";
+import { numeracaoDoAssunto, perfilDe, validarNumero, normalizarNumero } from "@/lib/numeracao";
 
 // `tipo` enviado ao backend continua sendo uma string canonica (ex.:
 // "REGULARIZACAO"). A Sessao 3 substituiu o dropdown fixo por uma
@@ -42,7 +42,7 @@ type AssuntoAtivo = {
   id: string;
   slug: string;
   nome: string;
-  /** 'sei' | 'alvara' — ver lib/numeracao.ts. Ausente = 'sei'. */
+  /** 'sei' | 'alvara' — ver lib/numeracao.ts. Ausente = 'sei'. Slots PED: numeracaoDoAssunto(). */
   numeracao?: string | null;
 };
 
@@ -161,7 +161,7 @@ export default function Home() {
   // A regra vem do assunto selecionado (`assuntos.numeracao`), não de uma
   // lista de slugs no código: era assim que todo slot novo caía na regra
   // do SEI. Ver lib/numeracao.ts.
-  const numeracaoAtual = assuntosAtivos.find((a) => a.slug === tipo)?.numeracao;
+  const numeracaoAtual = numeracaoDoAssunto(assuntosAtivos.find((a) => a.slug === tipo));
   const perfilNum = perfilDe(numeracaoAtual);
 
   async function validar() {
