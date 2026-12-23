@@ -1,6 +1,6 @@
 # Manual do MAC — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.85
+**Versão:** 1.86
 **Data:** 2026-12-23
 **Módulo:** MAC — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -1733,25 +1733,36 @@ Código: `lib/mac-motor/slot5/acessoVertical.ts`; teste `scripts/testar_acesso_v
 Botão **🤖 Contra-análise com o ChatGPT**, na coluna de ações. Use com o checklist respondido e **antes** de gerar o
 documento. Você usa o seu ChatGPT, no site; o URBIS diz o que fazer em cada passo.
 
-1. **Preparar.** Escolha a pasta e confira os arquivos marcados. Matrícula, CNH, contrato social, procuração e
-   parecidos ficam 🔒 e não vão. Digite as medidas do lote que estão na matrícula. O URBIS monta o **kit**: imagens
-   das folhas, com tarja em CPF, e-mail, telefone e nos nomes que você listar. Prancha grande vai inteira e em 6
-   ampliações. Depois você passa **folha por folha**: arraste o mouse para cobrir dado pessoal, ou tire a folha. Só
-   então dá para baixar o kit. O nome do autor e do responsável técnico aparece de propósito.
-2. **Abrir o ChatGPT.** Desligue "Melhorar o modelo para todos", abra conversa nova fora de Projeto e anexe só o kit.
-3. **Perguntar.** Copie a mensagem, envie, copie a resposta e cole. A primeira rodada prova quais folhas ele viu, por
-   códigos que só existem desenhados na imagem. Depois vêm, nesta ordem: filtros, itens tirados sem filtro,
-   suas exigências, itens sem resposta, ficha do LIP e conformes. A pergunta é a mesma para todos e não diz o que você
-   pretende cobrar; o seu texto vai como "afirmação a conferir". O que ele pular, o URBIS cobra. Pode parar no meio.
-4. **Decidir.** Aparecem as divergências, as mais graves primeiro, e os itens em que ele **concordou, mas a prova não
-   existe**: estes não contam como conferidos, olhe você. O URBIS procura no PDF o trecho citado:
-   achou, achou em outra folha, não achou, ou "só você consegue conferir". Sem trecho confirmado, o botão só abre
-   depois de "Conferi no documento". O **tira-teima** repete a pergunta em conversa nova.
+A tela mostra uma instrução por vez, no quadro **Agora faça isto**. As etapas só abrem em ordem.
+
+1. **Preparar.** Quatro passos: escolher a pasta; conferir os arquivos marcados; digitar os dados da matrícula; dizer que
+   nomes cobrir. Matrícula, CNH, contrato social, procuração e parecidos ficam 🔒 e não vão. O kit só é montado se o MAC
+   estiver gravado. Depois você passa **folha por folha**: arraste o mouse para cobrir dado pessoal, ou tire a folha.
+   Pode fechar e voltar: o URBIS continua na folha em que parou, com as tarjas. O nome do autor e do responsável técnico
+   aparece de propósito. No fim, baixe o kit.
+2. **Abrir o ChatGPT.** Três passos: desligar "Melhorar o modelo para todos"; abrir conversa nova fora de Projeto; anexar
+   só o kit.
+3. **Perguntar.** Copie a primeira pergunta, cole no ChatGPT, envie e copie a resposta dele. De volta ao URBIS, aperte
+   **Copiei a resposta: conferir e seguir**. Ele lê o que você copiou, confere, avança e já deixa a próxima pergunta
+   copiada. Se a resposta vier cortada ou faltar item, o pedido de correção já fica copiado. Se o navegador não deixar ler
+   o que você copiou, aparece uma caixa para colar. No Chrome e no Edge, **📌 Deixar as instruções por cima do ChatGPT**
+   abre uma janelinha que fica à frente. A primeira rodada prova quais folhas ele viu; se faltar alguma, use as imagens
+   soltas. Depois vêm: filtros, itens tirados sem filtro, exigências, itens sem resposta, ficha do LIP e conformes. A
+   pergunta não diz o que você pretende cobrar; o seu texto vai como "afirmação a conferir".
+4. **Decidir.** O quadro diz a ordem: tira-teima, divergências uma por vez, listas e, por fim, pedir que ele **olhe de novo**
+   o que não conseguiu verificar (uma vez por item).
+
+**O que vale como prova.** ✔ verde só quando o trecho citado está na folha, na ordem, e diz alguma coisa ("área total
+410,13"). Só "25", "sim" ou palavras soltas aparecem como ⚠ e pedem que você confira. "Vi no desenho" conta como
+**só pela palavra dele**. Concordância com trecho que não existe fica em lista à parte e não vale.
+
+**Tira-teima.** Conversa nova, com o kit anexado de novo. Vale para itens, filtros e ficha. Só conta como confirmado se ele
+devolver o código desenhado na folha que citou.
 
 **Limites.** Trecho encontrado prova que o texto existe, não que a conclusão está certa: a decisão é sua. Nada é
 marcado sozinho. Filtro ou valor de ficha apontado como errado só avisa; você corrige no MAC ou no LIP. Análise com
 despacho ou parecer emitido abre só para consulta. Os filtros e valores que você já olhou saem da lista em "Já vi,
-tirar da lista". As respostas ficam 7 dias neste computador e saem ao deslogar ou
+tirar da lista". O kit e as respostas ficam 7 dias neste computador e saem ao deslogar pelo LIP ou pelo MAC, ou
 em "Encerrar e apagar". Apague também a conversa no ChatGPT.
 
 **Folha que é imagem.** Na revisão, um aviso amarelo marca as folhas que são imagem (escaneadas, prints, fotos): nelas o
@@ -1778,6 +1789,7 @@ decisão. Baixe antes de "Encerrar e apagar". CPF, contatos e os nomes que você
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.86 | 2026-12-23 | Seção 37 (contra-análise): uma instrução por vez; um clique por rodada; kit e tarjas guardados no computador; verde só para trecho que prova algo; tira-teima com prova própria; segunda chance para o que ele não viu; kit só com o MAC gravado; tempo medido. Conferido contra o LIP |
 | 1.85 | 2026-12-23 | Seção 3.7: o celular passa a mostrar, só para ver, a fila de processos liberados e os itens da análise com marca e observação. Conferido contra o LIP: a ficha não mudou; do LIP, o celular mostra só a área total e a contagem de pendências |
 | 1.84 | 2026-12-23 | Seção 3.7 (nova): botão "Liberar para análise no celular", selo na Pilha e quando a liberação acaba. Conferido contra o LIP: a ficha não mudou; só exige o LIP salvo para liberar |
 | 1.83 | 2026-12-23 | Seção 37 (contra-análise): revisão obrigatória folha a folha com tarja à mão; concordância sem prova separada; pergunta neutra; filtros e não se aplica antes das exigências; lista do que não foi ao ChatGPT; ampliação citada na prova. Conferido contra o LIP |

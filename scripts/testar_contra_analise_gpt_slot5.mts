@@ -1,6 +1,6 @@
 /** Rotina guiada com o ChatGPT (Slot 5). Puro, dados inventados.  npx tsx scripts/testar_contra_analise_gpt_slot5.mts */
 import {
-  campoVaiParaIA, camposNaoPerguntados, comparar, documentosQueFaltam, letrasUteis, resumoEmTexto, conferirProva, lerResposta, mensagemDaRodada, montarDesempate, montarRodadas, nomesParaOcultar,
+  campoVaiParaIA, camposNaoPerguntados, comparar, montarNovaTentativa, semSegundaChance, documentosQueFaltam, letrasUteis, resumoEmTexto, conferirProva, lerResposta, mensagemDaRodada, montarDesempate, montarRodadas, nomesParaOcultar,
   ocultarPessoais, type Sessao,
 } from "../lib/mac-motor/slot5/contraAnaliseGpt";
 import { arquivosNaoLidos, classificarArquivo, escolherArquivos, parteCobertaPorImagem, tarjaNaImagem, tirarFolha } from "../lib/mac-motor/slot5/kitContraAnalise";
@@ -62,11 +62,29 @@ const ult = rodadas.at(-1)!;
 s.respostas = { [ex.n]: { [R]: { ...ler(resp(boa)).respostas[R] } }, [ult.n]: { [ult.refs[0].ref]: { ref: ult.refs[0].ref, resposta: "nao_conforme", doc: "D1", folha: 1, origem: "texto", trecho: "frente 25,00 m", motivo: "m" } } };
 let c = comparar(s, marcas, textos);
 t("conforme → não conforme vem primeiro, como grave", c.achados.length === 2 && c.achados[0].gravidade === "GRAVE" && c.achados[0].ref === ult.refs[0].ref, c.achados);
-const d = montarDesempate(s, itens, [ult.refs[0].ref])!;
+const d = montarDesempate(s, [ult.refs[0].ref])[0];
 t("tira-teima não conta a resposta anterior", !/não conforme antes|respondeu/i.test(mensagemDaRodada({ ...s, rodadas: [...rodadas, d] }, d)));
 s.rodadas = [...rodadas, d]; s.respostas[d.n] = { [ult.refs[0].ref]: { ref: ult.refs[0].ref, resposta: "conforme", doc: "D1", folha: 1, origem: "texto", trecho: "frente 25,00 m", motivo: "" } };
 t("mudou de ideia no tira-teima é avisado", comparar(s, marcas, textos).achados[0].desempate === "mudou");
 t("aceito some da lista", comparar(s, { ...marcas, [ult.refs[0].itemIds[0]]: "nao_conforme" }, textos).achados.length === 1);
+
+
+// Auditoria de 23/12/2026
+const fraca = (trecho: string, pagina = "AREA TOTAL 1.410,13 m2 VAGAS 25 de um lote com frente e fundo sim ART 1020250123456") => conferirProva(s, { ref: "x", resposta: "conforme", doc: "D1", folha: 1, origem: "texto", trecho, motivo: "" }, { D1: [pagina, ""] });
+t("trecho curto ou palavras soltas não ganham o verde", ["25", "sim", "fundo frente com lote", "410,13"].every((x) => fraca(x) === "fraco"), ["25", "sim", "fundo frente com lote", "410,13"].map((x) => fraca(x)));
+t("trecho que diz alguma coisa ganha o verde", ["vagas 25", "area total 1.410,13", "1020250123456", "1410,13 m2"].every((x) => fraca(x) === "encontrado"), ["vagas 25", "area total 1.410,13", "1020250123456", "1410,13 m2"].map((x) => fraca(x)));
+const alvoT = ult.refs[0], antesT = s.respostas[ult.n][alvoT.ref];
+const tira = (o: any) => comparar({ ...s, respostas: { ...s.respostas, [d.n]: { [alvoT.ref]: { ...antesT, ...o } } } }, marcas, textos).achados.find((a) => a.ref === alvoT.ref)!.desempate;
+t("tira-teima só confirma com o código da folha", tira({ codigo: "AAAA" }) === "confirmou" && tira({}) === "sem_prova" && tira({ codigo: "CCCC" }) === "sem_prova", [tira({ codigo: "AAAA" }), tira({})]);
+t("tira-teima com folha ou trecho inventado não confirma", tira({ codigo: "AAAA", folha: 99 }) === "sem_prova" && tira({ codigo: "AAAA", trecho: "inventado totalmente aqui" }) === "sem_prova");
+t("tira-teima pede o código e não leva a afirmação do analista", (() => { const m = mensagemDaRodada(s, montarDesempate(s, [R])[0]); return /"codigo"/.test(m) && !/AFIRMAÇÃO/.test(m) && !/"codigo"/.test(mensagemDaRodada(s, ex)); })());
+t("tira-teima pergunta o mesmo item, mesmo que o checklist mude", d.refs[0].itemIds[0] === alvoT.itemIds[0] && d.refs[0].texto === alvoT.texto);
+t("tira-teima vale para filtro e ficha, cada um com a sua pergunta", (() => { const x = montarDesempate(s, ["P1", "areaTotal", R]); return x.map((q) => q.base).sort().join() === "ficha,itens,premissas" && /PREMISSAS/.test(mensagemDaRodada(s, x.find((q) => q.base === "premissas")!)); })());
+const nv: any = { ...s, rodadas, respostas: { [ult.n]: { [alvoT.ref]: { ...antesT, resposta: "nao_verificavel" } } } };
+const dn = montarNovaTentativa(nv, [alvoT.ref])[0], nv2 = { ...nv, rodadas: [...rodadas, dn] };
+t("quem não verificou ganha uma segunda chance, e só uma", dn.tipo === "repete" && semSegundaChance(nv2, [alvoT.ref]).length === 0 && /Olhe de novo/.test(mensagemDaRodada(nv2, dn)));
+t("a resposta da segunda chance passa a valer", comparar(nv2, marcas, textos).naoVerificou.length === 1 && comparar({ ...nv2, respostas: { ...nv.respostas, [dn.n]: { [alvoT.ref]: antesT } } }, marcas, textos).achados.length === 1);
+t("resposta cortada já vem com o pedido de conserto", /INTEIRA da rodada/.test(ler(resp(boa).slice(0, 80)).pedido) && !ler("Claro!").pedido);
 
 for (const [n, sit] of [["24-CERTIDÃO DE MATRICULA.pdf", "bloqueado"], ["CNH fulano.pdf", "bloqueado"], ["3-ALTERAÇÃO CONTRATUAL.pdf", "bloqueado"], ["Procuração projeto.pdf", "bloqueado"],
   ["2-RRT - R02.pdf", "enviar"], ["1-ART R01.pdf", "enviar"], ["16-001-MAC_ARQ_PAP-LEG_R01.pdf", "enviar"], ["18-USO DE SOLO.pdf", "enviar"], ["qualquer.pdf", "opcional"],
@@ -122,6 +140,7 @@ const res = (dec: any) => resumoEmTexto({ ...s, respostas: { ...s.respostas, [ex
 t("resumo mostra as decisões e as folhas vistas", /ACEITO/.test(res({ [R]: "aceito" })) && /sem decisão/.test(res({})) && /visto: 1 de 2/.test(res({})), res({}));
 const u0 = ult.refs[0].ref, conc = (o: any) => comparar({ ...s, respostas: { [ult.n]: { [u0]: { ref: u0, resposta: "conforme", doc: "D1", folha: 1, origem: "texto", trecho: "frente 25,00 m", motivo: "", ...o } as any } } }, marcas, textos);
 t("concordar com prova boa conta como concordância", conc({}).concorda === 1 && conc({}).semProva.length === 0, conc({}));
+t("viu no desenho concorda, mas fica marcado como só palavra dele", conc({ origem: "desenho" }).soPalavra === 1 && conc({}).soPalavra === 0 && comparar({ ...s, respostas: { [ult.n]: { [u0]: antesT } } }, { ...marcas, [alvoT.itemIds[0]]: "nao_conforme" }, null).soPalavra === 1);
 t("concordar com trecho inventado ou folha não vista não conta", [{ trecho: "recuo de 9,99 m" }, { folha: 2 }].every((o) => conc(o).concorda === 0 && conc(o).semProva.length === 1));
 t("a pergunta não conta a intenção do analista", !/COBRAR|pretende|EXIGÊNCIA PROPOSTA/.test(tudo) && /AFIRMAÇÃO A CONFERIR/.test(mensagemDaRodada(s, ex)) && !/AFIRMAÇÃO/.test(mensagemDaRodada(s, ult)));
 t("ampliação citada precisa ter sido vista", conferirProva({ ...s, paginas: [...s.paginas, { doc: "D1", folha: 1, parte: 3, partes: 6, codigo: "EEEE" }] }, { ref: "x", resposta: "conforme", doc: "D1", folha: 1, parte: 3, origem: "texto", trecho: "frente 25,00 m", motivo: "" }, textos) === "folha_nao_vista");

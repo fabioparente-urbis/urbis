@@ -26,6 +26,7 @@ import ModalPularAnalise from "@/components/mac/ModalPularAnalise";
 import SeloOffline from "@/components/offline/SeloOffline";
 import LiberarCelular from "@/components/mobile/LiberarCelular";
 import { apagarCopiasDoUsuario, guardarCopia, lerCopia } from "@/lib/offline/armazem";
+import { apagarTudo as apagarKitsContraAnalise } from "@/lib/mac-motor/slot5/cofreContraAnalise";
 import { contarDeFora, mesclarAnalise, normalizarEstado, type EstadoAnalise } from "@/lib/mac-motor/slot5/mesclarAnalise";
 import { ehQueda, enfileirar, identificarUsuario, pendenciaDoProcesso } from "@/lib/offline/fila";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -3124,7 +3125,7 @@ export default function AnaliseAprovacaoProjeto() {
               className="bg-[var(--bg-secondary)] hover:bg-[var(--bg-card-hover)] text-[var(--text-secondary)] px-3 py-1.5 rounded text-sm font-medium transition-colors">
               🏠 Home
             </button>
-            <button onClick={async () => { if (!confirmarSaidaMac()) return; if (uidOffline) await apagarCopiasDoUsuario(uidOffline); await fetch("/api/auth/logout", { method: "POST" }); router.push("/login"); }}
+            <button onClick={async () => { if (!confirmarSaidaMac()) return; if (uidOffline) await apagarCopiasDoUsuario(uidOffline); apagarKitsContraAnalise(); await fetch("/api/auth/logout", { method: "POST" }); router.push("/login"); }}
               className="bg-red-800 hover:bg-red-700 text-red-200 px-3 py-1.5 rounded text-sm font-medium transition-colors">
               🚪 Sair
             </button>
