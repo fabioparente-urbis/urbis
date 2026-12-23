@@ -11,6 +11,7 @@ const PORTA = 3941, PORTA_BD = 3942, URL_APP = `http://localhost:${PORTA}`;
 type Linha = Record<string, any>;
 const agora = () => new Date().toISOString();
 const ADM = crypto.randomUUID(), ANA = crypto.randomUUID();
+const BIA = crypto.randomUUID(), CAI = crypto.randomUUID(), DUD = crypto.randomUUID(), INA = crypto.randomUUID();
 const diasAtras = (n: number) => new Date(Date.now() - n * 86_400_000 - 60_000).toISOString();
 // Dados-armadilha: nada disto pode aparecer em resposta nenhuma do celular.
 const PROIBIDOS = ["123.456.789-09", "12345678909", "Rua Secreta", "998.877.0001", "62999990000", "Fulano Procurador"];
@@ -23,8 +24,9 @@ const bd: Record<string, Linha[]> = {
   usuarios: [
     { id: ADM, nome: "Admin Teste", email: "adm@exemplo.test", perfil: "Administrador", perfis: ["Administrador"], status: "Ativo", gerencia: null },
     { id: ANA, nome: "Ana Teste", email: "ana@exemplo.test", perfil: "Analista", perfis: ["Analista"], status: "Ativo", gerencia: null },
+    ...[[BIA, "Bia"], [CAI, "Caio"], [DUD, "Duda"], [INA, "Ina"]].map(([id, nome]) => ({ id, nome: nome + " Teste", email: nome + "@exemplo.test", perfil: "Analista", perfis: ["Analista"], status: id === INA ? "Inativo" : "Ativo", gerencia: null })),
   ],
-  mobile_config: [{ id: 1, ativo: false }], mobile_autorizados: [], mobile_convites: [], mobile_aparelhos: [],
+  mobile_config: [{ id: 1, ativo: false, analise_ativo: false, analise_teto: 3 }], mobile_autorizados: [], mobile_analistas: [], mobile_convites: [], mobile_aparelhos: [],
   mobile_desafios: [], mobile_sessoes: [], auditoria_eventos: [], admin_auditoria: [],
   processos: [
     proc("25.5.000000001-1", ANA),
@@ -93,7 +95,7 @@ const falso = http.createServer(async (req, res) => {
     alvo = [JSON.parse(t)].flat().map((l) => ({ id: crypto.randomUUID(), criado_em: agora(), ...PADRAO[tab]?.(), ...l }));
     if (tab === "mobile_aparelhos" && linhas.some((l) => l.credencial_id === alvo[0].credencial_id || l.convite_id === alvo[0].convite_id)) return envia(409, { message: "unico" });
     // Chave primária: autorizar de novo (upsert) substitui, como no banco real.
-    if (tab === "mobile_autorizados") bd[tab] = linhas.filter((l) => l.usuario_id !== alvo[0].usuario_id);
+    if (tab === "mobile_autorizados" || tab === "mobile_analistas") bd[tab] = linhas.filter((l) => l.usuario_id !== alvo[0].usuario_id);
     bd[tab].push(...alvo);
   } else {
     alvo = filtra(linhas, u.searchParams);
@@ -335,6 +337,43 @@ try {
   ok("aviso novo depois do visto aparece", tem(await verAvisos(), "limite"));
   bd.mobile_desafios = []; await entrar(new Celular());
   ok("tentativa não reconhecida fica no MAP sem apontar ninguém", bd.auditoria_eventos.some((x) => x.detalhe?.motivo === "NAO_CONFERIDO" && x.analista_id === null));
+
+  console.log("\n── nível de análise pelo celular (Fase E, E1) ──");
+  const { nivelDe } = await import("../lib/mobile/niveis");
+  const dar = (id: string, conceder = true, cookie = adm) => painel("analise", { usuarioId: id, conceder }, cookie);
+  const evs = (acao: string) => bd.auditoria_eventos.filter((x) => x.acao === acao);
+  ok("analista, anônimo e outro site não dão o nível", (await dar(ANA, true, ana)).s === 403 && (await dar(ANA, true, "")).s === 401
+    && (await ch("/api/mobile-painel/analise", { corpo: { usuarioId: ANA, conceder: true }, cookie: adm, origem: "https://falso.test" })).s === 403);
+  ok("pedido malformado é recusado", (await painel("analise", { usuarioId: "x", conceder: true })).s === 400 && (await painel("analise", { usuarioId: ANA, conceder: "sim" })).s === 400);
+  ok("pessoa inativa não recebe", (await dar(INA)).j.erro === "PESSOA_INVALIDA");
+  ok("quem não consulta não recebe análise", (await dar(BIA)).j.erro === "SEM_CONSULTA");
+  for (const id of [ANA, BIA, CAI, DUD]) await painel("autorizar", { usuarioId: id, autorizado: true });
+  const d1 = await dar(ANA); const dias = (Date.parse(d1.j.venceEm) - Date.now()) / 86_400_000;
+  ok("Administrador dá o nível por 90 dias", d1.j.ok && dias > 89.9 && dias <= 90, d1.j);
+  ok("concessão vai para o MAP com o nome da pessoa", evs("MOBILE_ANALISE_CONCEDIDA").at(-1)?.detalhe?.pessoa_nome === "Ana Teste");
+  ok("interruptor da análise nasce desligado: ninguém analisa", (await nivelDe(ANA)) === "consulta");
+  ok("analista não liga a análise", (await painel("config", { analise: true }, ana)).s === 403);
+  await painel("config", { analise: true });
+  ok("ligada: quem tem o nível analisa, o resto só consulta", (await nivelDe(ANA)) === "analise" && (await nivelDe(BIA)) === "consulta" && evs("MOBILE_ANALISE_LIGADA").length === 1);
+  ok("ligar a análise não mexe no interruptor geral", bd.mobile_config[0].ativo === true);
+  ok("2ª e 3ª pessoas recebem", (await dar(BIA)).j.ok && (await dar(CAI)).j.ok);
+  ok("4ª pessoa é recusada pelo teto de 3", (await dar(DUD)).j.erro === "TETO_ATINGIDO" && !bd.mobile_analistas.some((x) => x.usuario_id === DUD));
+  ok("renovar quem já tem passa mesmo no teto", (await dar(ANA)).j.ok && evs("MOBILE_ANALISE_RENOVADA").length === 1);
+  bd.mobile_analistas.find((x) => x.usuario_id === CAI)!.vence_em = diasAtras(1);
+  ok("permissão vencida não analisa e não ocupa vaga", (await nivelDe(CAI)) === "consulta" && (await dar(DUD)).j.ok);
+  const est = await ch("/api/mobile-painel/estado", { cookie: adm });
+  ok("página MOBILE mostra nível, validade e teto", est.j.analise?.teto === 3 && est.j.analise?.ativo === true && !!est.j.pessoas.find((x: Linha) => x.id === ANA)?.analiseVence);
+  ok("analista não vê os níveis dos outros", (await ch("/api/mobile-painel/estado", { cookie: ana })).j.pessoas === undefined);
+  const av = await ch("/api/mobile-painel/avisos", { cookie: adm });
+  ok("Administradores são avisados da concessão", av.j.avisos?.some((x: Linha) => x.tipo === "analise" && /Duda Teste/.test(x.texto)), av.j.avisos);
+  ok("tirar o nível", (await dar(BIA, false)).j.ok && (await nivelDe(BIA)) === "consulta" && evs("MOBILE_ANALISE_RETIRADA").length === 1);
+  await painel("autorizar", { usuarioId: DUD, autorizado: false });
+  ok("tirar a consulta tira a análise junto", !bd.mobile_analistas.some((x) => x.usuario_id === DUD));
+  await painel("config", { analise: false });
+  ok("desligar a análise tira de todos e mantém a consulta", (await nivelDe(ANA)) === "consulta" && bd.mobile_config[0].ativo === true && bd.mobile_autorizados.some((x) => x.usuario_id === ANA));
+  bd.mobile_config[0].analise_teto = undefined; delete bd.mobile_config[0].analise_ativo;
+  ok("sem a migration, a página continua de pé", (await ch("/api/mobile-painel/estado", { cookie: adm })).j.ok === true);
+  Object.assign(bd.mobile_config[0], { analise_ativo: false, analise_teto: 3 });
 
   console.log("\n── página /m ──");
   const pag = await fetch(URL_APP + "/m"); const html = await pag.text();

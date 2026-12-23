@@ -16,6 +16,9 @@ export async function POST(req: NextRequest) {
     const { error } = await supabaseAdmin.from("mobile_autorizados").upsert({ usuario_id: usuarioId, autorizado_por: b.usuario.id });
     if (error) return recusar(503, "INDISPONIVEL");
   } else {
+    // O nível de análise depende da consulta: sai junto (o banco também apaga em cascata).
+    const { error: e0 } = await supabaseAdmin.from("mobile_analistas").delete().eq("usuario_id", usuarioId);
+    if (e0) return recusar(503, "INDISPONIVEL");
     const { error } = await supabaseAdmin.from("mobile_autorizados").delete().eq("usuario_id", usuarioId);
     if (error) return recusar(503, "INDISPONIVEL");
     await supabaseAdmin.from("mobile_aparelhos")
