@@ -1,7 +1,7 @@
 # URBIS MOBILE — plano (foco em segurança)
 
-**Versão:** 1.4 (Fases 1 e 2 em produção, em uso no iPhone do Fábio; avisos da camada 9 no código)
-**Data:** 18/12/2026
+**Versão:** 1.5 (Fases 1 e 2 em produção; avisos da camada 9 em produção; Fase E — análise pelo celular — em plano)
+**Data:** 23/12/2026
 **Pedidos do Fábio (25/10):**
 1. versão do URBIS para instalar na tela de início do celular (iPhone de preferência), botão
    **MOBILE** no fim da Home com instruções para iPhone e Android, estética própria, avaliar o
@@ -285,7 +285,8 @@ A ideia é ter **várias portas fechadas em sequência**, para que falhar uma n�
 | Foto de vistoria com GPS → MHD | ⏸️ fase 5, só após avaliação de segurança própria (altera dado) | toca slot → autorização por slot; o app **tenta** não gravar no rolo do celular, mas isso depende do aparelho e é medido, não prometido (v0.5) |
 | URBI por voz | ⚠️ | interruptor de custo zero; só respostas determinísticas |
 | Consulta pública do contribuinte | ⏸️ fase 6 | ver seção 7 |
-| LIP, MAC, Fatiador, admin | ❌ nunca | — |
+| Marcar a análise (MAC) | 📝 Fase E, em plano: só para quem tiver o nível "Consulta e análise" e só nos processos liberados (6.5) | E.5 |
+| LIP, Fatiador, admin; criar, apagar ou zerar análise | ❌ nunca | — |
 | Emitir documento / consumir número | ❌ nunca | — |
 
 ---
@@ -301,6 +302,7 @@ A ideia é ter **várias portas fechadas em sequência**, para que falhar uma n�
 | **2b — Depois do piloto** | busca por IPTU/endereço, compartilhar, cada um com **decisão própria** | não | resultado do piloto |
 | **3 — Gestor** | painel, Pilha, MRP, tag com desfazer | não | — |
 | **4 — Avisos** | push sem dado | não | — |
+| **E — Análise pelo celular** | para pouquíssimas pessoas, nos processos liberados no computador (seção 6.5) | **sim, Slot 5 primeiro** | aprovação do Fábio (E.9) |
 | **5 — Campo** | foto de vistoria | **sim, por slot** | autorização do slot |
 | **6 — Contribuinte** | consulta pública | sim (geradores, se tiver QR) | ver seção 7 |
 
@@ -435,6 +437,175 @@ marca d'água com o nome de quem consulta; ao sair, vencer ou derrubar, o conte�
 **Ficou de fora:** aviso ativo ao administrador quando o limite estoura (hoje só evento
 `MOBILE_LIMITE_CONSULTAS` no MAP); aviso "tela para computador" só em `/mobile`.
 
+### 6.5 Fase E — análise pelo celular, para poucos (PLANO, 23/12/2026; nada implementado)
+
+**Pedido do Fábio (23/12/2026):** "eu importava tudo, preparava tudo, vários processos pelo computador
+e depois só fazia as análises pelo celular". E depois: "na tela de configuração de usuários, mobile,
+apenas visualização ou visualização mais edição. A edição iria exigir uma preparação prévia no
+computador, importando, lendo os PDFs". E: "pouquíssimas pessoas têm essa autorização para trabalhar
+pelo celular. A maioria esmagadora apenas vai visualizar". Pediu controle total: expandir, corrigir,
+achar falhas e propor ideias.
+
+**Esta fase muda uma regra.** Hoje o celular é só leitura (seção 0, seção 5 e o CLAUDE.md, item 3 da
+conferência do Mobile: "celular nunca faz… marcar checklist"). Só depois de o Fábio aprovar este plano
+a regra muda, e muda só para quem ele escolher, só na marcação da análise e só nos processos que ele
+liberar. Aprovado o plano, o CLAUDE.md é atualizado na mesma entrega.
+
+#### E.1 A ideia, em uma frase
+
+O computador **prepara**: importa, lê, monta o LIP, abre a análise. O celular **analisa**: marca os itens
+e escreve observações. O computador **fecha**: confere, emite e usa o número. O celular nunca emite, nunca
+usa número, nunca apaga e nunca chama a IA.
+
+#### E.2 Três níveis de acesso pelo celular
+
+| Nível | Quem | O que faz |
+|---|---|---|
+| **Sem acesso** | quem não foi autorizado | nada |
+| **Consulta** | a maioria (todos os autorizados de hoje entram aqui) | o que a Fase 2 já faz |
+| **Consulta e análise** | pouquíssimas pessoas, escolhidas uma a uma | consulta + análise dos processos liberados |
+
+Travas do nível "Consulta e análise":
+1. **Só um Administrador concede**, nunca a própria pessoa (nem um Administrador para si sem ficar
+   registrado). Cada concessão e retirada vai para o MAP e gera aviso aos Administradores (camada 9).
+2. **Teto de pessoas**: no máximo 3 ao mesmo tempo (número ajustável pelo Fábio). Pedido para o 4º é
+   recusado com explicação. Mantém o "pouquíssimas" como regra do sistema, não como hábito.
+3. **Validade**: a permissão vence em 90 dias e precisa ser renovada. Esquecimento não vira acesso eterno.
+4. **Só em aparelho aprovado** (Fase 1) e **só com a pessoa ativa**. Inativar o usuário derruba tudo.
+5. **Onde fica o botão:** na página MOBILE do computador, ao lado de "Autorizar" (que já existe). Correção
+   da ideia original: pôr também na tela de configuração de usuários criaria dois lugares para a mesma
+   chave, e um dia eles iam discordar. A tela de usuários pode **mostrar** o nível, com link para a
+   página MOBILE.
+
+#### E.3 "Preparado no computador": a liberação
+
+Correção importante da ideia: "preparado" não pode ser um palpite do sistema ("tem LIP, então está
+pronto"). É uma **decisão do analista**, com um botão na tela do MAC do computador:
+**"Liberar para análise no celular"**.
+
+Para o botão funcionar, o URBIS confere sozinho (e diz o que falta, em português):
+- o processo é **do próprio analista** (ou de quem tem acesso irrestrito);
+- a pessoa tem o nível "Consulta e análise";
+- o LIP está **salvo** (campo com X é pendência legítima e **não** bloqueia: é assim que o Fábio marca
+  problema no LIP);
+- existe uma **análise aberta** (a análise N já criada no computador). O celular nunca cria análise nova:
+  criar análise mexe na contagem de 5 análises do Slot 5 e no limite que leva ao indeferimento;
+- a análise ainda **não tem documento emitido**.
+
+A liberação:
+- vale **só para aquela análise** (análise 2 liberada não libera a análise 3);
+- **vence em 7 dias** (ajustável) e some quando o documento for emitido;
+- pode ser **retirada a qualquer momento** no computador, e o celular perde o acesso na hora;
+- aparece como selo **"no celular"** no processo, na tela do MAC e na Pilha, só para quem pode ver;
+- vai para o MAP (quem liberou, quando, até quando).
+
+**Liberar vários de uma vez:** na Pilha, marcar vários processos e "Liberar para o celular". Cada um
+passa pelas mesmas conferências; o que não passar aparece com o motivo.
+
+#### E.4 O que o celular mostra e faz
+
+Na tela inicial do celular, para quem tem o nível: **"Minha fila de análise"**, com os processos liberados,
+em ordem (o mais antigo primeiro), com o progresso de cada um ("31 de 120 itens").
+
+Dentro do processo:
+- **resumo do LIP** para consultar (os mesmos campos que a tela do MAC usa, sem CPF);
+- os **itens do checklist**, um grupo por vez, com botões grandes para as mesmas situações do computador,
+  e o que já foi marcado no computador aparece marcado;
+- **observação por item** e **observação geral**, com o ditado do próprio teclado do celular;
+- **"Só os que faltam"**, para pular o que já foi marcado;
+- **"Terminei pelo celular"**: avisa no computador que a análise está pronta para a conferência final.
+  Não conclui a análise nem emite nada.
+
+O celular **não** faz: criar, copiar, zerar ou apagar análise; rodar a IA (contra-análise, leitura,
+sugestão: custa dinheiro e é longa); aplicar filtros; mexer no LIP; ver PDF; emitir; usar número.
+
+**Sobre os PDFs:** na primeira versão o celular **não mostra PDF**. Abrir documento do requerente no
+celular deixa cópia no aparelho, e a camada 6 manda guardar o mínimo. Se fizer falta no uso real, vira
+uma decisão própria depois (página a página, sem baixar, com marca d'água).
+
+#### E.5 Proteções
+
+1. **Face ID de novo para entrar na análise.** A sessão de 12h basta para consultar; para alterar,
+   o celular pede o rosto outra vez se a última confirmação tiver mais de 15 minutos.
+2. **Nada se perde nem se sobrepõe.** Cada toque grava na hora, usando a mesma junção do MAC do Slot 5
+   (`lib/mac-motor/slot5/mesclarAnalise.ts`, criada em 22/12 depois do 48618): o celular manda o que mudou e
+   o que tinha visto, e o servidor junta com o que está no banco. Se o mesmo item foi mudado no
+   computador e no celular, a tela do celular mostra o item em amarelo ("mudou no computador") em vez
+   de gravar por cima.
+3. **Aviso dos dois lados.** O computador mostra "esta análise está sendo feita no celular" e o celular
+   mostra "aberta também no computador", quando for o caso.
+4. **Sem sinal, nada some em silêncio.** Toque não gravado fica vermelho na tela, com "tentar de novo".
+   Nada é guardado no aparelho (camada 6). Trabalhar sem internet é outro assunto: auditoria do
+   URBIS OFFLINE.
+5. **Cada item marcado leva a marca "celular"** na fonte (`fontes`), então o computador sabe o que veio de
+   lá. Na tela do MAC do computador: **"Ver o que veio do celular"** e **"Desfazer o que veio do celular"**
+   (de uma sessão inteira, de uma vez).
+6. **MAP completo:** cada gravação registra quem, qual aparelho, qual processo, quais itens, de quê para quê.
+7. **Limites e avisos novos (camada 9):** muitas alterações em pouco tempo; alteração entre 22h e 6h;
+   tentativa de alterar processo não liberado; permissão concedida ou retirada.
+8. **Rotas próprias por slot.** Pela regra dos 5 programas independentes, a gravação pelo celular é
+   `/api/mobile/slot-05/analise` (e, um dia, uma por slot), com as regras do Slot 5 e sem passar pelo
+   código de outro slot. Continua dentro de `/api/mobile/*`, com o cookie próprio do celular: a sessão
+   do celular nunca chega às rotas do computador.
+9. **Interruptor próprio**, desligado ao nascer, separado do interruptor geral do Mobile: dá para desligar
+   só a análise pelo celular e manter a consulta.
+
+#### E.6 Falhas da ideia, achadas e corrigidas
+
+| Falha | Correção |
+|---|---|
+| "Preparado" automático liberaria processo mal lido | liberação é um botão do analista (E.3) |
+| Permissão na tela de usuários e na página MOBILE | um lugar só para mudar; o outro só mostra |
+| Permissão esquecida vira acesso eterno | vence em 90 dias; liberação vence em 7 |
+| Celular e computador gravando por cima um do outro | junção do Slot 5 + aviso dos dois lados (E.5) |
+| Celular criando análise nova mexe no limite de 5 | celular só trabalha em análise já aberta |
+| Celular perdido com análise aberta | derrubar de longe (Fase 1) + Face ID de novo para alterar |
+| Sessão de 12h longa demais para alterar | Face ID nos últimos 15 minutos para gravar |
+| PDF no celular deixa documento pessoal no aparelho | sem PDF na primeira versão |
+| IA disparada do celular gera custo sem controle | IA só no computador |
+| Analista não sabe o que veio do celular | marca "celular" + "Ver" e "Desfazer" no computador |
+| Cada slot tem seu checklist | começa só pelo Slot 5; cada outro slot é pedido próprio |
+
+#### E.7 Ideias novas
+
+1. **"Minha fila de análise"** no celular, em ordem, com progresso.
+2. **"Terminei pelo celular"** + aviso no computador: "3 análises terminadas no celular, prontas para
+   conferir e emitir".
+3. **Ditado** nas observações, usando o teclado do próprio celular (custo zero).
+4. **Prévia das exigências** no celular: lista em texto do que vai virar exigência, sem gerar documento nem
+   usar número, para o analista conferir antes de voltar ao computador.
+5. **Liberar vários de uma vez** pela Pilha.
+6. Mais tarde, se o uso pedir: foto de vistoria anexada ao item (já prevista na Fase 5 do plano).
+
+#### E.8 Etapas
+
+| Etapa | O que entrega | Muda o computador? |
+|---|---|---|
+| E1 | três níveis de acesso, teto, validade, avisos | só a página MOBILE |
+| E2 | botão "Liberar para análise no celular" + selo | tela do MAC do Slot 5 e Pilha (só quem tem o nível vê) |
+| E3 | "Minha fila" e checklist no celular **só para ver** | não |
+| E4 | gravação pelo celular, junção, Face ID de novo, MAP, avisos | aviso "sendo feita no celular", "Ver/Desfazer o que veio do celular" |
+| E5 | prova no iPhone do Fábio com um processo real dele | não |
+| E6+ | outros slots, um por pedido (o Slot 1 só com autorização própria) | por slot |
+
+Cada etapa com testes de ataque como nas Fases 1 e 2: pessoa sem o nível, processo não liberado,
+liberação vencida, análise com documento emitido, processo de outra pessoa, gravação concorrente,
+sessão do computador tentando a rota do celular e vice-versa. Etapas E2 e E4 tocam o Slot 5: os dois
+manuais do Slot 5 (`docs/manuais/MANUAL_SLOT5_LIP.md` e `MANUAL_SLOT5_MAC.md`) são atualizados juntos.
+Precisa de migration (nível de acesso, teto, validade e a tabela de liberações): aplicada só com
+autorização.
+
+#### E.9 Decisões do Fábio
+
+1. **Aprovar a mudança da regra** "celular só leitura" para quem tiver o nível "Consulta e análise"?
+2. **Teto de pessoas:** 3 (recomendado)?
+3. **Validade da permissão:** 90 dias (recomendado)?
+4. **Validade da liberação de um processo:** 7 dias (recomendado)?
+5. **Face ID de novo para alterar:** a cada 15 minutos (recomendado)?
+6. **Começar pelo Slot 5** (recomendado: é o que está em uso e já tem a proteção contra gravação por cima)?
+7. **PDF no celular:** fora da primeira versão (recomendado)?
+8. **Quem pode liberar um processo:** só o analista dono do processo e o Administrador (recomendado)?
+
 ## 7. Contribuinte — por que fica por último e como seria
 
 Abrir o URBIS para o público é **outro nível de risco**: qualquer pessoa do mundo, inclusive
@@ -560,3 +731,4 @@ robô. Se um dia for feito:
 | 1.2 | 18/12/2026 | Fase 2 em produção. Campo do número sem vírgula: pontos e traço entram sozinhos (103 de 103 números reais saem iguais aos do URBIS) |
 | 1.3 | 18/12/2026 | Consulta de processo real conferida no iPhone. Busca passa a comparar só os dígitos, sem depender do formato do número, e o assunto vem sempre do cadastro (pedidos do Fábio) |
 | 1.4 | 18/12/2026 | Camada 9: avisos de segurança ao Administrador na Home e na página MOBILE. Tentativa de celular não reconhecido passa a ficar no MAP. 104 provas |
+| 1.5 | 23/12/2026 | Seção 6.5: plano da Fase E (análise pelo celular), pedido do Fábio. Três níveis de acesso, liberação por processo no computador, proteções, falhas corrigidas, ideias novas, etapas E1-E6 e 8 decisões. Nada implementado |
