@@ -12,7 +12,7 @@ import {
   resumoEmTexto, VERSAO_ROTINA, type Achado, type Leitura, type Prova, type Rodada, type Sessao, type TextoDasFolhas,
 } from "@/lib/mac-motor/slot5/contraAnaliseGpt";
 import {
-  escolherArquivos, kitEmImagens, kitEmPdf, prepararKit, relerTextos, type Candidato, type Kit,
+  arquivosNaoLidos, cobrirFolha, escolherArquivos, kitEmImagens, kitEmPdf, prepararKit, relerTextos, tirarFolha, type Candidato, type Corte, type Kit,
 } from "@/lib/mac-motor/slot5/kitContraAnalise";
 
 type StatusMac = "conforme" | "nao_conforme" | "nao_aplica";
@@ -93,6 +93,7 @@ export default function ContraAnaliseGpt(p: Props) {
   const [termos, setTermos] = useState<string[]>([]);
   const [carregado, setCarregado] = useState(false);
   const [erro, setErro] = useState("");
+  const [revisado, setRevisado] = useState(false);
   /** Rodada em que a etapa 3 deve abrir (o tira-teima abre direto nela). */
   const [abrirEm, setAbrirEm] = useState<number | undefined>();
   const idCopia = `${codigo}|${analise.id}`;
@@ -124,7 +125,7 @@ export default function ContraAnaliseGpt(p: Props) {
   function recomecar(pergunta: string) {
     if (!window.confirm(pergunta)) return false;
     if (uid) void guardarCopia(uid, TIPO_COPIA, idCopia, null);
-    setSessao(null); setKit(null); setTextos(null); setTermos([]); setPasso(0);
+    setSessao(null); setKit(null); setTextos(null); setTermos([]); setPasso(0); setRevisado(false);
     return true;
   }
 
@@ -142,7 +143,8 @@ export default function ContraAnaliseGpt(p: Props) {
         </div>
         <ol className="flex flex-wrap gap-2 px-5 pt-4 text-sm">
           {PASSOS.map((n, i) => {
-            const pode = i === 0 || !!sessao;
+            // Com o kit aberto, só avança depois de passar por todas as folhas.
+            const pode = i === 0 || (!!sessao && (!kit || revisado));
             return (
               <li key={n}>
                 <button disabled={!pode} onClick={() => setPasso(i)} aria-current={passo === i ? "step" : undefined}
@@ -162,8 +164,9 @@ export default function ContraAnaliseGpt(p: Props) {
         <div className="overflow-y-auto p-5">
           {!carregado ? <p className="text-sm">Abrindo…</p>
             : passo === 0 ? (
-              <Preparar {...p} sessao={sessao} kit={kit} setErro={setErro}
-                aoMontar={(s, k, t) => { guardar(s, t); setKit(k); setTextos(k.textos); }}
+              <Preparar {...p} sessao={sessao} kit={kit} setErro={setErro} revisado={revisado}
+                aoMontar={(s, k, t) => { guardar(s, t); setKit(k); setTextos(k.textos); setRevisado(false); }}
+                aoMudarKit={(k) => { setKit(k); if (sessao) mudar({ ...sessao, docs: k.docs, paginas: k.paginas, tiradas: k.tiradas }); }} aoRevisar={() => setRevisado(true)}
                 aoRecomecar={() => recomecar("Apagar esta contra-análise e começar outra?")} aoSeguir={() => setPasso(1)} />
             ) : passo === 1 && sessao ? <Abrir aoSeguir={() => setPasso(2)} />
             : passo === 2 && sessao ? (
@@ -183,16 +186,15 @@ export default function ContraAnaliseGpt(p: Props) {
 // ── 1. Preparar ──────────────────────────────────────────────────────────────
 
 function Preparar(p: Props & {
-  sessao: Sessao | null; kit: Kit | null; setErro: (e: string) => void;
-  aoMontar: (s: Sessao, k: Kit, termos: string[]) => void; aoRecomecar: () => void; aoSeguir: () => void;
+  sessao: Sessao | null; kit: Kit | null; revisado: boolean; setErro: (e: string) => void;
+  aoMontar: (s: Sessao, k: Kit, termos: string[]) => void; aoMudarKit: (k: Kit) => void; aoRevisar: () => void; aoRecomecar: () => void; aoSeguir: () => void;
 }) {
   const [lista, setLista] = useState<Candidato[]>([]);
+  const [naoLidos, setNaoLidos] = useState<string[]>([]);
   const [medidas, setMedidas] = useState("");
   const [nomes, setNomes] = useState("");
   const [ficha, setFicha] = useState<Record<string, any> | null>(null);
   const [andamento, setAndamento] = useState("");
-  const [olhados, setOlhados] = useState<Record<string, boolean>>({});
-  const [conferi, setConferi] = useState(false);
   const [baixou, setBaixou] = useState(false);
   const pasta = useRef<HTMLInputElement>(null);
   const pendentes = p.itens.filter((i) => !p.marcas[i.id]).length;
@@ -218,7 +220,7 @@ function Preparar(p: Props & {
 
   async function montar() {
     if (!ficha) return;
-    setErro(""); setAndamento("Salvando o MAC…"); setConferi(false); setBaixou(false); setOlhados({});
+    setErro(""); setAndamento("Salvando o MAC…"); setBaixou(false);
     try {
       await p.salvarAntes();
       const termos = nomes.split("\n").map((x) => x.trim()).filter((x) => x.length >= 5);
@@ -226,6 +228,8 @@ function Preparar(p: Props & {
       const sessao: Sessao = {
         versao: VERSAO_ROTINA, pacote: codigoAleatorio(6), codigo, analiseId: p.analise.id, numeroAnalise: p.analise.numero,
         criadoEm: Date.now(), docs: kit.docs, paginas: kit.paginas, medidasLote: medidas, codigosVistos: null, respostas: {}, decisoes: {},
+        foraDoKit: [...lista.filter((c) => !c.marcado).map((c) => ({ nome: c.arquivo.name, porque: c.classe.situacao === "bloqueado" ? "bloqueado: dado pessoal" : "não marcado" })),
+          ...naoLidos.map((nome) => ({ nome, porque: "não é PDF, JPG nem PNG" }))],
         rodadas: montarRodadas({ itens: p.itens as any, marcas: p.marcas, fontes: p.fontes, observacoesPorItem: p.observacoesPorItem, dados: ficha, termos }),
       };
       p.aoMontar(sessao, kit, termos);
@@ -248,30 +252,24 @@ function Preparar(p: Props & {
   }
 
   if (p.kit && p.sessao) {
-    const kit = p.kit, semOlhar = kit.semTexto.filter((d) => !olhados[d.doc]);
+    const kit = p.kit;
+    if (!p.revisado) return <Revisar kit={kit} mudar={p.aoMudarKit} aoTerminar={p.aoRevisar} aoRecomecar={p.aoRecomecar} setErro={setErro} />;
     return (
       <div className="flex flex-col gap-4 text-sm">
         <div className={caixa}>
           <p className="font-bold">Kit pronto: {kit.docs.length} documento(s), {kit.imagens.length} imagens, {kit.tarjas} tarja(s).</p>
           <ul className="mt-2 text-[var(--text-secondary)]">
-            {kit.docs.map((d) => <li key={d.id}>{d.id} · {d.tipo} · {d.folhas} folha(s)</li>)}
+            {kit.docs.map((d) => <li key={d.id}>{d.id} · {d.tipo} · {new Set(kit.paginas.filter((x) => x.doc === d.id).map((x) => x.folha)).size} folha(s)</li>)}
           </ul>
         </div>
-        <div><button className={btnForte} onClick={async () => {
-          try { baixar(await kitEmPdf(kit), `kit_${codigo}_${p.sessao!.pacote}.pdf`); setBaixou(true); } catch (e: any) { setErro(`Não consegui gerar o PDF: ${e?.message ?? e}`); }
-        }}>⬇️ Baixar o kit</button></div>
-        <p>Abra o arquivo baixado e olhe folha por folha. O URBIS cobre CPF, e-mail, telefone e os nomes que você listou, mas <b>não enxerga o que está dentro de carimbo, foto ou assinatura</b>.</p>
-        {kit.semTexto.map(({ doc: d, folhas }) => (
-          <div key={d} className="rounded-lg bg-[#FEF3C7] p-3 text-[#92400E]">
-            <Marcar valor={!!olhados[d]} trocar={(v) => setOlhados((o) => ({ ...o, [d]: v }))}>
-              <b>{d}, folha{folhas.length > 1 ? "s" : ""} {folhas.join(", ")}: imagem</b> ({kit.docs.find((x) => x.id === d)?.tipo}). O URBIS não consegue ler nem cobrir o que está dentro dela. Olhei e não tem dado pessoal.
-            </Marcar>
-          </div>
-        ))}
-        <Marcar valor={conferi} trocar={setConferi}>Abri o kit e conferi as tarjas. Fora o nome dos profissionais, não vi dado pessoal de ninguém.</Marcar>
-        <div className="flex gap-2">
-          <button className={btnForte} disabled={!conferi || !baixou || semOlhar.length > 0} onClick={p.aoSeguir}>Continuar</button>
-          <button className={btnLeve} onClick={p.aoRecomecar}>Tem dado pessoal: refazer</button>
+        <NaoForam sessao={p.sessao} />
+        {!kit.docs.some((d) => d.tipo.startsWith("Projeto")) && <p className="text-[#B45309]">Você tirou todas as folhas do projeto. Sem ele quase nada pode ser conferido.</p>}
+        <div className="flex flex-wrap gap-2">
+          <button className={baixou ? btnLeve : btnForte} disabled={!kit.imagens.length} onClick={async () => {
+            try { baixar(await kitEmPdf(kit), `kit_${codigo}_${p.sessao!.pacote}.pdf`); setBaixou(true); } catch (e: any) { setErro(`Não consegui gerar o PDF: ${e?.message ?? e}`); }
+          }}>⬇️ Baixar o kit</button>
+          <button className={btnForte} disabled={!baixou} onClick={p.aoSeguir}>Continuar</button>
+          <button className={btnLeve} onClick={p.aoRecomecar}>Refazer o kit</button>
         </div>
       </div>
     );
@@ -283,7 +281,7 @@ function Preparar(p: Props & {
       <div>
         <p className="mb-2 font-bold">Escolha a pasta do processo</p>
         <input ref={pasta} type="file" multiple aria-label="Pasta do processo" className="text-sm"
-          onChange={(e) => { setLista(escolherArquivos(Array.from(e.target.files ?? []))); }} />
+          onChange={(e) => { const fs = Array.from(e.target.files ?? []); setLista(escolherArquivos(fs)); setNaoLidos(arquivosNaoLidos(fs)); }} />
         <p className="mt-1 text-xs text-[var(--text-muted)]">Os arquivos não saem do seu computador nesta etapa.</p>
       </div>
       {lista.length > 0 && (
@@ -303,6 +301,12 @@ function Preparar(p: Props & {
               </li>
             ))}
           </ul>
+        </div>
+      )}
+      {naoLidos.length > 0 && (
+        <div className="rounded-lg bg-[#FEF3C7] p-3 text-[#92400E]">
+          <p><b>{naoLidos.length} arquivo(s) da pasta não podem ir</b>, porque não são PDF, JPG nem PNG. Se algum importar, salve como PDF e escolha a pasta de novo.</p>
+          <p className="mt-1 max-h-24 overflow-y-auto break-all text-xs">{naoLidos.join(" · ")}</p>
         </div>
       )}
       {faltam.length > 0 && (
@@ -333,6 +337,103 @@ function Preparar(p: Props & {
       <div className="flex items-center gap-3">
         <button className={btnForte} disabled={!temProjeto || !ficha || !!andamento} onClick={montar}>{andamento ? "⏳ Montando…" : "Montar o kit"}</button>
         {andamento && <span aria-live="polite" className="text-xs text-[var(--text-muted)]">{andamento}</span>}
+      </div>
+    </div>
+  );
+}
+
+/** O ChatGPT só responde sobre o que recebeu: o que ficou de fora tem de estar à vista. */
+function NaoForam({ sessao }: { sessao: Sessao }) {
+  const fora = sessao.foraDoKit ?? [], tiradas = sessao.tiradas ?? [];
+  if (!fora.length && !tiradas.length) return null;
+  return (
+    <div className="rounded-lg bg-[#FEF3C7] p-3 text-[#92400E]">
+      <p className="font-bold">Não foram para o ChatGPT: {fora.length} arquivo(s) e {tiradas.length} folha(s)</p>
+      <ul className="mt-1 max-h-40 list-disc overflow-y-auto pl-5 text-xs">
+        {fora.map((x, i) => <li key={`a${i}`} className="break-all">{x.nome} ({x.porque})</li>)}
+        {tiradas.map((x, i) => <li key={`f${i}`}>{x.tipo}, folha {x.folha} (tirada na revisão)</li>)}
+      </ul>
+      <p className="mt-1 text-xs">Se algum deles muda a análise, refaça o kit com ele ou confira você.</p>
+    </div>
+  );
+}
+
+/** Folha por folha: o analista arrasta para cobrir. É o único jeito seguro em folha escaneada. */
+function Revisar({ kit, mudar, aoTerminar, aoRecomecar, setErro }: {
+  kit: Kit; mudar: (k: Kit) => void; aoTerminar: () => void; aoRecomecar: () => void; setErro: (e: string) => void;
+}) {
+  // A lista nasce com o kit e não muda quando uma folha sai: senão a posição pularia uma folha.
+  const [folhas] = useState(() => kit.imagens.filter((im) => im.corte.w === 1 && im.corte.h === 1).map((im) => ({ doc: im.doc, folha: im.folha })));
+  const [i, setI] = useState(0);
+  const [tarjas, setTarjas] = useState<Corte[]>([]);
+  const [riscando, setRiscando] = useState<Corte | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const inicio = useRef<{ x: number; y: number } | null>(null);
+  const area = useRef<HTMLDivElement>(null);
+  const alvo = folhas[i];
+  const im = alvo && kit.imagens.find((x) => x.doc === alvo.doc && x.folha === alvo.folha && x.corte.w === 1);
+  const blob = im?.blob;
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    if (!blob) { setUrl(""); return; }
+    const u = URL.createObjectURL(blob);
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [blob]);
+  if (!alvo) return null;
+  const doc = kit.docs.find((d) => d.id === alvo.doc);
+  const imagem = kit.semTexto.some((x) => x.doc === alvo.doc && x.folhas.includes(alvo.folha));
+
+  /** Posição do mouse em fração da FOLHA: a faixa preta do alto (90 px da imagem) não conta. */
+  function ponto(e: React.PointerEvent) {
+    const b = area.current!.getBoundingClientRect(), faixa = (90 / im!.altura) * b.height;
+    const entre = (v: number) => Math.min(1, Math.max(0, v));
+    return { x: entre((e.clientX - b.left) / b.width), y: entre((e.clientY - b.top - faixa) / (b.height - faixa)) };
+  }
+  const caixaDe = (a: { x: number; y: number }, b: { x: number; y: number }): Corte => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) });
+  function passar(k: Kit) {
+    if (k !== kit) mudar(k);
+    setTarjas([]); setRiscando(null);
+    if (i + 1 < folhas.length) { setI(i + 1); area.current?.parentElement?.scrollTo(0, 0); } else aoTerminar();
+  }
+  async function seguir() {
+    setOcupado(true); setErro("");
+    try { passar(await cobrirFolha(kit, alvo.doc, alvo.folha, tarjas)); } catch (e: any) { setErro(`Não consegui cobrir: ${e?.message ?? e}. A folha continua como estava.`); } finally { setOcupado(false); }
+  }
+  const pct = (v: number) => `${v * 100}%`;
+  const topo = im ? 90 / im.altura : 0;
+
+  return (
+    <div className="flex flex-col gap-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p><b>Folha {i + 1} de {folhas.length}</b> · {doc?.tipo ?? alvo.doc}, folha {alvo.folha}</p>
+        <button className="text-xs underline" onClick={aoRecomecar}>Recomeçar do zero</button>
+      </div>
+      <p>Arraste o mouse sobre nome, CPF, RG, endereço de morador, telefone, assinatura, rosto ou placa para cobrir. O nome dos profissionais pode ficar.</p>
+      {imagem && <p className="rounded-lg bg-[#FEF3C7] p-3 text-[#92400E]"><b>Esta folha é uma imagem.</b> O URBIS não conseguiu ler nem cobrir nada nela. Olhe com atenção.</p>}
+      <div className="flex flex-wrap gap-2">
+        <button className={btnForte} disabled={ocupado || !im} onClick={seguir}>
+          {ocupado ? "⏳ Cobrindo…" : tarjas.length ? `Cobrir ${tarjas.length} e ir para a próxima` : "Está segura, próxima"}
+        </button>
+        <button className={btnLeve} disabled={ocupado || !tarjas.length} onClick={() => setTarjas((t) => t.slice(0, -1))}>Desfazer a última tarja</button>
+        <button className={btnLeve} disabled={ocupado} onClick={() => passar(tirarFolha(kit, alvo.doc, alvo.folha))}>Tirar esta folha do kit</button>
+      </div>
+      <div className="max-h-[58vh] overflow-auto rounded-lg border border-[var(--border)]">
+        <div ref={area} className="relative cursor-crosshair select-none" style={{ touchAction: "none" }}
+          onPointerDown={(e) => { if (ocupado || !im) return; e.currentTarget.setPointerCapture(e.pointerId); inicio.current = ponto(e); }}
+          onPointerMove={(e) => { if (inicio.current) setRiscando(caixaDe(inicio.current, ponto(e))); }}
+          onPointerUp={(e) => {
+            if (!inicio.current) return;
+            const t = caixaDe(inicio.current, ponto(e));
+            inicio.current = null; setRiscando(null);
+            if (t.w > 0.004 && t.h > 0.002) setTarjas((l) => [...l, t]);
+          }}>
+          {url && <img src={url} alt={`Folha ${i + 1} do kit`} draggable={false} className="block w-full" />}
+          {[...tarjas, ...(riscando ? [riscando] : [])].map((t, k) => (
+            <div key={k} className="pointer-events-none absolute bg-black/80 outline outline-2 outline-[#7C3AED]"
+              style={{ left: pct(t.x), width: pct(t.w), top: pct(topo + t.y * (1 - topo)), height: pct(t.h * (1 - topo)) }} />
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -479,11 +580,11 @@ function Perguntar({ sessao, inicio, mudar, kit, aoDecidir }: { sessao: Sessao; 
 
 // ── 4. Decidir ───────────────────────────────────────────────────────────────
 
-function LinhaProva({ prova, r }: { prova: Prova; r: { doc: string; folha: number | null; trecho: string } }) {
+function LinhaProva({ prova, r }: { prova: Prova; r: { doc: string; folha: number | null; parte?: number; trecho: string } }) {
   return (
     <div className="text-xs">
       <p style={{ color: PROVA[prova].cor }} className="font-bold">{PROVA[prova].texto}</p>
-      {(r.doc || r.trecho) && <p className="text-[var(--text-muted)]">{r.doc}{r.folha ? `, folha ${r.folha}` : ""}{r.trecho ? `: “${r.trecho}”` : ""}</p>}
+      {(r.doc || r.trecho) && <p className="text-[var(--text-muted)]">{r.doc}{r.folha ? `, folha ${r.folha}` : ""}{r.parte ? `, ampliação ${r.parte}` : ""}{r.trecho ? `: “${r.trecho}”` : ""}</p>}
     </div>
   );
 }
@@ -559,6 +660,7 @@ function Decidir({ sessao, mudar, textos, setTextos, termos, itens, marcas, obse
       }));
     } finally { setRegravando(false); }
   }
+  const semProva = c.semProva.filter((x) => !sessao.decisoes[`prova:${x.ref}`]);
   const semTira = abertos.filter((a) => !a.desempate);
   useEffect(() => { pasta.current?.setAttribute("webkitdirectory", ""); });
 
@@ -574,7 +676,7 @@ function Decidir({ sessao, mudar, textos, setTextos, termos, itens, marcas, obse
       <div className={caixa}>
         <p className="font-bold">{abertos.length} divergência(s) para decidir</p>
         <p className="text-[var(--text-secondary)]">
-          Ele respondeu {c.respondidos} de {c.total}: concordou com você em {c.concorda} e não conseguiu verificar {c.naoVerificou.length}.
+          Ele respondeu {c.respondidos} de {c.total}: concordou com você em {c.concorda}, concordou sem prova em {c.semProva.length} e não conseguiu verificar {c.naoVerificou.length}.
         </p>
       </div>
       {naoGravados.length > 0 && !encerrada && (
@@ -636,6 +738,15 @@ function Decidir({ sessao, mudar, textos, setTextos, termos, itens, marcas, obse
           <p className="mb-2 text-xs text-[var(--text-muted)]">Se ele tiver razão, corrija no LIP. Nada muda por aqui.</p>
           <ul className="flex flex-col gap-2">{ficha.map((x) => (
             <li key={x.campo} className={caixa}><p><b>{x.campo}</b>: no LIP “{x.anotado}”, ele leu “{x.resposta.correto}”</p><LinhaProva prova={x.prova} r={x.resposta} /><button className="mt-1 text-xs underline" onClick={() => decidir(x.campo, "visto")}>Já vi, tirar da lista</button></li>
+          ))}</ul>
+        </div>
+      )}
+      {semProva.length > 0 && (
+        <div>
+          <h3 className="mb-1 font-bold">Concordou, mas a prova não existe ({semProva.length})</h3>
+          <p className="mb-2 text-xs text-[var(--text-muted)]">Ele disse o mesmo que você, só que citou algo que não achei. Não conte como conferido: olhe você.</p>
+          <ul className="flex flex-col gap-2">{semProva.map((x) => (
+            <li key={x.ref} className={caixa}><p><b>{x.ref}</b> {x.texto.slice(0, 200)}{ROTULO[x.marca] ? ` · ${ROTULO[x.marca]}` : ""}</p><LinhaProva prova={x.prova} r={x.resposta} /><button className="mt-1 text-xs underline" onClick={() => decidir(`prova:${x.ref}`, "visto")}>Já conferi, tirar da lista</button></li>
           ))}</ul>
         </div>
       )}

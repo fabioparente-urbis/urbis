@@ -3,7 +3,7 @@ import {
   campoVaiParaIA, camposNaoPerguntados, comparar, documentosQueFaltam, letrasUteis, resumoEmTexto, conferirProva, lerResposta, mensagemDaRodada, montarDesempate, montarRodadas, nomesParaOcultar,
   ocultarPessoais, type Sessao,
 } from "../lib/mac-motor/slot5/contraAnaliseGpt";
-import { classificarArquivo, escolherArquivos, parteCobertaPorImagem } from "../lib/mac-motor/slot5/kitContraAnalise";
+import { arquivosNaoLidos, classificarArquivo, escolherArquivos, parteCobertaPorImagem, tarjaNaImagem, tirarFolha } from "../lib/mac-motor/slot5/kitContraAnalise";
 let falhas = 0;
 const t = (n: string, ok: boolean, x?: unknown) => { console.log(`${ok ? "✅" : "❌"} ${n}${ok ? "" : ` → ${JSON.stringify(x)}`}`); if (!ok) falhas++; };
 
@@ -20,7 +20,7 @@ const s: Sessao = {
   codigosVistos: ["AAAA"], respostas: {}, decisoes: {},
 };
 const tipo = (x: string) => rodadas.find((r) => r.tipo === x)!;
-t("ordem: enxergar, exigências, filtros, em branco…", rodadas.map((r) => r.tipo).join() === "inventario,exigencias,premissas,itens,itens,ficha,itens", rodadas.map((r) => r.tipo));
+t("ordem: enxergar, filtros, não se aplica, exigências, em branco…", rodadas.map((r) => r.tipo).join() === "inventario,premissas,itens,exigencias,itens,ficha,itens" && rodadas[2].refs[0].sistema === "nao_aplica", rodadas.map((r) => r.tipo));
 t("todo item do checklist entra em alguma rodada", new Set(rodadas.flatMap((r) => r.refs.flatMap((x) => x.itemIds))).size === 12);
 
 const tudo = rodadas.map((r) => mensagemDaRodada(s, r)).join("\n");
@@ -120,5 +120,16 @@ t("imagem do Atendimento entra na lista", escolherArquivos([f("p/print ATENDIMEN
 
 const res = (dec: any) => resumoEmTexto({ ...s, respostas: { ...s.respostas, [ex.n]: { [R]: { ...boa, ref: R, origem: "texto", motivo: "Fulano Teste da Silva assinou" } as any } }, decisoes: dec }, textos, ["Fulano Teste da Silva"]);
 t("resumo mostra as decisões e as folhas vistas", /ACEITO/.test(res({ [R]: "aceito" })) && /sem decisão/.test(res({})) && /visto: 1 de 2/.test(res({})), res({}));
+const u0 = ult.refs[0].ref, conc = (o: any) => comparar({ ...s, respostas: { [ult.n]: { [u0]: { ref: u0, resposta: "conforme", doc: "D1", folha: 1, origem: "texto", trecho: "frente 25,00 m", motivo: "", ...o } as any } } }, marcas, textos);
+t("concordar com prova boa conta como concordância", conc({}).concorda === 1 && conc({}).semProva.length === 0, conc({}));
+t("concordar com trecho inventado ou folha não vista não conta", [{ trecho: "recuo de 9,99 m" }, { folha: 2 }].every((o) => conc(o).concorda === 0 && conc(o).semProva.length === 1));
+t("a pergunta não conta a intenção do analista", !/COBRAR|pretende|EXIGÊNCIA PROPOSTA/.test(tudo) && /AFIRMAÇÃO A CONFERIR/.test(mensagemDaRodada(s, ex)) && !/AFIRMAÇÃO/.test(mensagemDaRodada(s, ult)));
+t("ampliação citada precisa ter sido vista", conferirProva({ ...s, paginas: [...s.paginas, { doc: "D1", folha: 1, parte: 3, partes: 6, codigo: "EEEE" }] }, { ref: "x", resposta: "conforme", doc: "D1", folha: 1, parte: 3, origem: "texto", trecho: "frente 25,00 m", motivo: "" }, textos) === "folha_nao_vista");
+t("a mensagem lista só as folhas que foram", /folha 2\)/.test(mensagemDaRodada({ ...s, paginas: s.paginas.slice(1) }, rodadas[0])));
+t("resumo lista o que não foi ao ChatGPT", (() => { const x = resumoEmTexto({ ...s, foraDoKit: [{ nome: "memorial.docx", porque: "não é PDF" }], tiradas: [{ tipo: "ART", folha: 2 }] }, textos); return /memorial\.docx/.test(x) && /ART, folha 2 \(tirada/.test(x); })());
+t("arquivo que não dá para ler é avisado", arquivosNaoLidos([f("p/a.docx", 1), f("p/b.pdf", 1), f("p/.DS_Store", 1)]).length === 1);
+t("tarja cai no lugar certo da ampliação", JSON.stringify(tarjaNaImagem({ x: 0.75, y: 0.5, w: 0.5, h: 0.25 }, { x: 0.5, y: 0.5, w: 0.5, h: 0.5 }, 1000, 1090)) === '{"x":500,"y":90,"w":500,"h":500}');
+const kt = tirarFolha({ docs: [{ id: "D1", tipo: "ART" }], paginas: [{ doc: "D1", folha: 1 }, { doc: "D1", folha: 2 }], imagens: [{ doc: "D1", folha: 2 }], semTexto: [], textos: {}, tarjas: 0 } as any, "D1", 2);
+t("folha tirada sai do kit e fica anotada", kt.imagens.length === 0 && kt.paginas.length === 1 && kt.tiradas?.[0].folha === 2);
 t("resumo não leva nome de pessoa", !/Fulano|Beltrana/.test(res({})));
 console.log(falhas ? `\n${falhas} falha(s)` : "\nTudo certo"); process.exit(falhas ? 1 : 0);

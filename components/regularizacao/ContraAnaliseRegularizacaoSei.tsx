@@ -14,7 +14,7 @@ import {
 } from "@/lib/regularizacaoSei/contraAnalise/rotina";
 import { documentosQueFaltam, ehProjeto, SLOT } from "@/lib/regularizacaoSei/contraAnalise/regras";
 import {
-  cobrirFolha, escolherArquivos, kitEmImagens, kitEmPdf, prepararKit, relerTextos, tirarFolha, type Candidato, type Corte, type Kit,
+  arquivosNaoLidos, cobrirFolha, escolherArquivos, kitEmImagens, kitEmPdf, prepararKit, relerTextos, tirarFolha, type Candidato, type Corte, type Kit,
 } from "@/lib/regularizacaoSei/contraAnalise/kit";
 
 type StatusMac = "conforme" | "nao_conforme" | "nao_aplica";
@@ -177,7 +177,7 @@ export default function ContraAnaliseGpt(p: Props) {
             : passo === 0 ? (
               <Preparar {...p} ficha={ficha} sessao={sessao} kit={kit} setErro={setErro} revisado={revisado}
                 aoMontar={(s, k, t) => { guardar(s, t); setKit(k); setTextos(k.textos); setRevisado(false); }}
-                aoMudarKit={(k) => { setKit(k); if (sessao) mudar({ ...sessao, docs: k.docs, paginas: k.paginas }); }} aoRevisar={() => setRevisado(true)}
+                aoMudarKit={(k) => { setKit(k); if (sessao) mudar({ ...sessao, docs: k.docs, paginas: k.paginas, tiradas: k.tiradas }); }} aoRevisar={() => setRevisado(true)}
                 aoRecomecar={() => recomecar("Apagar esta contra-análise e começar outra?")} aoSeguir={() => setPasso(1)} />
             ) : passo === 1 && sessao ? <Abrir aoSeguir={() => setPasso(2)} />
             : passo === 2 && sessao ? (
@@ -202,6 +202,7 @@ function Preparar(p: Props & {
   aoRecomecar: () => void; aoSeguir: () => void;
 }) {
   const [lista, setLista] = useState<Candidato[]>([]);
+  const [naoLidos, setNaoLidos] = useState<string[]>([]);
   const [medidas, setMedidas] = useState("");
   const [nomes, setNomes] = useState("");
   const [andamento, setAndamento] = useState("");
@@ -229,7 +230,9 @@ function Preparar(p: Props & {
       const { rodadas, comVoce } = montarRodadas({ itens: p.itens, marcas: p.marcas, dados: comRotulo, termos });
       const sessao: Sessao = {
         versao: VERSAO_ROTINA, pacote: codigoAleatorio(6), codigo, analiseId: p.analise.id, numeroAnalise: p.analise.numero,
-        criadoEm: Date.now(), docs: kit.docs, paginas: kit.paginas, medidasLote: medidas, codigosVistos: null, respostas: {}, decisoes: {}, rodadas, comVoce,
+        criadoEm: Date.now(), docs: kit.docs, paginas: kit.paginas, medidasLote: medidas, codigosVistos: null, respostas: {}, decisoes: {},
+        foraDoKit: [...lista.filter((c) => !c.marcado).map((c) => ({ nome: c.arquivo.name, porque: c.classe.situacao === "bloqueado" ? "bloqueado: dado pessoal" : "não marcado" })),
+          ...naoLidos.map((nome) => ({ nome, porque: "não é PDF, JPG nem PNG" }))], rodadas, comVoce,
       };
       p.aoMontar(sessao, kit, termos);
     } catch (e: any) {
@@ -261,6 +264,7 @@ function Preparar(p: Props & {
             {kit.docs.map((d) => <li key={d.id}>{d.id} · {d.tipo} · {new Set(kit.paginas.filter((x) => x.doc === d.id).map((x) => x.folha)).size} folha(s)</li>)}
           </ul>
         </div>
+        <NaoForam sessao={p.sessao} />
         {!kit.docs.some((d) => ehProjeto(d.tipo)) && <p className="text-[#B45309]">Você tirou todas as folhas do levantamento. Sem ele quase nada pode ser conferido.</p>}
         <div className="flex flex-wrap gap-2">
           <button className={baixou ? btnLeve : btnForte} disabled={!kit.imagens.length} onClick={async () => {
@@ -279,7 +283,7 @@ function Preparar(p: Props & {
       <div>
         <p className="mb-2 font-bold">Escolha a pasta do processo</p>
         <input ref={pasta} type="file" multiple aria-label="Pasta do processo" className="text-sm"
-          onChange={(e) => { setLista(escolherArquivos(Array.from(e.target.files ?? []))); }} />
+          onChange={(e) => { const fs = Array.from(e.target.files ?? []); setLista(escolherArquivos(fs)); setNaoLidos(arquivosNaoLidos(fs)); }} />
         <p className="mt-1 text-xs text-[var(--text-muted)]">Os arquivos não saem do seu computador nesta etapa.</p>
       </div>
       {lista.length > 0 && (
@@ -299,6 +303,12 @@ function Preparar(p: Props & {
               </li>
             ))}
           </ul>
+        </div>
+      )}
+      {naoLidos.length > 0 && (
+        <div className="rounded-lg bg-[#FEF3C7] p-3 text-[#92400E]">
+          <p><b>{naoLidos.length} arquivo(s) da pasta não podem ir</b>, porque não são PDF, JPG nem PNG. Se algum importar, salve como PDF e escolha a pasta de novo.</p>
+          <p className="mt-1 max-h-24 overflow-y-auto break-all text-xs">{naoLidos.join(" · ")}</p>
         </div>
       )}
       {faltam.length > 0 && (
@@ -330,6 +340,22 @@ function Preparar(p: Props & {
         <button className={btnForte} disabled={!temProjeto || !ficha || !!andamento} onClick={montar}>{andamento ? "⏳ Montando…" : "Montar o kit"}</button>
         {andamento && <span aria-live="polite" className="text-xs text-[var(--text-muted)]">{andamento}</span>}
       </div>
+    </div>
+  );
+}
+
+/** O ChatGPT só responde sobre o que recebeu: o que ficou de fora tem de estar à vista. */
+function NaoForam({ sessao }: { sessao: Sessao }) {
+  const fora = sessao.foraDoKit ?? [], tiradas = sessao.tiradas ?? [];
+  if (!fora.length && !tiradas.length) return null;
+  return (
+    <div className="rounded-lg bg-[#FEF3C7] p-3 text-[#92400E]">
+      <p className="font-bold">Não foram para o ChatGPT: {fora.length} arquivo(s) e {tiradas.length} folha(s)</p>
+      <ul className="mt-1 max-h-40 list-disc overflow-y-auto pl-5 text-xs">
+        {fora.map((x, i) => <li key={`a${i}`} className="break-all">{x.nome} ({x.porque})</li>)}
+        {tiradas.map((x, i) => <li key={`f${i}`}>{x.tipo}, folha {x.folha} (tirada na revisão)</li>)}
+      </ul>
+      <p className="mt-1 text-xs">Se algum deles muda a análise, refaça o kit com ele ou confira você.</p>
     </div>
   );
 }
@@ -636,6 +662,7 @@ function Decidir({ sessao, mudar, textos, setTextos, termos, itens, marcas, fich
   useEffect(() => { atual.current = sessao; }, [sessao]);
   const trocar = (f: (s: Sessao) => Sessao) => { atual.current = f(atual.current); mudar(atual.current); };
   const decidir = (ref: string, d: Sessao["decisoes"][string]) => trocar((s) => ({ ...s, decisoes: { ...s.decisoes, [ref]: d } }));
+  const semProva = c.semProva.filter((x) => !sessao.decisoes[`prova:${x.ref}`]);
   const semTira = abertos.filter((a) => !a.desempate);
   useEffect(() => { pasta.current?.setAttribute("webkitdirectory", ""); });
 
@@ -651,7 +678,7 @@ function Decidir({ sessao, mudar, textos, setTextos, termos, itens, marcas, fich
       <div className={caixa}>
         <p className="font-bold">{abertos.length} divergência(s) para decidir</p>
         <p className="text-[var(--text-secondary)]">
-          Ele respondeu {c.respondidos} de {c.total}: concordou com você em {c.concorda} e não conseguiu verificar {c.naoVerificou.length}.
+          Ele respondeu {c.respondidos} de {c.total}: concordou com você em {c.concorda}, concordou sem prova em {c.semProva.length} e não conseguiu verificar {c.naoVerificou.length}.
         </p>
       </div>
       {!textos && (
@@ -715,6 +742,15 @@ function Decidir({ sessao, mudar, textos, setTextos, termos, itens, marcas, fich
           <p className="mb-2 text-xs text-[var(--text-muted)]">Se ele tiver razão, corrija no LIP. Nada muda por aqui.</p>
           <ul className="flex flex-col gap-2">{ficha.map((x) => (
             <li key={x.campo} className={caixa}><p><b>{x.rotulo}</b>: no LIP “{x.anotado}”, ele leu “{x.resposta.correto}”</p><LinhaProva prova={x.prova} r={x.resposta} sessao={sessao} /><button className="mt-1 text-xs underline" onClick={() => decidir(x.campo, "visto")}>Já vi, tirar da lista</button></li>
+          ))}</ul>
+        </div>
+      )}
+      {semProva.length > 0 && (
+        <div>
+          <h3 className="mb-1 font-bold">Concordou, mas a prova não existe ({semProva.length})</h3>
+          <p className="mb-2 text-xs text-[var(--text-muted)]">Ele disse o mesmo que você, só que citou algo que não achei. Não conte como conferido: olhe você.</p>
+          <ul className="flex flex-col gap-2">{semProva.map((x) => (
+            <li key={x.ref} className={caixa}><p><b>{x.ref}</b> {x.texto.slice(0, 200)}{ROTULO[x.marca] ? ` · ${ROTULO[x.marca]}` : ""}</p><LinhaProva prova={x.prova} r={x.resposta} sessao={sessao} /><button className="mt-1 text-xs underline" onClick={() => decidir(`prova:${x.ref}`, "visto")}>Já conferi, tirar da lista</button></li>
           ))}</ul>
         </div>
       )}
