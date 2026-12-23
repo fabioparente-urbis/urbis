@@ -1,6 +1,6 @@
 # Plano: contra-conferência com o ChatGPT nos Slots 1, 2 e 5 (depois 3 e 4)
 
-**Versão:** 0.5 · **Data:** 22/12/2026 · **Status:** APROVADO pelo Fábio em 22/12/2026, e etapas 1, 3, 4 e 5 escritas (Slot 5 no PR 117, Slot 2 no PR 118, Slot 1 no PR 119 com o botão desligado). Os três foram juntados à versão principal em 22/12/2026. Faltam os testes com processo real e com o ChatGPT de verdade.
+**Versão:** 0.6 · **Data:** 23/12/2026 · **Status:** APROVADO pelo Fábio em 22/12/2026, e etapas 1, 3, 4 e 5 escritas (Slot 5 no PR 117, Slot 2 no PR 118, Slot 1 no PR 119 com o botão desligado). Os três foram juntados à versão principal em 22/12/2026. Faltam os testes com processo real e com o ChatGPT de verdade.
 
 **Pedido:** "CRIA UMA NOVA CONVERSA PRA FAZERMOS A CONTRA CONFERENCIA COM O CHAT GPT PRA TODOS OS SLOTS... VAI
 SUBSTITUIR A QUE EXISTE HOJE..... ESTUDE UM PLANO PRO SLOT 1, 2 E 5.... AI A GENTE COPIA DO 1 PRO 3 E DO 2 PRO 4".
@@ -332,3 +332,4 @@ foram criadas rotas novas: a tela lê a ficha pela mesma rota que o MAC de cada 
 | 0.3 | 22/12/2026 | O Fábio mandou começar a implementar antes do teste: etapa 1 feita no PR 117. A antiga (etapa 2) só sai depois do teste no 48618 |
 | 0.4 | 22/12/2026 | O Fábio autorizou criar os Slots 2 e 1 antes do teste no 48618: PRs 118 e 119, o do Slot 1 com o botão desligado |
 | 0.5 | 22/12/2026 | Com o ok do Fábio, PRs 114, 115, 117, 118 e 119 juntados. Slot 1 segue com o botão desligado |
+| 0.6 | 23/12/2026 | Avaliação do ChatGPT conferida no código. Cinco correções escritas nos três slots. Recusado: amostra dos conformes (todos já são perguntados) e jogar fora a rodada inteira por um erro. Para depois do teste: menos rodadas, cruzamentos no Slot 5 e vínculo do documento antigo com o imóvel no Aceite. Para ligar o Slot 1: 48618, um Aceite e três Regularizações, sem irregularidade grave perdida |
