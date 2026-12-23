@@ -14,7 +14,9 @@ export type Corte = { x: number; y: number; w: number; h: number };
 export type Imagem = { nome: string; blob: Blob; largura: number; altura: number; doc: string; folha: number; corte: Corte };
 export type Kit = { docs: DocKit[]; paginas: PaginaKit[]; textos: TextoDasFolhas; imagens: Imagem[]; tarjas: number;
   /** Folhas em que o URBIS não consegue achar o que cobrir. */
-  semTexto: { doc: string; folhas: number[] }[] };
+  semTexto: { doc: string; folhas: number[] }[];
+  /** Folhas que o analista tirou na revisão. */
+  tiradas?: { tipo: string; folha: number }[] };
 
 export const ehImagem = (nome: string) => /\.(png|jpe?g)$/i.test(nome);
 
@@ -218,6 +220,10 @@ export async function relerTextos(arquivos: File[], docs: DocKit[]): Promise<{ t
   return { textos, faltaram };
 }
 
+/** Arquivos da pasta que nem entram na lista (Word, planilha, CAD…). O analista precisa saber. */
+export const arquivosNaoLidos = (arquivos: File[]) => arquivos
+  .filter((a) => !/\.pdf$/i.test(a.name) && !ehImagem(a.name) && !/^(\.|~\$|thumbs\.db$|desktop\.ini$)/i.test(a.name)).map((a) => a.name);
+
 export type Candidato = { arquivo: File; caminho: string; classe: Classe; marcado: boolean };
 
 /** Número do SEI no nome do arquivo: o maior é o documento mais novo do processo. */
@@ -278,7 +284,8 @@ export function tirarFolha(kit: Kit, doc: string, folha: number): Kit {
   const fica = (x: { doc: string; folha: number }) => x.doc !== doc || x.folha !== folha;
   const paginas = kit.paginas.filter(fica);
   return {
-    ...kit, paginas, imagens: kit.imagens.filter(fica), docs: kit.docs.filter((d) => paginas.some((p) => p.doc === d.id)),
+    ...kit, tiradas: [...(kit.tiradas ?? []), { tipo: kit.docs.find((d) => d.id === doc)?.tipo ?? doc, folha }],
+    paginas, imagens: kit.imagens.filter(fica), docs: kit.docs.filter((d) => paginas.some((p) => p.doc === d.id)),
     semTexto: kit.semTexto.map((s) => (s.doc === doc ? { ...s, folhas: s.folhas.filter((f) => f !== folha) } : s)).filter((s) => s.folhas.length),
   };
 }

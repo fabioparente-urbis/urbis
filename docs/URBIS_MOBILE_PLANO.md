@@ -597,7 +597,7 @@ apagada nem tem despacho/parecer, o analista ainda tem o nível e a análise pel
 na hora de ler, sem rotina rodando; sem liberação nenhuma custa uma consulta só); rota do Slot 5
 `/api/mac/slot-05/celular` (dono ou Administrador; responde `disponivel: false` para os outros); botão na
 barra do MAC do Slot 5 (`components/mobile/LiberarCelular.tsx`) e selo "📱 no celular" na Pilha
-(`/api/processos` devolve `no_celular`). Manuais do Slot 5 atualizados (MAC 1.83, seção 3.7; LIP 1.82).
+(`/api/processos` devolve `no_celular`). Manuais do Slot 5 atualizados (MAC 1.84, seção 3.7; LIP 1.83).
 149 provas. "Liberar vários pela Pilha" (E.3) fica para depois da E4, quando o uso real mostrar se faz falta.
 
 | Etapa | O que entrega | Muda o computador? |

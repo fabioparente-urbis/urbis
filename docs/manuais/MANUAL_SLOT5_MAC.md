@@ -1,6 +1,6 @@
 # Manual do MAC — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.83
+**Versão:** 1.84
 **Data:** 2026-12-23
 **Módulo:** MAC — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -1733,13 +1733,15 @@ documento. Você usa o seu ChatGPT, no site; o URBIS diz o que fazer em cada pas
 1. **Preparar.** Escolha a pasta e confira os arquivos marcados. Matrícula, CNH, contrato social, procuração e
    parecidos ficam 🔒 e não vão. Digite as medidas do lote que estão na matrícula. O URBIS monta o **kit**: imagens
    das folhas, com tarja em CPF, e-mail, telefone e nos nomes que você listar. Prancha grande vai inteira e em 6
-   ampliações. **Abra o kit e confira**: em folha digitalizada, carimbo ou assinatura em imagem, o URBIS não
-   consegue achar o que cobrir. O nome do autor e do responsável técnico aparece de propósito.
+   ampliações. Depois você passa **folha por folha**: arraste o mouse para cobrir dado pessoal, ou tire a folha. Só
+   então dá para baixar o kit. O nome do autor e do responsável técnico aparece de propósito.
 2. **Abrir o ChatGPT.** Desligue "Melhorar o modelo para todos", abra conversa nova fora de Projeto e anexe só o kit.
 3. **Perguntar.** Copie a mensagem, envie, copie a resposta e cole. A primeira rodada prova quais folhas ele viu, por
-   códigos que só existem desenhados na imagem. Depois vêm, nesta ordem: suas exigências, filtros, itens sem
-   resposta, itens tirados sem filtro, ficha do LIP e conformes. O que ele pular, o URBIS cobra. Pode parar no meio.
-4. **Decidir.** Só aparecem as divergências, as mais graves primeiro. O URBIS procura no PDF o trecho citado:
+   códigos que só existem desenhados na imagem. Depois vêm, nesta ordem: filtros, itens tirados sem filtro,
+   suas exigências, itens sem resposta, ficha do LIP e conformes. A pergunta é a mesma para todos e não diz o que você
+   pretende cobrar; o seu texto vai como "afirmação a conferir". O que ele pular, o URBIS cobra. Pode parar no meio.
+4. **Decidir.** Aparecem as divergências, as mais graves primeiro, e os itens em que ele **concordou, mas a prova não
+   existe**: estes não contam como conferidos, olhe você. O URBIS procura no PDF o trecho citado:
    achou, achou em outra folha, não achou, ou "só você consegue conferir". Sem trecho confirmado, o botão só abre
    depois de "Conferi no documento". O **tira-teima** repete a pergunta em conversa nova.
 
@@ -1749,12 +1751,15 @@ despacho ou parecer emitido abre só para consulta. Os filtros e valores que voc
 tirar da lista". As respostas ficam 7 dias neste computador e saem ao deslogar ou
 em "Encerrar e apagar". Apague também a conversa no ChatGPT.
 
-**Folha que é imagem.** Antes de liberar o kit, o URBIS lista, folha por folha, as que são imagem (escaneadas, prints,
-fotos): nelas ele não lê nem cobre nada, e você precisa olhar e marcar. O rodapé do SEI e a assinatura digital não
+**Folha que é imagem.** Na revisão, um aviso amarelo marca as folhas que são imagem (escaneadas, prints, fotos): nelas o
+URBIS não lê nem cobre nada, e só a sua tarja protege. A tarja vale também nas ampliações. O rodapé do SEI e a assinatura digital não
 contam como texto. Na decisão, trecho citado dessas folhas aparece como "só você consegue conferir".
 
 **Arquivos.** Além de PDF, aceita imagem PNG ou JPG, como o print do Atendimento. Certidão sem outro nome (por exemplo
 `CERTIDAO 4167740.pdf`) é tratada como matrícula e fica 🔒. Outra certidão entra desmarcada, com aviso para abrir antes.
+
+**O que não foi.** O kit pronto e o resumo listam os arquivos da pasta que ficaram de fora e as folhas que você tirou.
+Arquivo que não é PDF, PNG nem JPG não pode ir, e o URBIS avisa quais são.
 
 **O que está faltando.** O URBIS avisa quando não estão marcados documentos que a ficha pede: Atendimento, Uso do Solo,
 ART ou RRT e, conforme o caso, certidão de corredor, COMAER e CHEADV. É só aviso: pode seguir sem eles. Mostra também
@@ -1770,7 +1775,8 @@ decisão. Baixe antes de "Encerrar e apagar". CPF, contatos e os nomes que você
 
 | Versão | Data | Mudança |
 |---|---|---|
-| 1.83 | 2026-12-23 | Seção 3.7 (nova): botão "Liberar para análise no celular", selo na Pilha e quando a liberação acaba. Conferido contra o LIP: a ficha não mudou; só exige o LIP salvo para liberar |
+| 1.84 | 2026-12-23 | Seção 3.7 (nova): botão "Liberar para análise no celular", selo na Pilha e quando a liberação acaba. Conferido contra o LIP: a ficha não mudou; só exige o LIP salvo para liberar |
+| 1.83 | 2026-12-23 | Seção 37 (contra-análise): revisão obrigatória folha a folha com tarja à mão; concordância sem prova separada; pergunta neutra; filtros e não se aplica antes das exigências; lista do que não foi ao ChatGPT; ampliação citada na prova. Conferido contra o LIP |
 | 1.82 | 2026-12-22 | Seção 37 (contra-análise): aviso de imagem folha por folha, sem se enganar com rodapé do SEI ou assinatura digital; certidão sem nome bloqueada como matrícula; aceita PNG e JPG; aviso de documento que a ficha pede; X e NP listados; aceite só conta com gravação confirmada; "Já vi"; resumo para baixar. Conferido contra o LIP: a ficha não mudou |
 | 1.81 | 2026-12-22 | Seção 3.4: filtro com campo vazio fica sem dado; X do LIP marca Não Conforme na análise aberta. Seção 8.1: aviso de número não registrado com padrão aplicado e data no horário de Goiânia. Conferido contra o LIP (seção 18) |
 | 1.80 | 2026-12-22 | Seção 3.4: EIT/EIV avaliam todos os CNAEs, não só o primeiro. Seção 8.1: despacho só sai com a gravação confirmada no servidor. Conferido contra o LIP (seção 18): as vias não somem mais ao salvar a ficha |
