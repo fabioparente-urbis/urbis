@@ -1799,7 +1799,7 @@ decisão. Baixe antes de "Encerrar e apagar". CPF, contatos e os nomes que você
 
 | Versão | Data | Mudança |
 |---|---|---|
-| 1.87 | 2026-12-23 | Seção 3.7: marcar pelo celular (marca e observação do item, cada toque grava, Face ID de 15 min, sem gravar por cima) e, no computador, ícone 📱, \"Ver o que veio do celular\" e Desfazer. Conferido contra o LIP: a ficha não muda |
+| 1.87 | 2026-12-23 | Seção 3.7: marcar pelo celular (marca e observação do item, cada toque grava, Face ID de 15 min, sem gravar por cima) e, no computador, ícone 📱, "Ver o que veio do celular" e Desfazer. Conferido contra o LIP: a ficha não muda |
 | 1.86 | 2026-12-23 | Seção 37 (contra-análise): uma instrução por vez; um clique por rodada; kit e tarjas guardados no computador; verde só para trecho que prova algo; tira-teima com prova própria; segunda chance para o que ele não viu; kit só com o MAC gravado; tempo medido. Conferido contra o LIP |
 | 1.85 | 2026-12-23 | Seção 3.7: o celular passa a mostrar, só para ver, a fila de processos liberados e os itens da análise com marca e observação. Conferido contra o LIP: a ficha não mudou; do LIP, o celular mostra só a área total e a contagem de pendências |
 | 1.84 | 2026-12-23 | Seção 3.7 (nova): botão "Liberar para análise no celular", selo na Pilha e quando a liberação acaba. Conferido contra o LIP: a ficha não mudou; só exige o LIP salvo para liberar |
