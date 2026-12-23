@@ -1,7 +1,7 @@
 # Manual do MAC — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.82
-**Data:** 2026-12-22
+**Versão:** 1.83
+**Data:** 2026-12-23
 **Módulo:** MAC — Slot 5
 **Autor:** Claude (sessão Cantus)
 
@@ -286,6 +286,29 @@ vias (planta de situação) e das calçadas (planta do térreo) no Cadastro Imob
 **🗺️ Via / Logradouro** nesta análise, ou clicou e não salvou nenhuma via, aparece um aviso com dois caminhos: abrir
 a tela ou **"✅ Já verifiquei, continuar"**. Vale por análise: a reanálise pergunta de novo. A prévia, o despacho
 interno e a reimpressão de parecer já emitido não passam pela trava.
+
+### 3.7 Liberar para análise no celular (23/12/2026, URBIS Mobile, Fase E)
+
+Botão **"📱 Liberar para análise no celular"** na barra lateral, antes de **Manutenção**. Só aparece
+quando o analista dono do processo tem o nível **"Consulta e análise"** pelo celular (dado pelo
+Administrador na página MOBILE, no máximo 3 pessoas, por 90 dias) e a análise pelo celular está
+ligada. Para todos os outros, a tela fica exatamente como antes.
+
+- Quem libera: o analista dono do processo ou um Administrador.
+- O que é liberado: **a análise aberta** (a de número mais alto, não apagada), por **7 dias**. O celular
+  nunca cria análise nova, então a contagem de análises e o limite que leva ao indeferimento não mudam.
+- Quando não pode liberar, o botão fica apagado e diz por quê: LIP ainda não salvo, nenhuma análise
+  aberta ou análise com documento emitido (abra a próxima). Campo com X no LIP **não** impede.
+- Liberado, a barra mostra **"📱 No celular: análise N, até dd/mm"** e o botão **"Retirar do celular"**.
+  A Pilha mostra **"📱 no celular"** na linha do analista.
+- A liberação acaba sozinha quando a análise recebe despacho ou parecer, é apagada, vence, quando o
+  analista perde o nível ou quando a análise pelo celular é desligada. Liberar a análise seguinte fecha
+  a anterior. Nada é apagado: a tabela `mobile_liberacoes` guarda quem liberou e quem retirou, e o MAP
+  registra `MOBILE_PROCESSO_LIBERADO` e `MOBILE_LIBERACAO_RETIRADA`.
+- Rota própria do Slot 5: `/api/mac/slot-05/celular`.
+- **Nesta etapa o celular ainda não mostra nem marca nada.** Marcar itens e escrever observações pelo
+  celular chega na etapa E4 do plano (`docs/URBIS_MOBILE_PLANO.md`, seção 6.5). Emitir, usar número,
+  apagar, zerar, copiar análise e chamar a IA continuam só no computador.
 
 ## 4. O motor de execução (`lib/mac-motor/slot5/`)
 
@@ -1747,6 +1770,7 @@ decisão. Baixe antes de "Encerrar e apagar". CPF, contatos e os nomes que você
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.83 | 2026-12-23 | Seção 3.7 (nova): botão "Liberar para análise no celular", selo na Pilha e quando a liberação acaba. Conferido contra o LIP: a ficha não mudou; só exige o LIP salvo para liberar |
 | 1.82 | 2026-12-22 | Seção 37 (contra-análise): aviso de imagem folha por folha, sem se enganar com rodapé do SEI ou assinatura digital; certidão sem nome bloqueada como matrícula; aceita PNG e JPG; aviso de documento que a ficha pede; X e NP listados; aceite só conta com gravação confirmada; "Já vi"; resumo para baixar. Conferido contra o LIP: a ficha não mudou |
 | 1.81 | 2026-12-22 | Seção 3.4: filtro com campo vazio fica sem dado; X do LIP marca Não Conforme na análise aberta. Seção 8.1: aviso de número não registrado com padrão aplicado e data no horário de Goiânia. Conferido contra o LIP (seção 18) |
 | 1.80 | 2026-12-22 | Seção 3.4: EIT/EIV avaliam todos os CNAEs, não só o primeiro. Seção 8.1: despacho só sai com a gravação confirmada no servidor. Conferido contra o LIP (seção 18): as vias não somem mais ao salvar a ficha |

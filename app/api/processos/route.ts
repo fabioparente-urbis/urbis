@@ -5,6 +5,7 @@ import { autenticar, verificarOwnership } from "@/lib/auth";
 import { exigirUsuarioAtivo } from "@/lib/autorizacao";
 import { lerCondicoesParaPilha } from "@/lib/urbi/condicoesProcesso";
 import { triar, type EntradaVigia, type LinhaRetrabalho } from "@/lib/bdi/vigia";
+import { liberacoesValidas } from "@/lib/mobile/liberacoes";
 import { situacaoGeral, situacaoLip, lipFinalizadoValeComoCompleto, situacaoMac, estaFinalizado, diasDesdeFinalizacao, descontarCampoFantasmaSlot5, type ResumoCamposLip, type TagProcesso, type UltimaPassadaMac } from "@/lib/bdi/situacao";
 
 const supabase = createClient(
@@ -362,10 +363,14 @@ export async function GET(req: NextRequest) {
         nomePorId.set(a.id, { nome: a.nome, ativo: a.status === "Ativo" });
       }
     }
+    // Selo "no celular" (URBIS Mobile, Fase E, 23/12/2026): processo liberado para análise no celular.
+    // Sem liberação nenhuma custa uma consulta pequena; falha do Mobile nunca derruba a Pilha.
+    const noCelular = await liberacoesValidas(resultado.map((p) => p.codigo)).catch(() => new Map());
     resultado = resultado.map((p) => ({
       ...p,
       analista_nome: p.analista_id ? nomePorId.get(p.analista_id)?.nome ?? null : null,
       analista_ativo: p.analista_id ? nomePorId.get(p.analista_id)?.ativo ?? null : null,
+      no_celular: noCelular.has(p.codigo) ? { vence_em: noCelular.get(p.codigo)!.vence_em } : null,
     }));
 
     return NextResponse.json({ ok: true, data: resultado, cortado, limite: LIMITE_PILHA });

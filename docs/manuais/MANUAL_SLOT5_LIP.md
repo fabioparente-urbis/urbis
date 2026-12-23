@@ -1,7 +1,7 @@
 # Manual do LIP — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.81
-**Data:** 2026-12-22
+**Versão:** 1.82
+**Data:** 2026-12-23
 **Módulo:** LIP — Slot 5
 **Autor:** Claude (sessão Cantus)
 
@@ -1472,6 +1472,7 @@ Processo já lido só recebe os novos campos quando a pasta for lida de novo ou 
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.82 | 2026-12-23 | Nenhuma mudança na ficha. Conferido contra o MAC da mesma data (seção 3.7 do `MANUAL_SLOT5_MAC.md`): o botão "Liberar para análise no celular" só exige que o LIP tenha sido salvo; campo com X continua sendo pendência legítima e não impede |
 | 1.81 | 2026-12-22 | Nenhuma mudança na ficha. Conferido contra o MAC da mesma data (seção 37): a contra-análise passa a listar os campos com X e NP, que não são perguntados, e usa a ficha para avisar documento não marcado |
 | 1.80 | 2026-12-22 | Seção 18: estados da ficha não somem ao reabrir; Importar Excel confere o dono e só usa campos do Slot 5; X no LIP chega à análise aberta do MAC. Conferido contra o MAC (filtros, aviso de número e data dos documentos) |
 | 1.79 | 2026-12-22 | Seção 18: salvar ou restaurar a ficha não apaga mais as vias nem os campos internos da leitura. Conferido contra o MAC (EIT/EIV com vários CNAEs; despacho só com gravação confirmada) |
