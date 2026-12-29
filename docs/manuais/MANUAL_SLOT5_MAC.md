@@ -1,6 +1,6 @@
 # Manual do MAC — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.88
+**Versão:** 1.89
 **Data:** 2026-12-29
 **Módulo:** MAC — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -1801,6 +1801,7 @@ decisão. Baixe antes de "Encerrar e apagar". CPF, contatos e os nomes que você
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.89 | 2026-12-29 | Nenhuma mudança no MAC. O LIP ganhou CNAE 1 a 10 na aba USO DO SOLO (`MANUAL_SLOT5_LIP.md` seção 35); o EIT/EIV e o Laudo continuam usando o campo CNAE da aba OUTROS |
 | 1.88 | 2026-12-29 | Seções 3 e 31: o pop-up passa a perguntar "Enviou no ATENDIMENTO?" (o Slot 5 não usa SEI). Só o texto mudou. Conferido contra o LIP da mesma data (seção 31) |
 | 1.87 | 2026-12-23 | Seção 3.7: marcar pelo celular (marca e observação do item, cada toque grava, Face ID de 15 min, sem gravar por cima) e, no computador, ícone 📱, "Ver o que veio do celular" e Desfazer. Conferido contra o LIP: a ficha não muda |
 | 1.86 | 2026-12-23 | Seção 37 (contra-análise): uma instrução por vez; um clique por rodada; kit e tarjas guardados no computador; verde só para trecho que prova algo; tira-teima com prova própria; segunda chance para o que ele não viu; kit só com o MAC gravado; tempo medido. Conferido contra o LIP |

@@ -44,6 +44,7 @@ export const CAMPOS_POR_PAPEL: Record<string, string[]> = {
     "anexouCertidaoDeCorredorViario", "atendeOPorteAdmitido", "cnae",
     "quantasFrentes", "esquina", "aabEApac190", "atividadeEconomica",
     "alertasDoUsoDoSolo",
+    ...Array.from({ length: 10 }, (_, i) => [`cnae${i + 1}`, `descCnae${i + 1}`]).flat(),
   ],
   art_projeto: ["numeroDeArtProjeto", "anexouArtRrtProjeto", "artDeProjetoAtendeAAcessibilidade", "areaNaArtDeProjeto", "numeroDeArtCaixaProjeto", "volumeNaArtDeCaixaProjeto"],
   art_execucao: ["numeroDeArtExecucao", "anexouArtRrtExecucao", "aArtDeExecucaoAtendeA", "areaNaArtDeExecucao", "numeroDeArtCaixaExecucao", "volumeNaArtDeCaixaExecucao"],

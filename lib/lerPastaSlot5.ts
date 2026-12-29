@@ -1521,6 +1521,12 @@ export function preencherLip(
       undefined, vig.uso_solo ?? null);
   set("cnae", uds.cnaes?.length ? uds.cnaes.map((c: any) => c.codigo).join(" / ") : null, "ENCONTRADO", "Uso do Solo",
       undefined, vig.uso_solo ?? null);
+  /* Aba USO DO SOLO: CNAE 1 a 10, código e descrição, como no Slot 1 (Fábio, 29/12/2026). O `cnae`
+   * acima continua sendo o que o Laudo e o EIT/EIV usam. */
+  for (const [chave, item] of Object.entries(camposCnaeSlot5(uds.cnaes ?? []))) {
+    if (item.np) np(chave, item.np, "regra aplicada sobre dado já lido nesta leitura");
+    else set(chave, item.valor, "ENCONTRADO", "Uso do Solo", undefined, vig.uso_solo ?? null);
+  }
 
   // ART
   set("numeroDeArtProjeto", aProj.numero, "ENCONTRADO", "ART de projeto", undefined, vig.art_projeto ?? null);
@@ -2323,6 +2329,34 @@ export async function expandirCompactados(arquivos: ArquivoEntrada[]): Promise<A
     }
   }
   return out;
+}
+
+export const MAX_CNAES_SLOT5 = 10;
+
+/**
+ * CNAEs do Uso do Solo → cnae1..10 / descCnae1..10. Os que sobram viram NP só quando o documento
+ * listou algum: sem CNAE lido, `valor` sai nulo e o campo fica "não encontrado", nunca NP afirmado.
+ * "Sem uso definido" (000000008) não é atividade: tudo NP, igual ao Slot 1. Acima de 10, os
+ * excedentes vão juntos no último par, para nenhum sumir.
+ */
+export function camposCnaeSlot5(cnaes: { codigo: string; denominacao: string }[]) {
+  const reais = cnaes.filter((c) => !/^0+\d?$/.test(c.codigo));
+  const lista = reais.length > MAX_CNAES_SLOT5
+    ? [...reais.slice(0, MAX_CNAES_SLOT5 - 1), {
+        codigo: reais.slice(MAX_CNAES_SLOT5 - 1).map((c) => c.codigo).join(" / "),
+        denominacao: reais.slice(MAX_CNAES_SLOT5 - 1).map((c) => c.denominacao).join(" / "),
+      }]
+    : reais;
+  const saida: Record<string, { valor: string | null; np?: string }> = {};
+  for (let n = 1; n <= MAX_CNAES_SLOT5; n++) {
+    const c = lista[n - 1];
+    const semMais = !c && cnaes.length > 0
+      ? (reais.length ? `o Uso do Solo lista ${reais.length} CNAE(s)` : "Uso do Solo sem uso definido (CNAE 8)")
+      : undefined;
+    saida[`cnae${n}`] = { valor: c?.codigo ?? null, np: semMais };
+    saida[`descCnae${n}`] = { valor: c?.denominacao ?? null, np: semMais };
+  }
+  return saida;
 }
 
 /** Lê a pasta inteira e devolve catálogo, campos do LIP e conferências. Zero chamadas de IA. */
