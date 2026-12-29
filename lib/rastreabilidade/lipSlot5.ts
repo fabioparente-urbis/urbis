@@ -364,7 +364,6 @@ export const CAMPOS_LIP_SLOT5: CampoRastreado[] = [
   ...([
     ["aAreaNaArtDeProjeto", "areaNaArtDeProjeto", "areaTotal", "m²"],
     ["aAreaNaArtDeExecucao", "areaNaArtDeExecucao", "areaTotal", "m²"],
-    ["volumeConfereComOProjeto", "volumeNaArtDeCaixa", "volumeDaCaixaDeRecarga", "m³"],
   ] as const).map(([chave, a, b, un]) =>
     derivado(chave, `|${a} − ${b}| <= 0,02 ${un}`,
       [
@@ -376,6 +375,18 @@ export const CAMPOS_LIP_SLOT5: CampoRastreado[] = [
         metodos: ["COMPARACAO"], valoresPossiveis: SIM_NAO,
         observacao: "v2 em 28/07/2026: a conferência já rodava e o campo do LIP ficava vazio ao lado",
       })),
+  derivado("volumeConfereComOProjeto", "|volume da ART/RRT de projeto e de execução da caixa − volumeDaCaixaDeRecarga| <= 0,02 m³",
+    [
+      { regra: "COMPARAR_FONTES", descricao: "volume de cada ART/RRT da caixa × valor declarado no carimbo; uma divergente basta para NÃO" },
+      { regra: "TOLERANCIA_ARREDONDAMENTO", descricao: "diferença de arredondamento não é divergência", parametros: { tolerancia: 0.02 } },
+    ],
+    {
+      versao: 3, alteradoEm: "2026-12-29", fontePrincipal: "ART", fontesComparadas: ["PRANCHA"],
+      depende: ["volumeNaArtDeCaixaProjeto", "volumeNaArtDeCaixaExecucao", "volumeNaArtDeCaixa", "volumeDaCaixaDeRecarga"],
+      metodos: ["COMPARACAO"], valoresPossiveis: SIM_NAO, responsavel: "lib/lerPastaSlot5.ts:conferirVolumeDaCaixa",
+      testes: [...T_LEITURA, ...T_RASTREIO, "scripts/testar_art_caixa_slot5.mts"],
+      observacao: "v3 em 29/12/2026: comparava só uma ART de caixa; agora compara projeto e execução",
+    }),
 
   // ═══════════════ DOCUMENTOS ═══════════════
   podeSerNP("trafegoElevadores", "PRANCHA", "edificação térrea: não há tráfego de elevador a analisar", { depende: ["pav"] }),

@@ -1,6 +1,6 @@
 # Manual do LIP — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.88
+**Versão:** 1.89
 **Data:** 2026-12-29
 **Módulo:** LIP — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -1450,7 +1450,19 @@ Ligar: rodar `supabase/migrations/2026_12_22_slot05_leitura_unica.sql` e depois
 
 ## 34. ART/RRT da caixa de recarga: projeto e execução (22/12/2026)
 
-A aba **ART** ganha quatro campos no fim:
+**Atualizado em 29/12/2026.** A aba **ART** mostra as quatro responsabilidades: à esquerda, **projeto**; à
+direita, **execução**. De cima para baixo: anexou, número, área declarada, área confere, acessibilidade,
+número da caixa, volume da caixa. A última linha traz "Anexou ART/RRT/Caixa?" e "Volume confere com o projeto?".
+
+- Os números das ARTs de projeto e de execução saíram da aba OUTROS e vieram para cá.
+- O volume único antigo (VOLUME DECLARADO NA ART DE CAIXA) foi para a aba OUTROS, ao lado do Número de ART
+  Caixa. Nenhum valor gravado mudou.
+- **VOLUME CONFERE COM O PROJETO?** compara com o carimbo o volume da ART de projeto **e** o da execução da
+  caixa. Uma divergente basta para dar NÃO. Se só uma foi lida, compara essa e diz qual falta.
+- Ao ler a pasta, a lista de conferências diz qual das quatro não foi localizada. Uma mesma ART pode
+  responder por mais de uma.
+
+Campos da caixa de recarga:
 
 | Campo | O que recebe |
 |---|---|
@@ -1465,9 +1477,8 @@ e, na mesma subpasta, a emitida por último. ART digitalizada (sem texto) não �
 
 Se a ART não traz a caixa, o campo fica vazio. **X** continua sendo a marca de pendência.
 
-Os campos antigos (Número de ART Caixa, VOLUME DECLARADO NA ART DE CAIXA e VOLUME CONFERE COM O
-PROJETO?) continuam iguais, inclusive no laudo. "VOLUME CONFERE COM O PROJETO?" ainda compara só o
-volume antigo: a comparação dos dois novos com o projeto é do analista.
+O laudo continua usando o Número de ART Caixa (aba OUTROS) e a resposta de VOLUME CONFERE COM O PROJETO?.
+A comparação só roda na leitura da pasta: volume digitado à mão não refaz a resposta.
 
 Processo já lido só recebe os novos campos quando a pasta for lida de novo ou quando forem digitados.
 
@@ -1488,6 +1499,7 @@ novos não muda o antigo: se corrigir um CNAE à mão, corrija nos dois lugares.
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.89 | 2026-12-29 | Seção 34: aba ART com as quatro ARTs (projeto, execução, projeto e execução da caixa) lado a lado; volume antigo vai para OUTROS; "Volume confere" compara projeto e execução; conferência aponta a ART que falta. Conferido contra o MAC (`MANUAL_SLOT5_MAC.md` v1.90) |
 | 1.88 | 2026-12-29 | Seção 35: CNAE 1 a 10 (código e descrição) na aba USO DO SOLO, preenchidos pelo LER PASTA. O campo CNAE da aba OUTROS não muda. Conferido contra o MAC (`MANUAL_SLOT5_MAC.md` v1.89) |
 | 1.87 | 2026-12-29 | Seção 31: a faixa da ficha e o selo da Pilha passam a dizer "NÃO ENVIADO AO ATENDIMENTO" (o Slot 5 não usa SEI); a aba da Pilha virou "Não enviado"; a janela LER ARQUIVOS INDIVIDUAIS pede "número do documento", não "número SEI". Conferido contra o MAC da mesma data (seção 31) |
 | 1.86 | 2026-12-23 | Nenhuma mudança na ficha. Conferido contra o MAC da mesma data (seção 3.7, marcar pelo celular): o celular não grava nada no LIP |

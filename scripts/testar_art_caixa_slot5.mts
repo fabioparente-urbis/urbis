@@ -7,7 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { artsDaCaixa, preencherLip, lerPastaSlot5 } from "../lib/lerPastaSlot5";
+import { artsDaCaixa, conferirVolumeDaCaixa, preencherLip, lerPastaSlot5 } from "../lib/lerPastaSlot5";
 
 let falhas = 0;
 const t = (nome: string, real: unknown, esperado: unknown) => {
@@ -49,6 +49,15 @@ t("caixa registrada como saneamento (48533, 47737)", [artsDaCaixa([sanea]).proje
 const semCaixa = art("ART-S", 1, ["art_execucao"], [["EXECUCAO EDIFICIO", "533,00", m2]]);
 t("ART sem a caixa: vazio e justificado", [v({ art_execucao: semCaixa }, [semCaixa], "volumeNaArtDeCaixaExecucao").valor ?? null, v({ art_execucao: semCaixa }, [semCaixa], "volumeNaArtDeCaixaExecucao").resultado], [null, "NAO_ENCONTRADO"]);
 t("sem ART na pasta: documento ausente", v({}, [], "numeroDeArtCaixaProjeto").resultado, "DOCUMENTO_AUSENTE");
+
+const arts = artsDaCaixa([rrt, exe], vig); // projeto 2,46 · execução 2,40
+t("projeto confere e execução não: NÃO", conferirVolumeDaCaixa(arts, 2.46).veredito, "NÃO");
+t("as duas conferem: SIM", conferirVolumeDaCaixa(artsDaCaixa([mista]), 2.26).veredito, "SIM");
+t("carimbo sem volume: sem resposta", conferirVolumeDaCaixa(arts, null).veredito, null);
+const soExec = conferirVolumeDaCaixa(artsDaCaixa([trocada]), 2.93);
+t("falta a do projeto: compara a que há e diz qual falta", [soExec.veredito, /projeto: volume da caixa não encontrado/.test(soExec.detalhe)], ["SIM", true]);
+t("nenhuma com linha da caixa: vale o volume único, como antes", conferirVolumeDaCaixa({ projeto: null, execucao: null }, 2, 2).veredito, "SIM");
+t("obra em m³ não entra no volume antigo (44556)", v({ art_execucao: trocada, art_caixa: trocada }, [trocada], "volumeNaArtDeCaixa").valor, "2,93");
 
 for (const pasta of process.argv.slice(2)) {
   const entradas = fs.readdirSync(pasta).filter((n) => /^[^.]/.test(n) && /(ART|RRT).*\.pdf$/i.test(n)).map((nome) => {
