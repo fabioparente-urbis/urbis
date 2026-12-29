@@ -1,6 +1,6 @@
 # Manual do LIP — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.87
+**Versão:** 1.88
 **Data:** 2026-12-29
 **Módulo:** LIP — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -1471,10 +1471,24 @@ volume antigo: a comparação dos dois novos com o projeto é do analista.
 
 Processo já lido só recebe os novos campos quando a pasta for lida de novo ou quando forem digitados.
 
+## 35. CNAE 1 a 10 na aba USO DO SOLO (29/12/2026)
+
+A aba **USO DO SOLO** tem 10 pares **CÓDIGO CNAE** e **DESCRIÇÃO CNAE**, iguais aos do Slot 1. O **LER PASTA**
+preenche os pares na ordem do documento de Uso do Solo, sem IA, e põe **NP** nos que sobram.
+
+- Uso do Solo **sem uso definido** (CNAE 000000008): todos ficam NP.
+- Nenhum CNAE lido no documento: a leitura registra "não encontrado"; o NP que aparece é só o padrão do campo.
+- Mais de 10 CNAEs: os excedentes vão juntos no 10º par, separados por " / ".
+- Ficha lida antes desta data: os campos aparecem NP até você rodar o LER PASTA de novo ou digitar.
+
+O campo **CNAE** da aba OUTROS continua igual e é ele que o **Laudo** e o **EIT/EIV** usam. Digitar nos campos
+novos não muda o antigo: se corrigir um CNAE à mão, corrija nos dois lugares.
+
 ## Histórico de versões
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.88 | 2026-12-29 | Seção 35: CNAE 1 a 10 (código e descrição) na aba USO DO SOLO, preenchidos pelo LER PASTA. O campo CNAE da aba OUTROS não muda. Conferido contra o MAC (`MANUAL_SLOT5_MAC.md` v1.89) |
 | 1.87 | 2026-12-29 | Seção 31: a faixa da ficha e o selo da Pilha passam a dizer "NÃO ENVIADO AO ATENDIMENTO" (o Slot 5 não usa SEI); a aba da Pilha virou "Não enviado"; a janela LER ARQUIVOS INDIVIDUAIS pede "número do documento", não "número SEI". Conferido contra o MAC da mesma data (seção 31) |
 | 1.86 | 2026-12-23 | Nenhuma mudança na ficha. Conferido contra o MAC da mesma data (seção 3.7, marcar pelo celular): o celular não grava nada no LIP |
 | 1.85 | 2026-12-23 | Nenhuma mudança nos campos. O botão de sair do LIP passa a apagar também o kit da contra-análise guardado neste computador. Conferido contra o MAC da mesma data (seção 37) |

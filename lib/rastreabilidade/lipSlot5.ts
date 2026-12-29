@@ -268,6 +268,12 @@ export const CAMPOS_LIP_SLOT5: CampoRastreado[] = [
     observacao: "a hierarquia do Cadastro de Logradouros é confrontada com esta e a divergência vira ALERTA",
   }),
   doDoc("cnae", "USO_DO_SOLO", ["TEXTO_DOCUMENTO", "DADO_ESTRUTURADO"]),
+  // CNAE 1 a 10 (código + descrição), como no Slot 1 — 29/12/2026
+  ...Array.from({ length: 10 }, (_, i) => i + 1).flatMap((n) => [`cnae${n}`, `descCnae${n}`].map((chave) =>
+    podeSerNP(chave, "USO_DO_SOLO", "o Uso do Solo lista menos CNAEs, ou é sem uso definido", {
+      versao: 1, alteradoEm: "2026-12-29", observacao: undefined,
+      testes: [...T_LEITURA, ...T_RASTREIO, "scripts/testar_cnaes_slot5.mts"],
+    }))),
   doDoc("alertasDoUsoDoSolo", "USO_DO_SOLO", ["DADO_ESTRUTURADO", "REGRA_DERIVADA"], {
     declaracao: "CALCULADO",
     regras: [{ regra: "DERIVAR_DE_CAMPO", descricao: "junta corredor viário, embargo e embarque/desembarque num alerta só" }],
