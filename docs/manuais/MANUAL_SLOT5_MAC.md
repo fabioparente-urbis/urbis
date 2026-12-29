@@ -1,6 +1,6 @@
 # Manual do MAC — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.89
+**Versão:** 1.90
 **Data:** 2026-12-29
 **Módulo:** MAC — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -1801,6 +1801,7 @@ decisão. Baixe antes de "Encerrar e apagar". CPF, contatos e os nomes que você
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.90 | 2026-12-29 | Nenhuma mudança na tela do MAC. No LIP, "Volume confere com o projeto?" passa a comparar as ARTs de projeto e de execução da caixa, e pode dar NÃO onde antes dava SIM (`MANUAL_SLOT5_LIP.md` seção 34) |
 | 1.89 | 2026-12-29 | Nenhuma mudança no MAC. O LIP ganhou CNAE 1 a 10 na aba USO DO SOLO (`MANUAL_SLOT5_LIP.md` seção 35); o EIT/EIV e o Laudo continuam usando o campo CNAE da aba OUTROS |
 | 1.88 | 2026-12-29 | Seções 3 e 31: o pop-up passa a perguntar "Enviou no ATENDIMENTO?" (o Slot 5 não usa SEI). Só o texto mudou. Conferido contra o LIP da mesma data (seção 31) |
 | 1.87 | 2026-12-23 | Seção 3.7: marcar pelo celular (marca e observação do item, cada toque grava, Face ID de 15 min, sem gravar por cima) e, no computador, ícone 📱, "Ver o que veio do celular" e Desfazer. Conferido contra o LIP: a ficha não muda |

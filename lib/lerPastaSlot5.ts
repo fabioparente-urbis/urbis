@@ -1283,6 +1283,26 @@ export function artsDaCaixa(
 
 const TOL = 0.02; // tolerância de arredondamento, em m² / m³
 
+/**
+ * Volume da caixa: ART/RRT de projeto E de execução × carimbo (Fábio, 29/12/2026). Antes só uma das
+ * duas era comparada. Basta uma divergir para dar NÃO; a que falta é dita no detalhe, nunca some.
+ * Sem linha da caixa em nenhuma das duas, vale o volume único da ART de caixa, como era.
+ */
+export function conferirVolumeDaCaixa(
+  caixa: ReturnType<typeof artsDaCaixa>, volumeCarimbo: number | null | undefined, volumeUnico: number | null = null,
+): { veredito: "SIM" | "NÃO" | null; detalhe: string } {
+  const lados = ([["projeto", caixa.projeto], ["execução", caixa.execucao]] as const)
+    .map(([nome, a]) => ({ nome, volume: a ? num(a.volume) : null }));
+  const lidos = lados.filter((l) => l.volume != null);
+  const comparar = lidos.length ? lidos : volumeUnico != null ? [{ nome: "caixa", volume: volumeUnico }] : [];
+  const partes = lidos.length || !comparar.length
+    ? lados.map((l) => `ART/RRT de ${l.nome}: ${l.volume != null ? `${fmt(l.volume)} m³` : "volume da caixa não encontrado"}`)
+    : [`ART de caixa: ${fmt(volumeUnico!)} m³`];
+  const detalhe = `${partes.join(" · ")} × carimbo: ${volumeCarimbo != null ? `${fmt(volumeCarimbo)} m³` : "volume não lido"}`;
+  if (volumeCarimbo == null || !comparar.length) return { veredito: null, detalhe };
+  return { veredito: comparar.every((l) => Math.abs(l.volume! - volumeCarimbo) <= TOL) ? "SIM" : "NÃO", detalhe };
+}
+
 export function preencherLip(
   vig: Record<string, ItemCatalogo>,
   caixa: ReturnType<typeof artsDaCaixa> = artsDaCaixa([...new Set(Object.values(vig))], vig),
@@ -1734,7 +1754,9 @@ export function preencherLip(
       undefined, vig.art_projeto ?? null);
   set("areaNaArtDeExecucao", qtd(aExec, /QUADRAD/i), "ENCONTRADO", "quadro de atividade técnica da ART de execução",
       undefined, vig.art_execucao ?? null);
-  set("volumeNaArtDeCaixa", qtd(aCx, /C[ÚU]BIC/i), "ENCONTRADO", "quadro de atividade técnica da ART de caixa",
+  // a linha da caixa primeiro: a "primeira em m³" pode ser a obra lançada com unidade errada (44556)
+  const linhaDaCaixa = [caixa.execucao, caixa.projeto].find((a) => a && a.item === vig.art_caixa);
+  set("volumeNaArtDeCaixa", linhaDaCaixa?.volume ?? qtd(aCx, /C[ÚU]BIC/i), "ENCONTRADO", "quadro de atividade técnica da ART de caixa",
       undefined, vig.art_caixa ?? null);
   /* a mesma caixa, separada por quem responde: projeto e execução (ver `artsDaCaixa`) */
   for (const [lado, nome, achada, obra] of [
@@ -1966,8 +1988,8 @@ export function preencherLip(
       "área da ART de projeto × área do carimbo");
   set("aAreaNaArtDeExecucao", confere(qtdArt(aExec, /QUADRAD/i), pr.areaTotalConstrucao), "CALCULADO",
       "área da ART de execução × área do carimbo");
-  set("volumeConfereComOProjeto", confere(qtdArt(aCx, /C[ÚU]BIC/i), pr.volumeCaixa), "CALCULADO",
-      "volume da ART de caixa × volume do carimbo");
+  const volCaixa = conferirVolumeDaCaixa(caixa, pr.volumeCaixa, qtdArt(aCx, /C[ÚU]BIC/i));
+  set("volumeConfereComOProjeto", volCaixa.veredito, "CALCULADO", volCaixa.detalhe);
 
   /* ══════════════════════════════════════════════════════════════════════════════
    * GRUPO B — cálculo novo sobre o que já se tem. Nada aqui vai à IA.
@@ -2111,7 +2133,7 @@ export function preencherLip(
 
 // ──────────────────────── conferências ────────────────────────
 
-function conferir(vig: Record<string, ItemCatalogo>): Conferencia[] {
+function conferir(vig: Record<string, ItemCatalogo>, caixa: ReturnType<typeof artsDaCaixa>): Conferencia[] {
   const uds = vig.uso_solo?.dados ?? {};
   const pr = vig.projeto?.dados ?? {};
   const rq = vig.requerimento?.dados ?? {};
@@ -2141,7 +2163,26 @@ function conferir(vig: Record<string, ItemCatalogo>): Conferencia[] {
   const q = (d: any, re: RegExp) => num(d.atividades?.find((x: Atividade) => re.test(x.unidade))?.quantidade);
   cmp("Área na ART de projeto confere com o projeto?", q(aProj, /QUADRAD/i), pr.areaTotalConstrucao);
   cmp("Área na ART de execução confere com o projeto?", q(aExec, /QUADRAD/i), pr.areaTotalConstrucao);
-  cmp("Volume na ART de caixa confere com o projeto?", q(aCx, /C[ÚU]BIC/i), pr.volumeCaixa, "m³");
+  {
+    const v = conferirVolumeDaCaixa(caixa, pr.volumeCaixa, q(aCx, /C[ÚU]BIC/i));
+    out.push({
+      nome: "Volume na ART de caixa confere com o projeto?",
+      estado: v.veredito === "SIM" ? "CONFERE" : v.veredito === "NÃO" ? "NÃO CONFERE" : "SEM DADO",
+      detalhe: v.detalhe,
+    });
+    // as quatro responsabilidades; uma ART só pode responder por mais de uma
+    const faltam = ([
+      ["projeto", vig.art_projeto], ["execução", vig.art_execucao],
+      ["projeto da caixa", caixa.projeto], ["execução da caixa", caixa.execucao],
+    ] as const).filter(([, a]) => !a).map(([nome]) => nome);
+    out.push({
+      nome: "ART/RRT de projeto, de execução, de projeto da caixa e de execução da caixa?",
+      estado: faltam.length ? "NÃO CONFERE" : "CONFERE",
+      detalhe: faltam.length
+        ? `não localizada(s) nas ARTs lidas: ${faltam.join(" · ")} (ART digitalizada, sem texto, não é lida: confira à mão)`
+        : "as quatro foram localizadas",
+    });
+  }
   /* A conferência "Área no requerimento × projeto" saiu com a regra master: o requerimento não
    * entra na análise do slot 5, então ela viveria eternamente em SEM DADO — pendência de mentira,
    * que é pior do que pendência nenhuma. Pelo mesmo motivo o IPTU passou a ser conferido em dois
@@ -2383,8 +2424,9 @@ export async function lerPastaSlot5(
     it.alertaRetrocesso = `escolhido pelo analista como "${papel}" vigente`;
     vig[papel] = it;
   }
-  const campos = preencherLip(vig, artsDaCaixa(catalogo, vig));
-  const conferencias = conferir(vig);
+  const caixa = artsDaCaixa(catalogo, vig);
+  const campos = preencherLip(vig, caixa);
+  const conferencias = conferir(vig, caixa);
 
   const presentes = new Set(catalogo.flatMap((it) => it.papeis));
   const obrigatorios = OBRIGATORIOS.map(([papel, nome]) => ({
