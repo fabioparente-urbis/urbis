@@ -2368,7 +2368,7 @@ export default function LipAprovacaoProjeto() {
 
   return (
     <div className="min-h-screen bg-[var(--bg-primary)] p-4 md:p-6 text-[var(--text-primary)]">
-      <AvisoEnviadoSei codigo={idUrl} modo="faixa" />
+      <AvisoEnviadoSei codigo={idUrl} modo="faixa" sistema="ATENDIMENTO" />
       {toast && <Toast msg={toast.msg} tipo={toast.tipo} onClose={() => setToast(null)} />}
       <CelularResponsavelTecnico dados={d} />
       {alertaMarco && (
@@ -3021,7 +3021,7 @@ export default function LipAprovacaoProjeto() {
             <>
             <h2 className="text-lg font-bold text-[var(--text-primary)] mb-1">📎 Verificação Cruzada de PDFs</h2>
             <p className="text-xs text-[var(--text-secondary)] mb-4">
-              ⚠️ Nomeie os arquivos indicando o tipo e o número SEI do documento.<br/>
+              ⚠️ Nomeie os arquivos indicando o tipo e o número do documento.<br/>
               Exemplos: <span className="font-mono text-[var(--accent)]">VISTORIA 9184440.pdf</span>, <span className="font-mono text-[var(--accent)]">USO 6979846.pdf</span>, <span className="font-mono text-[var(--accent)]">CHEADV 9045907.pdf</span>, <span className="font-mono text-[var(--accent)]">PROJETO 8792319.pdf</span>
             </p>
             <div
@@ -3045,7 +3045,7 @@ export default function LipAprovacaoProjeto() {
                   return (
                     <div key={i} className="flex items-center justify-between bg-[var(--bg-secondary)] rounded px-3 py-1.5 text-xs">
                       <span className="text-[var(--text-primary)] truncate max-w-[60%]">{f.name}</span>
-                      <span className="text-[var(--accent)] font-mono ml-2">{tipo}{sei ? ` · ${sei}` : " · sem SEI"}</span>
+                      <span className="text-[var(--accent)] font-mono ml-2">{tipo}{sei ? ` · ${sei}` : " · sem número"}</span>
                       <button onClick={() => setVcpArquivos(prev => prev.filter((_, j) => j !== i))} className="ml-2 text-[var(--text-muted)] hover:text-red-400">✕</button>
                     </div>
                   );

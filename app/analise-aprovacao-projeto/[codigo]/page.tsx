@@ -3033,7 +3033,7 @@ export default function AnaliseAprovacaoProjeto() {
 
   return (
     <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)]">
-      <AvisoEnviadoSei codigo={codigo} modo="popup" intervaloMin={AVISO_MINUTOS} segurar={avisoFiltros || respiroSei} />
+      <AvisoEnviadoSei codigo={codigo} modo="popup" sistema="ATENDIMENTO" intervaloMin={AVISO_MINUTOS} segurar={avisoFiltros || respiroSei} />
       {avisoFiltros && (
         <div role="alertdialog" aria-modal="true" aria-labelledby="aviso-filtros-titulo"
           className="fixed inset-0 bg-black/60 flex items-center justify-center p-4" style={{ zIndex: 5000 }}>

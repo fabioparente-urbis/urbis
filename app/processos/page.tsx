@@ -66,7 +66,7 @@ type Processo = {
   acao_bloqueante_motivo?: string | null;
   /** Números de documento deste processo que existem no MDP (`/api/processos`, 08/09/2026). */
   documentos_mdp?: string[];
-  /** Despacho/parecer emitido e ainda não confirmado como enviado ao SEI (Slots 2-5). */
+  /** Despacho/parecer emitido e ainda não confirmado como enviado ao SEI (Slots 2-4) ou ao ATENDIMENTO (Slot 5). */
   nao_enviado_sei?: boolean;
   /** "Finalizar LIP" (08/09/2026) — analista decidiu parar por aqui e seguir pro MAC. */
   lip_finalizado?: boolean;
@@ -241,7 +241,7 @@ function formatar(dataStr: string | null) {
 
 /**
  * Abas rápidas da Pilha nova (18/11/2026) — resolvem num clique o que antes pedia 2-3 filtros.
- * "Não enviado ao SEI" substitui a caixinha solta (T5); "Finalizados" substitui o filtro
+ * "Não enviado" (ao SEI ou, no Slot 5, ao ATENDIMENTO) substitui a caixinha solta (T5); "Finalizados" substitui o filtro
  * "Mostrar finalizados". Recorte sobre a lista que a API já autorizou, nunca amplia acesso.
  */
 type Aba = "todos" | "agora" | "aguardando" | "condicao" | "sei" | "finalizados";
@@ -250,7 +250,7 @@ const ABAS: { id: Aba; rotulo: string; dica: string }[] = [
   { id: "agora", rotulo: "Para fazer agora", dica: "Em cadastro, LIP pendente ou MAC em análise." },
   { id: "aguardando", rotulo: "Aguardando interessado", dica: "Despacho emitido, esperando o retorno do interessado." },
   { id: "condicao", rotulo: "Condição do URBI", dica: "O URBI achou uma condição bloqueante que ainda não foi dispensada." },
-  { id: "sei", rotulo: "Não enviado ao SEI", dica: "Documento emitido e ainda não confirmado como enviado ao SEI." },
+  { id: "sei", rotulo: "Não enviado", dica: "Documento emitido e ainda não confirmado como enviado ao SEI (ou ao ATENDIMENTO, na Aprovação de Projeto)." },
   { id: "finalizados", rotulo: "Finalizados", dica: "Laudo emitido ou indeferido/arquivado há mais de 15 dias." },
 ];
 const SITUACOES_AGORA = new Set<string>(["Em cadastro", "LIP pendente", "MAC em análise"]);
@@ -273,7 +273,7 @@ function naAba(p: Processo, aba: Aba): boolean {
  */
 type Faixa = "urgente" | "prazo" | "pendente" | "vazio" | "aguardando" | "emdia";
 const FAIXAS: { id: Faixa; rotulo: string; dica: string; cor: string }[] = [
-  { id: "urgente", rotulo: "Urgente", dica: "Condição do URBI, documento não enviado ao SEI ou 180 dias de espera atingidos.", cor: "bg-[var(--error)]" },
+  { id: "urgente", rotulo: "Urgente", dica: "Condição do URBI, documento não enviado ao SEI/ATENDIMENTO ou 180 dias de espera atingidos.", cor: "bg-[var(--error)]" },
   { id: "prazo", rotulo: "Prazo perto", dica: "Aguardando o interessado há 175 a 179 dias.", cor: "bg-[var(--warning)]" },
   { id: "pendente", rotulo: "Digitado, com pendência", dica: "LIP começado e incompleto, ou MAC aberto sem documento emitido.", cor: "bg-[#f59e0b]" },
   { id: "vazio", rotulo: "Nada digitado", dica: "LIP ainda não iniciado.", cor: "bg-[repeating-linear-gradient(45deg,var(--border-strong)_0_4px,transparent_4px_8px)]" },
@@ -873,7 +873,7 @@ function ProcessosConteudo() {
                     onDispensada={(id) => condicaoDispensada(p.codigo, id)} />
                   {p.nao_enviado_sei && (
                     <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-[var(--error-bg)] text-[var(--error)] border border-[var(--error)]">
-                      NÃO ENVIADO AO SEI
+                      NÃO ENVIADO AO {p.tipo_processo === "slot_05" ? "ATENDIMENTO" : "SEI"}
                     </span>
                   )}
                   {p.finalizado && (
