@@ -1,6 +1,6 @@
 # Manual do LIP — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.89
+**Versão:** 1.90
 **Data:** 2026-12-29
 **Módulo:** LIP — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -1312,6 +1312,8 @@ Excel do Fábio (`PAINEL V39`) correspondem às chaves do LIP — a correspondê
   `unidadeTerritorialDoUsoDoSolo` termina em "- SIGLA".
 - **`opcao2TotalExigidoAreaTerreno2` guarda o percentual** ("3,84%"); o laudo precisa da **área**
   (m²) da área não permeável projetada — hoje não há campo para ela no LIP. Fica vazia com aviso.
+- **Área da taxa e vagas exigidas (29/12/2026):** fora do habitacional, a taxa sai de **Área total de construção**; as
+  vagas exigidas saem de **TOTAL DE VAGAS EXIGIDAS**, e as frentes do quadro de recuos, de **Via 1 a Via 4**.
 - **LIP velho gera laudo velho.** No 50724 o LIP foi lido em 17/08 e não foi relido depois da
   Análise 2; o laudo gerado dele diverge do feito à mão em área privativa (3.167,10 × 3.572,10),
   total a descontar (1.306,69 × 1.300,67), `atendeAcessibilidade` (NÃO × SIM) e vaga de idoso
@@ -1499,6 +1501,7 @@ novos não muda o antigo: se corrigir um CNAE à mão, corrija nos dois lugares.
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.90 | 2026-12-29 | Nenhuma mudança na ficha. Seção 25: de quais campos o laudo tira a área da taxa, as vagas exigidas e as ruas. Conferido contra o MAC (`MANUAL_SLOT5_MAC.md` v1.91) |
 | 1.89 | 2026-12-29 | Seção 34: aba ART com as quatro ARTs (projeto, execução, projeto e execução da caixa) lado a lado; volume antigo vai para OUTROS; "Volume confere" compara projeto e execução; conferência aponta a ART que falta. Conferido contra o MAC (`MANUAL_SLOT5_MAC.md` v1.90) |
 | 1.88 | 2026-12-29 | Seção 35: CNAE 1 a 10 (código e descrição) na aba USO DO SOLO, preenchidos pelo LER PASTA. O campo CNAE da aba OUTROS não muda. Conferido contra o MAC (`MANUAL_SLOT5_MAC.md` v1.89) |
 | 1.87 | 2026-12-29 | Seção 31: a faixa da ficha e o selo da Pilha passam a dizer "NÃO ENVIADO AO ATENDIMENTO" (o Slot 5 não usa SEI); a aba da Pilha virou "Não enviado"; a janela LER ARQUIVOS INDIVIDUAIS pede "número do documento", não "número SEI". Conferido contra o MAC da mesma data (seção 31) |

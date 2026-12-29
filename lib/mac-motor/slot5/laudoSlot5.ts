@@ -114,6 +114,15 @@ export function valorPainel(dados: DadosLipLaudo, linha: number): string | undef
   return s;
 }
 
+/** Tabela "Vagas de Estacionamento" do Uso do Solo: m² por vaga conforme a área ocupada; null = isento. */
+export function m2PorVaga(areaOcupada: number): number | null {
+  if (areaOcupada <= 90) return null;
+  if (areaOcupada <= 1500) return 90;
+  return areaOcupada <= 5000 ? 60 : 45;
+}
+
+const cent = (v: number) => Math.round(v * 100) / 100;
+
 export function calcularLaudo(
   dados: DadosLipLaudo,
   opts: { dataEmissao: Date },
@@ -148,6 +157,12 @@ export function calcularLaudo(
   // chega ao laudo, vai para exigência ou indeferimento. Vale mesmo que o LIP ainda diga NÃO.
   c.L140 = "SIM";
   c.D6 = `${P[2] ?? ""} , Q.${P[7] ?? ""} , L.${P[8] ?? ""} ; `;
+  // Quadro de recuos: as frentes são as vias DESTE processo. O modelo trazia as ruas do 50724, que
+  // saíam no laudo de todo mundo (29/12/2026).
+  for (const [coord, linha] of [["I56", 2], ["J56", 3], ["K56", 4], ["L56", 5]] as const) {
+    const via = P[linha];
+    c[coord] = via === undefined || ehNP(via) ? "" : `FRENTE - ${via}`;
+  }
 
   const A = n(P[90]);            // D28 — área do lote
   const J26 = P[88];             // unidades habitacionais
@@ -216,18 +231,45 @@ export function calcularLaudo(
   c.L125 = P[91] ?? "";
   c.L126 = l126 ?? "";
   if (l126 === null) avisos.push("L126: total a descontar da área ocupada ausente no LIP (totalASerDescontadoNoCalculo)");
-  const l127 = l125 !== null && l126 !== null ? l125 - l126 : null;
+  const l127 = l125 !== null && l126 !== null ? cent(l125 - l126) : null;
   c.L127 = l127 ?? "";
-  c.K128 = l127 === null ? "" : l127 / 45;
+  /* Vagas exigidas: o número do LIP (Painel 115), que é o que o analista vê e corrige. O modelo dividia
+   * sempre por 45, a faixa acima de 5.000 m²: no 44556 (123,31 m²) saía 2,74 em vez de 1. */
+  const divisor = l127 === null ? null : m2PorVaga(l127);
+  const vagasPelaArea = l127 === null ? null : divisor === null ? 0 : Math.floor(l127 / divisor);
+  const vagasLip = n(P[115]);
+  c.H128 = divisor ?? "";
+  c.K128 = vagasLip ?? vagasPelaArea ?? "";
+  if (vagasLip !== null && vagasPelaArea !== null && vagasLip !== vagasPelaArea) {
+    avisos.push(`K128: o LIP diz ${vagasLip} vaga(s) exigida(s), mas a área ocupada (${l127} m²) dá ${vagasPelaArea} — conferir com a tabela do Uso do Solo`);
+  }
+  if (l127 !== null && l127 > 1500 && l127 <= 5000) {
+    avisos.push("H128: entre 1.500 e 5.000 m² a tabela varia (1 vaga a cada 60 ou 90 m²) — conferir no Uso do Solo do processo");
+  }
+  const aoa = n(P[111]);
+  if (aoa !== null && l127 !== null && Math.abs(aoa - l127) > 0.02) {
+    avisos.push(`L127: área ocupada pela atividade no LIP (${aoa} m²) difere de total menos desconto (${l127} m²)`);
+  }
   c.G128 = P[45] === undefined ? "" : ehNP(P[45]) ? "NÃO" : "SIM";
   c.M130 = n(P[112]) ?? "";
   c.M131 = n(P[113]) ?? "";
+  if (c.K128 === 1 && typeof c.M131 === "number" && c.M131 > 0) {
+    avisos.push("M131: só 1 vaga exigida — ela é da PCD (Lei 10.845/2022, art. 12, §5º); conferir a vaga de idoso exigida");
+  }
 
   // ── Rodapé / resumo ────────────────────────────────────────────────────────────────
-  c.J142 = J29 ?? "";
-  c.D147 = J29 ?? "";
-  c.D148 = J29 ?? 0;     // SUM(D145:D147): existente 0 + redução 0 + a construir
-  c.D149 = J29 ?? "";
+  /* Área da taxa. O modelo usa a área privativa (J29), que só existe em uso habitacional: em atividade
+   * econômica ela é NP e a taxa saía vazia. Fora do habitacional vale a área total de construção. */
+  const habitacional = String(P[41] ?? "").trim().toUpperCase() === "SIM";
+  const areaTaxa = habitacional && J29 !== null ? J29 : l125;
+  if (areaTaxa === null) avisos.push("J142: área da taxa vazia — falta a área total de construção no LIP");
+  else if (habitacional && l125 !== null && Math.abs(areaTaxa - l125) > 0.02) {
+    avisos.push(`J142: taxa sobre a área privativa (${areaTaxa} m²), diferente da área total (${l125} m²) — conferir`);
+  }
+  c.J142 = areaTaxa ?? "";
+  c.D147 = areaTaxa ?? "";
+  c.D148 = areaTaxa ?? "";   // existente 0 + redução 0 + a construir; sem dado fica vazio, nunca 0
+  c.D149 = areaTaxa ?? "";
   c.D151 = c.K128;
   c.F151 = c.M130;
   c.H151 = c.M131;

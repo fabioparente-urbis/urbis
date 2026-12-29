@@ -1,6 +1,6 @@
 # Manual do MAC — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.90
+**Versão:** 1.91
 **Data:** 2026-12-29
 **Módulo:** MAC — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -883,6 +883,19 @@ despacho nem parecer.
 **Estética do laudo igualada ao feito à mão (02/10/2026).** O template `public/templates/laudo_slot5.xlsx` saía com cores erradas (cinza virava roxo, azul no lugar do branco) e com uma caixa de comentário vazia em D6 por cima do laudo: o template guardava cores por índice de paleta e o exceljs não grava a paleta. `scripts/corrigir_estetica_template_laudo_slot5.mts` regrava fundo, bordas e negrito/cor da fonte em RGB explícito, célula a célula, a partir do `.xls` do Fábio (`scripts/ler_xls_estilos.mts` lê os estilos do .xls). Conferido: 0 diferenças de estética, mesmas 390 mesclagens, mesmas linhas ocultas (41-53, 60-88, 99-105, 115-123) e mesma configuração de impressão. Na comparação de conteúdo com o 50724 (669 células iguais), o que sobra vem do LIP: área total privativa (3.167,10 no LIP × 3.572,10), volume da caixa de recarga (2,26 × 22,6), vagas de idoso, atende acessibilidade, e os campos sem origem no LIP (recuos/alturas, área não permeável em m²).
 
 **Reemissão do Laudo (15/10/2026).** Quando o processo já tem a tag `laudo`, o botão vira "🔄 Reemitir Laudo (Excel)" e pergunta "O laudo deste processo já foi emitido em <data>. Reemitir?" antes de gerar de novo (a tela lê a tag por `GET /api/processo/tag`). O laudo não consome número, então reemitir não mexe na faixa. Para a reemissão não somar pontos duas vezes, `POST /api/mrp/registros` passou a reconhecer o laudo por (analista, processo, análise) e **atualiza** a linha do MRP em vez de inserir outra; a tag (já deduplicada por tipo+análise) e o MDP (idem, `gravarRegistroMDPLaudo`) já se comportavam assim. O mesmo vale para o Slot 1 e o Slot 2 (botões próprios de cada um).
+
+**Taxa, vagas e ruas corrigidas (29/12/2026, laudo do 44556).**
+- **Recolher taxa sobre área de** (e Área a Construir, Área Total e Área Tributável) usava a *área total privativa*, que é
+  NP em atividade econômica: saía vazia. Agora, fora do uso habitacional, vale a **área total de construção**. No
+  habitacional continua a privativa, com aviso quando difere da total.
+- **Vagas exigidas** dividia sempre a área ocupada por 45 e saía com decimais (2,74). Agora sai o campo
+  **TOTAL DE VAGAS EXIGIDAS** do LIP; sem ele, calcula pela tabela do Uso do Solo (até 90 m² isento; até 1.500, 1/90;
+  até 5.000, 1/60; acima, 1/45), arredondando para baixo. Se o LIP e a tabela divergem, a tela avisa. Entre 1.500 e
+  5.000 m² há Uso do Solo com 1/90: a tela pede para conferir.
+- **Quadro de recuos:** o modelo trazia as ruas do 50724 (AV ANAPOLIS, R RSL-12, RSL13, RSL3) no laudo de qualquer
+  processo. Agora saem as vias do próprio LIP. Laudos emitidos antes desta data devem ser conferidos.
+- Avisos novos: 1 vaga exigida com idoso também exigido; área ocupada do LIP diferente de total menos desconto.
+- Teste: `scripts/testar_laudo_slot5.mts`.
 
 **Botão "Laudo TESTE" (provisório) — removido em 02/10/2026**, depois de validar o laudo do 50724 contra o feito à mão. O laudo volta a ter um só botão, que emite de verdade.
 
@@ -1801,6 +1814,7 @@ decisão. Baixe antes de "Encerrar e apagar". CPF, contatos e os nomes que você
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.91 | 2026-12-29 | Seção 8.3: laudo com área da taxa em atividade econômica, vagas exigidas pelo LIP/tabela (não mais ÷ 45) e ruas do próprio processo no quadro de recuos. Conferido contra o LIP (`MANUAL_SLOT5_LIP.md` v1.90) |
 | 1.90 | 2026-12-29 | Nenhuma mudança na tela do MAC. No LIP, "Volume confere com o projeto?" passa a comparar as ARTs de projeto e de execução da caixa, e pode dar NÃO onde antes dava SIM (`MANUAL_SLOT5_LIP.md` seção 34) |
 | 1.89 | 2026-12-29 | Nenhuma mudança no MAC. O LIP ganhou CNAE 1 a 10 na aba USO DO SOLO (`MANUAL_SLOT5_LIP.md` seção 35); o EIT/EIV e o Laudo continuam usando o campo CNAE da aba OUTROS |
 | 1.88 | 2026-12-29 | Seções 3 e 31: o pop-up passa a perguntar "Enviou no ATENDIMENTO?" (o Slot 5 não usa SEI). Só o texto mudou. Conferido contra o LIP da mesma data (seção 31) |
