@@ -1,7 +1,7 @@
 # Manual do LIP — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.86
-**Data:** 2026-12-23
+**Versão:** 1.87
+**Data:** 2026-12-29
 **Módulo:** LIP — Slot 5
 **Autor:** Claude (sessão Cantus)
 
@@ -1402,11 +1402,14 @@ descartado. Mesmo botão nos Slots 1 a 4 (cada um na sua ficha).
 
 A rota `/api/aprovacao-projeto/lip/s1` passou a recusar, antes de subir o PDF para o Gemini, o processo que existe e não é do Slot 5 (`Esta leitura é do Slot 5 (Aprovação de Projeto); o processo é "..."`). Antes a recusa só vinha no S3, depois de gastar o S1 e o S2. Sem código ou sem processo cadastrado, nada muda (o S3 decide). Mesma conferência nos Slots 1 a 4, cada um na sua rota.
 
-## 31. Aviso "NÃO ENVIADO AO SEI" na ficha (13/11/2026)
+## 31. Aviso "NÃO ENVIADO AO ATENDIMENTO" na ficha (13/11/2026, texto corrigido em 29/12/2026)
 
-A ficha do LIP mostra uma faixa vermelha "NÃO ENVIADO AO SEI" enquanto houver despacho/parecer
+A ficha do LIP mostra uma faixa vermelha "NÃO ENVIADO AO ATENDIMENTO" enquanto houver despacho/parecer
 emitido sem a confirmação do pop-up do MAC, com botão para confirmar ali. A Pilha mostra o selo
-"NÃO ENVIADO AO SEI" e o filtro "Só não enviados ao SEI" (campo `nao_enviado_sei` de `/api/processos`).
+"NÃO ENVIADO AO ATENDIMENTO" e a aba "Não enviado" (campo `nao_enviado_sei` de `/api/processos`).
+A Aprovação de Projeto não usa SEI: os documentos vão para a plataforma ATENDIMENTO. Nos outros slots
+o texto continua "SEI". O nome interno do campo no banco não mudou.
+A janela **LER ARQUIVOS INDIVIDUAIS** também deixou de falar em "número SEI": pede o número do documento.
 Detalhes no `MANUAL_SLOT5_MAC.md` seção 31.
 
 ## 32. URBIS OFFLINE — salvar sem servidor (19/11/2026)
@@ -1472,6 +1475,7 @@ Processo já lido só recebe os novos campos quando a pasta for lida de novo ou 
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.87 | 2026-12-29 | Seção 31: a faixa da ficha e o selo da Pilha passam a dizer "NÃO ENVIADO AO ATENDIMENTO" (o Slot 5 não usa SEI); a aba da Pilha virou "Não enviado"; a janela LER ARQUIVOS INDIVIDUAIS pede "número do documento", não "número SEI". Conferido contra o MAC da mesma data (seção 31) |
 | 1.86 | 2026-12-23 | Nenhuma mudança na ficha. Conferido contra o MAC da mesma data (seção 3.7, marcar pelo celular): o celular não grava nada no LIP |
 | 1.85 | 2026-12-23 | Nenhuma mudança nos campos. O botão de sair do LIP passa a apagar também o kit da contra-análise guardado neste computador. Conferido contra o MAC da mesma data (seção 37) |
 | 1.84 | 2026-12-23 | Nenhuma mudança na ficha. Conferido contra o MAC da mesma data (seção 3.7): o celular, só para ver, mostra do LIP apenas a área total e quantos campos estão vazios, com X ou em rascunho; nome, endereço e CPF nunca vão ao celular |

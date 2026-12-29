@@ -1,7 +1,7 @@
 # Manual do MAC — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.87
-**Data:** 2026-12-23
+**Versão:** 1.88
+**Data:** 2026-12-29
 **Módulo:** MAC — Slot 5
 **Autor:** Claude (sessão Cantus)
 
@@ -71,8 +71,8 @@ reconferidas depois, porque a reconciliação desativou itens sem recalcular cla
 > **22/12/2026 — Aviso "Agora devemos configurar os filtros".** Ao chegar ao MAC, **no máximo uma
 > vez a cada 15 minutos em cada processo**, este aviso aparece no meio da tela, com o fundo escurecido, e só sai no botão **Fechar e ir para os
 > filtros** (Esc e clique fora não fecham). O botão leva à barra "🚫 Não se aplica a este processo".
-> O "Enviou no SEI?" segue o mesmo limite ao abrir a tela, mas sempre aparece logo depois de emitir um documento.
-> Os dois nunca aparecem juntos: o do SEI vem 10 segundos depois de você fechar o dos filtros.
+> O "Enviou no ATENDIMENTO?" segue o mesmo limite ao abrir a tela, mas sempre aparece logo depois de emitir um documento.
+> Os dois nunca aparecem juntos: o do ATENDIMENTO vem 10 segundos depois de você fechar o dos filtros.
 > Trocar de análise dentro da tela não repete o aviso. É só um lembrete: não grava nem marca nada.
 
 > **16/10/2026 — LIP próprio do Slot 5.** Os botões "← LIP", "🔍 Ver LIP ↗" e os atalhos dos campos
@@ -1657,14 +1657,16 @@ pôde ser verificado" para verificado de fato, com processo real (50724).
 
 ---
 
-## 31. "Enviou no SEI?" — confirmação após emitir (13/11/2026)
+## 31. "Enviou no ATENDIMENTO?" — confirmação após emitir (13/11/2026, texto corrigido em 29/12/2026)
 
 Depois de emitir despacho, despacho interno ou parecer de indeferimento, a tela do MAC mostra um
-pop-up piscando "Enviou no SEI?" com o botão **SIM** (componente `components/mdp/AvisoEnviadoSei.tsx`).
+pop-up piscando "Enviou no ATENDIMENTO?" com o botão **SIM** (componente `components/mdp/AvisoEnviadoSei.tsx`).
 O clique grava dia e hora do servidor em `mdp_registros.enviado_sei_em` (rota `POST /api/mdp/enviado-sei`;
 só quem emitiu ou o Administrador confirma). Dá para fechar com "responder depois": fica pendente.
 Registros anteriores à migration `2026_11_13c_mdp_enviado_sei.sql` foram marcados como tratados.
 O Laudo não entra. O Slot 1 ainda não usa isto (aguarda autorização).
+A Aprovação de Projeto não usa SEI, e sim a plataforma ATENDIMENTO; nos Slots 2 a 4 o texto segue "SEI".
+Os nomes internos (`enviado_sei_em`, rota `enviado-sei`) não mudaram.
 
 ## 32. URBIS OFFLINE — marcar o checklist sem servidor (19/11/2026)
 
@@ -1799,6 +1801,7 @@ decisão. Baixe antes de "Encerrar e apagar". CPF, contatos e os nomes que você
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.88 | 2026-12-29 | Seções 3 e 31: o pop-up passa a perguntar "Enviou no ATENDIMENTO?" (o Slot 5 não usa SEI). Só o texto mudou. Conferido contra o LIP da mesma data (seção 31) |
 | 1.87 | 2026-12-23 | Seção 3.7: marcar pelo celular (marca e observação do item, cada toque grava, Face ID de 15 min, sem gravar por cima) e, no computador, ícone 📱, "Ver o que veio do celular" e Desfazer. Conferido contra o LIP: a ficha não muda |
 | 1.86 | 2026-12-23 | Seção 37 (contra-análise): uma instrução por vez; um clique por rodada; kit e tarjas guardados no computador; verde só para trecho que prova algo; tira-teima com prova própria; segunda chance para o que ele não viu; kit só com o MAC gravado; tempo medido. Conferido contra o LIP |
 | 1.85 | 2026-12-23 | Seção 3.7: o celular passa a mostrar, só para ver, a fila de processos liberados e os itens da análise com marca e observação. Conferido contra o LIP: a ficha não mudou; do LIP, o celular mostra só a área total e a contagem de pendências |
