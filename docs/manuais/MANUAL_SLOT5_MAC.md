@@ -1,6 +1,6 @@
 # Manual do MAC — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.91
+**Versão:** 1.92
 **Data:** 2026-12-29
 **Módulo:** MAC — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -25,6 +25,8 @@
 ---
 
 ## 1. O que é o MAC no Slot 5
+
+> **Uma análise por vez na abertura (29/12/2026):** ao abrir o checklist pela primeira vez, todas as gravações automáticas usam a mesma análise, que é a 1ª.
 
 O **MAC** (Módulo de Análises e Conformidades) é um dos dois **módulos principais** do URBIS (o
 outro é o LIP — ver [`MANUAL_SLOT5_LIP.md`](./MANUAL_SLOT5_LIP.md)). É o checklist de conformidade:
@@ -1814,6 +1816,7 @@ decisão. Baixe antes de "Encerrar e apagar". CPF, contatos e os nomes que você
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.92 | 2026-12-29 | Correção: na primeira abertura o checklist podia criar DUAS análises (filtros automáticos e largura de via gravando ao mesmo tempo), e o despacho saía como Reanálise 1. Agora as duas gravações usam a mesma análise. LIP conferido: sem mudança |
 | 1.91 | 2026-12-29 | Seção 8.3: laudo com área da taxa em atividade econômica, vagas exigidas pelo LIP/tabela (não mais ÷ 45) e ruas do próprio processo no quadro de recuos. Conferido contra o LIP (`MANUAL_SLOT5_LIP.md` v1.90) |
 | 1.90 | 2026-12-29 | Nenhuma mudança na tela do MAC. No LIP, "Volume confere com o projeto?" passa a comparar as ARTs de projeto e de execução da caixa, e pode dar NÃO onde antes dava SIM (`MANUAL_SLOT5_LIP.md` seção 34) |
 | 1.89 | 2026-12-29 | Nenhuma mudança no MAC. O LIP ganhou CNAE 1 a 10 na aba USO DO SOLO (`MANUAL_SLOT5_LIP.md` seção 35); o EIT/EIV e o Laudo continuam usando o campo CNAE da aba OUTROS |

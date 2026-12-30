@@ -684,20 +684,10 @@ export default function AnaliseAprovacaoProjeto() {
     novasObs: string, analiseAtual: Analise | null,
   ) => {
     try {
-      const alvo = analiseAtual;
-      if (!alvo) {
-        const r = await fetch("/api/mac/slot-05/analise", {
-          method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ codigo, itens: novasMarcas, fontes: novasFontes, observacoes: novasObs }),
-        });
-        const d = await r.json();
-        if (!d.ok) throw new Error(d.erro ?? "falha ao criar análise");
-        sincRef.current[String(d.analise.id)] = normalizarEstado(d.analise);
-        analiseRef.current = d.analise;
-        setAnalise(d.analise);
-        setAnalises((prev) => [d.analise, ...prev]);
-        return;
-      }
+      /* Sem análise ainda, a criação passa OBRIGATORIAMENTE por garantirAnalise: é ela que guarda a
+       * criação em voo. Um POST próprio aqui corria junto com o salvar da largura de via e nasciam
+       * DUAS análises na primeira abertura (processo 51098: o despacho saiu como Reanálise 1). */
+      const alvo = analiseAtual ?? await garantirAnalise(novasMarcas, novasFontes);
       const { d } = await enviarAnalise(String(alvo.id));
       if (!d?.ok) throw new Error(d?.erro ?? "falha ao salvar");
     } catch (e: any) {
