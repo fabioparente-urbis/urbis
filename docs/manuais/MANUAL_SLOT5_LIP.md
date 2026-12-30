@@ -1,6 +1,6 @@
 # Manual do LIP — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.90
+**Versão:** 1.91
 **Data:** 2026-12-29
 **Módulo:** LIP — Slot 5
 **Autor:** Claude (sessão Cantus)
@@ -1501,6 +1501,7 @@ novos não muda o antigo: se corrigir um CNAE à mão, corrija nos dois lugares.
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.91 | 2026-12-29 | Sem mudança na ficha. Conferido: corrigida no MAC a criação de análise duplicada na primeira abertura |
 | 1.90 | 2026-12-29 | Nenhuma mudança na ficha. Seção 25: de quais campos o laudo tira a área da taxa, as vagas exigidas e as ruas. Conferido contra o MAC (`MANUAL_SLOT5_MAC.md` v1.91) |
 | 1.89 | 2026-12-29 | Seção 34: aba ART com as quatro ARTs (projeto, execução, projeto e execução da caixa) lado a lado; volume antigo vai para OUTROS; "Volume confere" compara projeto e execução; conferência aponta a ART que falta. Conferido contra o MAC (`MANUAL_SLOT5_MAC.md` v1.90) |
 | 1.88 | 2026-12-29 | Seção 35: CNAE 1 a 10 (código e descrição) na aba USO DO SOLO, preenchidos pelo LER PASTA. O campo CNAE da aba OUTROS não muda. Conferido contra o MAC (`MANUAL_SLOT5_MAC.md` v1.89) |
