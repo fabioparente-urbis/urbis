@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { isPerfilIrrestrito, gerenciaDoPerfil } from "@/lib/perfis";
 import { normalizarBusca } from "@/lib/texto";
 import { usuarioDaRequisicao } from "@/lib/autorizacao";
+import { anoDoNumero, serieDoTipoDocumento } from "@/lib/numeracaoAno";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -43,8 +44,15 @@ export async function POST(req: NextRequest) {
   // preservar quem constava na época da emissão.
   const interessado = await interessadoDoProcesso(processo_codigo, body.interessado);
 
+  // Ano do NÚMERO (a numeração recomeça todo ano): faz parte da identidade do
+  // documento — o 53 de 2027 não é o 53 de 2026 (ver lib/numeracaoAno.ts).
+  const ano = await anoDoNumero({
+    usuarioId: usuario.id, processoCodigo: processo_codigo, serie: serieDoTipoDocumento(tipo), numero,
+  });
+
   const payload = {
     processo_codigo,
+    ano,
     assunto_id: assunto_id || null,
     interessado,
     busca_norm: normalizarBusca(interessado, processo_codigo),
@@ -56,8 +64,8 @@ export async function POST(req: NextRequest) {
     usuario_id: usuario.id,
   };
 
-  // Reemissão: o mesmo número, no mesmo processo e do mesmo tipo, É o mesmo
-  // documento — não um segundo. Antes daqui, reemitir um despacho criava
+  // Reemissão: o mesmo número, no mesmo processo, do mesmo tipo e do mesmo
+  // ANO, É o mesmo documento — não um segundo. Antes daqui, reemitir um despacho criava
   // uma linha nova no MDP e o despacho aparecia duplicado na lista. Agora
   // atualiza o registro existente (o conteúdo muda: o checklist foi
   // revisado entre uma emissão e outra).
@@ -68,6 +76,7 @@ export async function POST(req: NextRequest) {
       .eq("processo_codigo", processo_codigo)
       .eq("tipo", tipo)
       .eq("numero", numero)
+      .eq("ano", ano)
       .maybeSingle();
 
     if (existente?.id) {
