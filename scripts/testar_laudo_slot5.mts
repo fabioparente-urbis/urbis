@@ -31,4 +31,6 @@ const ws = wb.getWorksheet("Laudo5")!;
 const texto: string[] = []; ws.eachRow((r) => r.eachCell((c) => { if (c.value != null) texto.push(JSON.stringify(c.value)); }));
 t("nenhuma rua do processo-modelo no arquivo", texto.filter((x) => /RSL|ANAPOLIS|AGROPECU|50724/i.test(x)), []);
 t("arquivo: célula da taxa preenchida", ws.getCell("J142").value, 358.4);
+t("impressão: uma folha de largura, altura livre", [ws.pageSetup.fitToPage, ws.pageSetup.fitToWidth, ws.pageSetup.fitToHeight], [true, 1, 0]);
+t("impressão: área B2:N152", String(ws.pageSetup.printArea).replace(/\$/g, ""), "B2:N152");
 process.exit(falhas ? 1 : 0);
