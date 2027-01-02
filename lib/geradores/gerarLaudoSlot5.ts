@@ -31,6 +31,12 @@ export async function gerarLaudoSlot5(entrada: EntradaLaudoSlot5): Promise<{ buf
   const ws = wb.getWorksheet("Laudo5");
   if (!ws) throw new Error('aba "Laudo5" não encontrada no template');
 
+  /* Impressão: largura inteira em uma folha, altura livre. A escala fixa do modelo (61%) não cabia na
+   * largura em todo Excel: a coluna N ia para outra folha e a página 2 começava antes da hora. */
+  ws.pageSetup.fitToPage = true;
+  ws.pageSetup.fitToWidth = 1;
+  ws.pageSetup.fitToHeight = 0;
+
   for (const [coord, valor] of Object.entries(celulas)) {
     // "" apaga a célula — nunca deixa dado de outro processo nem um 0 que pareça resposta.
     ws.getCell(coord).value = coord === "M144" ? new Date(`${valor}T00:00:00Z`) : valor === "" ? null : valor;

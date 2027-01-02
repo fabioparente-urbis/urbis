@@ -1,7 +1,7 @@
 # Manual do LIP — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.91
-**Data:** 2026-12-29
+**Versão:** 1.92
+**Data:** 2027-01-02
 **Módulo:** LIP — Slot 5
 **Autor:** Claude (sessão Cantus)
 
@@ -1314,6 +1314,7 @@ Excel do Fábio (`PAINEL V39`) correspondem às chaves do LIP — a correspondê
   (m²) da área não permeável projetada — hoje não há campo para ela no LIP. Fica vazia com aviso.
 - **Área da taxa e vagas exigidas (29/12/2026):** fora do habitacional, a taxa sai de **Área total de construção**; as
   vagas exigidas saem de **TOTAL DE VAGAS EXIGIDAS**, e as frentes do quadro de recuos, de **Via 1 a Via 4**.
+- **Impressão (29/12/2026):** o laudo já sai ajustado à largura da folha, em 2 páginas; não precisa arrastar a quebra.
 - **LIP velho gera laudo velho.** No 50724 o LIP foi lido em 17/08 e não foi relido depois da
   Análise 2; o laudo gerado dele diverge do feito à mão em área privativa (3.167,10 × 3.572,10),
   total a descontar (1.306,69 × 1.300,67), `atendeAcessibilidade` (NÃO × SIM) e vaga de idoso
@@ -1501,6 +1502,7 @@ novos não muda o antigo: se corrigir um CNAE à mão, corrija nos dois lugares.
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.92 | 2027-01-02 | Nenhuma mudança na ficha. Seção 25: impressão do laudo ajustada à largura da folha. Conferido contra o MAC (`MANUAL_SLOT5_MAC.md` v1.93) |
 | 1.91 | 2026-12-29 | Sem mudança na ficha. Conferido: corrigida no MAC a criação de análise duplicada na primeira abertura |
 | 1.90 | 2026-12-29 | Nenhuma mudança na ficha. Seção 25: de quais campos o laudo tira a área da taxa, as vagas exigidas e as ruas. Conferido contra o MAC (`MANUAL_SLOT5_MAC.md` v1.91) |
 | 1.89 | 2026-12-29 | Seção 34: aba ART com as quatro ARTs (projeto, execução, projeto e execução da caixa) lado a lado; volume antigo vai para OUTROS; "Volume confere" compara projeto e execução; conferência aponta a ART que falta. Conferido contra o MAC (`MANUAL_SLOT5_MAC.md` v1.90) |

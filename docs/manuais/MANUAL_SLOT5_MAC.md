@@ -1,7 +1,7 @@
 # Manual do MAC — Slot 5 (Aprovação de Projeto)
 
-**Versão:** 1.92
-**Data:** 2026-12-29
+**Versão:** 1.93
+**Data:** 2027-01-02
 **Módulo:** MAC — Slot 5
 **Autor:** Claude (sessão Cantus)
 
@@ -898,6 +898,10 @@ despacho nem parecer.
   processo. Agora saem as vias do próprio LIP. Laudos emitidos antes desta data devem ser conferidos.
 - Avisos novos: 1 vaga exigida com idoso também exigido; área ocupada do LIP diferente de total menos desconto.
 - Teste: `scripts/testar_laudo_slot5.mts`.
+
+**Quebra de página (29/12/2026).** O laudo sai com a largura inteira (B a N) em uma folha e a altura livre, em 2 páginas;
+no Excel do Fábio a página 2 começa na linha 133. Antes a escala era fixa em 61% e não cabia na largura: a coluna N ia
+para outra folha e a página 2 começava na linha 130.
 
 **Botão "Laudo TESTE" (provisório) — removido em 02/10/2026**, depois de validar o laudo do 50724 contra o feito à mão. O laudo volta a ter um só botão, que emite de verdade.
 
@@ -1816,6 +1820,7 @@ decisão. Baixe antes de "Encerrar e apagar". CPF, contatos e os nomes que você
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.93 | 2027-01-02 | Seção 8.3: impressão do laudo ajustada à largura da folha (quebra de página). Conferido contra o LIP (`MANUAL_SLOT5_LIP.md` v1.92) |
 | 1.92 | 2026-12-29 | Correção: na primeira abertura o checklist podia criar DUAS análises (filtros automáticos e largura de via gravando ao mesmo tempo), e o despacho saía como Reanálise 1. Agora as duas gravações usam a mesma análise. LIP conferido: sem mudança |
 | 1.91 | 2026-12-29 | Seção 8.3: laudo com área da taxa em atividade econômica, vagas exigidas pelo LIP/tabela (não mais ÷ 45) e ruas do próprio processo no quadro de recuos. Conferido contra o LIP (`MANUAL_SLOT5_LIP.md` v1.90) |
 | 1.90 | 2026-12-29 | Nenhuma mudança na tela do MAC. No LIP, "Volume confere com o projeto?" passa a comparar as ARTs de projeto e de execução da caixa, e pode dar NÃO onde antes dava SIM (`MANUAL_SLOT5_LIP.md` seção 34) |
