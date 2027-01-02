@@ -51,6 +51,9 @@ Um "slot" é um tipo de processo. Cada um tem seu checklist e seus documentos.
 - **Slug nunca por prefixo.** Os arquivos do Slot 1/2 decidem por `startsWith("regularizacao")` /
   `startsWith("aceite")`. Por isso os slugs PED são `slot_03`/`slot_04` (e não `regularizacao_ped`),
   e todo arquivo PED se reconhece por igualdade exata (`ehRegularizacaoPed` / `ehAceitePed`).
+- Número do processo: 3/4 aceitam **qualquer formato** (18/12/2026, `numeracaoDoAssunto` em
+  `lib/numeracao.ts`; prova `scripts/testar_numeracao_ped_livre.mts`). O número pode ter espaço ou
+  barra: sempre `encodeURIComponent` ao montar endereço e `decodeURIComponent` ao ler de `useParams`.
 - Condições bloqueantes do URBI: o 3/4 tem liga/desliga próprio em `urbi_regras_bloqueio_slot`;
   o 1/2 segue em `urbi_regras_bloqueio`.
 - Provas que precisam continuar passando: `scripts/testar_regras_slots_3_4_ped.mts` e

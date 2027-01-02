@@ -39,7 +39,9 @@ export default function MdpProcessoPage() {
 /** useSearchParams (o "?numero=" que abre já no documento certo) obriga fronteira de Suspense —
  *  mesmo padrão de app/processos/page.tsx. */
 function MdpProcessoConteudo() {
-  const { codigo } = useParams<{ codigo: string }>();
+  const params = useParams<{ codigo: string }>();
+  // Número PED pode ter espaço ou barra, que chegam codificados no endereço.
+  const codigo = decodeURIComponent(params.codigo ?? "");
   const router = useRouter();
   const searchParams = useSearchParams();
   const [registros, setRegistros] = useState<Registro[]>([]);

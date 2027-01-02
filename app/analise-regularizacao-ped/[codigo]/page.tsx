@@ -1900,7 +1900,7 @@ export default function MacPage() {
                   <p style={{ fontSize:11, color:"#fca5a5", fontWeight:700, marginBottom:4, textTransform:"uppercase" }}>Campos LIP em rascunho</p>
                   <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
                     {pendentesLIPItems.map((p, i) => (
-                      <a key={i} href={`/lip-regularizacao-ped/${codigo}`}
+                      <a key={i} href={`/lip-regularizacao-ped/${encodeURIComponent(codigo)}`}
                         style={{ fontSize:12, color:"white", background:"rgba(255,255,255,0.2)", borderRadius:4, padding:"3px 10px", textDecoration:"none", fontWeight:600 }}>
                         {p.label} →
                       </a>
@@ -2104,7 +2104,7 @@ export default function MacPage() {
               className="bg-[var(--primary)] hover:bg-[var(--accent-hover)] text-white font-bold px-3 py-1.5 rounded text-sm transition-colors">
               ← LIP
             </button>
-            <button onClick={() => window.open(`/lip-regularizacao-ped/${codigo}`, "_blank")}
+            <button onClick={() => window.open(`/lip-regularizacao-ped/${encodeURIComponent(codigo)}`, "_blank")}
               className="bg-[var(--bg-secondary)] hover:bg-[var(--bg-card-hover)] text-[var(--text-secondary)] px-3 py-1.5 rounded text-sm font-medium transition-colors border border-[var(--border)]">
               🔍 Ver LIP ↗
             </button>
@@ -2881,7 +2881,7 @@ export default function MacPage() {
           <CaixaMarcoTemporal codigo={codigo} />
           {/* Botão Via / Logradouro */}
           <button
-            onClick={() => { void salvarSilencioso(); router.push(`/logradouro/${encodeURIComponent(codigo)}?voltar=${encodeURIComponent(`/analise-regularizacao-ped/${codigo}`)}&rotulo=${encodeURIComponent("Voltar ao MAC")}`); }}
+            onClick={() => { void salvarSilencioso(); router.push(`/logradouro/${encodeURIComponent(codigo)}?voltar=${encodeURIComponent(`/analise-regularizacao-ped/${encodeURIComponent(codigo)}`)}&rotulo=${encodeURIComponent("Voltar ao MAC")}`); }}
             className="w-full py-2 rounded-lg text-sm font-bold border transition-all bg-[var(--bg-secondary)] border-[var(--border-strong)] text-[var(--text-primary)] hover:bg-[var(--bg-card-hover)] mt-1"
           >
             🗺️ Via / Logradouro
